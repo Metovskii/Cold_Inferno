@@ -1,0 +1,31 @@
+# Unreal Engine: generated folders, rebuilt by the editor
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+Platforms/
+*/Binaries/
+*/Intermediate/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.VC.db
+*.opensdf
+*.sdf
+Thumbs.db
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+Tools/SpriteUretici/out/
+
+# temporary transfer file
+_ColdInferno_ekler.zip

@@ -1,0 +1,6 @@
+# Unreal assets are binary: never diff or touch line endings
+*.uasset binary
+*.umap binary
+*.png binary
+*.wav binary
+*.ogg binary
