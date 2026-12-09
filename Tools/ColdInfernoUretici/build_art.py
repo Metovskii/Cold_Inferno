@@ -7,10 +7,11 @@ def save(folder, name, img):
     os.makedirs(f"{OUT}/{folder}", exist_ok=True); img.save(f"{OUT}/{folder}/{name}.png")
 for folder, items in world.build().items():
     for name, img in items.items(): save("FX" if folder == "FX2" else folder, name, img)
-# Realistic one-handed weapons based on the project's pistol art (CC0) in SourceArt/ColdInferno/Reference.
+# Weapon pickups use the side views from realweapons.py (reference art: SourceArt/ColdInferno/Reference, CC0).
 import realweapons
 REF = str(pathlib.Path(OUT).parent / "Reference" / "temp_pistol.png")
-for wname, states in realweapons.build(REF).items():
+import doomweapons  # Doom-style front view, one right hand, classic models
+for wname, states in doomweapons.build().items():
     for state, frames in states.items():
         for i, f in enumerate(frames): save("Weapons", f"T_{wname}_{state}_{i}", f)
 for name, img in realweapons.pickups(REF).items():

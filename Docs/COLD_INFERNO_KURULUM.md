@@ -6,7 +6,7 @@ Bu paket projeye bir C++ modülü, 67 doku, 29 ses ve bir kurulum scripti ekler.
 
 | Özellik | Ayrıntı |
 | --- | --- |
-| Silahlar | Hepsi tek elle tutulur, projedeki tabanca çiziminin tarzında: 1 Savaş Bıçağı (yakın dövüş), 2 Tabanca, 3 Kesik Namlu (çift namlulu, 8 saçma), 4 Makineli (seri), 5 Plazma Tabancası (patlayıcı mermi, alan hasarı) |
+| Silahlar | Doom gibi ekranın ortasında, ileri bakan ve tek sağ elle tutulan klasik modeller: 1 Savaş Bıçağı (yakın dövüş), 2 Glock tipi tabanca, 3 Çift namlulu kesik av tüfeği (8 saçma), 4 UZI tipi makineli (seri), 5 Plazma tabancası (patlayıcı mermi, alan hasarı) |
 | Ateş mekaniği | Işın (hitscan) atış, saçılma, ateş hızı, geri tepme, mermi türleri (mermi, fişek, hücre), mermi bitince otomatik silah değiştirme |
 | Animasyonlar | Açık buğday tenli el ve kol, ekrandaki silahın ateş ve geri tepme kareleri, yürürken sallanma (bob), silah değiştirirken indirip kaldırma, isabet ve patlama efektleri |
 | Can ve zırh | Oyuncuya runtime'da eklenir. Zırh hasarın yarısını emer. Ölünce bölüm 3 saniye sonra yeniden başlar |
@@ -70,7 +70,7 @@ Editörde oynarken (PIE) Esc oyunu durdurur. Pause menüsünü orada **P** ile a
 - **Düşmanların oyuncuya hasarı:** Can sistemi `ApplyDamage` ile gelen her hasarı dinler. `BP_Enemy` saldırırken oyuncuya `Apply Damage` çağırıyorsa can düşer. Çağırmıyorsa saldırı anında bir `Apply Damage` düğümü ekle (hedef: oyuncu, hasar: örneğin 10).
 - **Düşman saldırı sesi:** `S_Enemy_Attack` hazır, ama saldırı anını Blueprint'ten bilemiyorum. İstersen `BP_Enemy`'nin saldırı anına bir `Play Sound at Location` düğümü ekle.
 - **Ayar ince ayarları:** Silah değerleri (hasar, ateş hızı, saçılma, mermi) `CIWeaponComponent.cpp` içindeki kurucu fonksiyonda tek yerde duruyor.
-- **Asset'leri yeniden üretmek:** `Tools/ColdInfernoUretici` içinde `python build_art.py` ve `python sounds.py` komutları dokuları ve sesleri yeniden üretir (Pillow, numpy ve scipy gerekir). Silahlar `SourceArt/ColdInferno/Reference/temp_pistol.png` (Mutantleg, CC0) dosyasındaki el pozlarından üretilir; ten rengi `realweapons.py` içindeki `SKIN_RAMP` listesinden değiştirilebilir. Sonra kurulum scriptini tekrar çalıştır.
+- **Asset'leri yeniden üretmek:** `Tools/ColdInfernoUretici` içinde `python build_art.py` ve `python sounds.py` komutları dokuları ve sesleri yeniden üretir (Pillow, numpy ve scipy gerekir). Ekrandaki silahlar `doomweapons.py` ile çizilir; ten rengi oradaki `SKIN` listesinden değiştirilebilir. Silah pickup'ları `realweapons.py` ile, `SourceArt/ColdInferno/Reference/temp_pistol.png` (Mutantleg, CC0) referansıyla üretilir. Sonra kurulum scriptini tekrar çalıştır.
 
 ## Sorun giderme
 

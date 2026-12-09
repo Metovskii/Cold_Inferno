@@ -161,7 +161,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			const float Lower = Weapons->GetLowerAmount() * Size.Y * 0.9f;
 
 			WeaponSlot->SetSize(Size);
-			WeaponSlot->SetPosition(FVector2D(BobX + Size.X * 0.12f, BobY + Lower));
+			WeaponSlot->SetPosition(FVector2D(BobX, BobY + Lower));
 		}
 	}
 
