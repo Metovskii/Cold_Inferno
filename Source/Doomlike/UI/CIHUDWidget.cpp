@@ -1,0 +1,170 @@
+#include "UI/CIHUDWidget.h"
+#include "CIAssets.h"
+#include "CIHealthComponent.h"
+#include "CIWeaponComponent.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/TextBlock.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+
+void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
+{
+	// Red flash when hurt (drawn under everything else).
+	DamageFlash = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	DamageFlash->SetBrushColor(FLinearColor(0.8f, 0.0f, 0.0f, 0.0f));
+	DamageFlash->SetVisibility(ESlateVisibility::HitTestInvisible);
+	Fill(Root, DamageFlash);
+
+	// Weapon sprite, bottom centre; size and bob are set every tick.
+	WeaponImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	WeaponImage->SetVisibility(ESlateVisibility::HitTestInvisible);
+	WeaponSlot = Root->AddChildToCanvas(WeaponImage);
+	WeaponSlot->SetAnchors(FAnchors(0.5f, 1.0f));
+	WeaponSlot->SetAlignment(FVector2D(0.5f, 1.0f));
+	WeaponSlot->SetAutoSize(false);
+	WeaponSlot->SetSize(FVector2D(1.0f, 1.0f));
+
+	Crosshair = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	Crosshair->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (UTexture2D* Tex = CIAssets::Texture(TEXT("UI"), TEXT("T_Crosshair")))
+	{
+		Crosshair->SetBrushFromTexture(Tex, false);
+	}
+	UCanvasPanelSlot* CrossSlot = Place(Root, Crosshair, FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+	CrossSlot->SetAutoSize(false);
+	CrossSlot->SetSize(FVector2D(27.0f, 27.0f));
+
+	HealthText = MakeText(FText::GetEmpty(), 34, CIColors::Ice());
+	Place(Root, HealthText, FVector2D(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(32.0f, -24.0f));
+
+	ArmorText = MakeText(FText::GetEmpty(), 34, CIColors::Cyan());
+	Place(Root, ArmorText, FVector2D(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(300.0f, -24.0f));
+
+	AmmoText = MakeText(FText::GetEmpty(), 34, CIColors::Gold());
+	Place(Root, AmmoText, FVector2D(1.0f, 1.0f), FVector2D(1.0f, 1.0f), FVector2D(-32.0f, -24.0f));
+
+	WeaponNameText = MakeText(FText::GetEmpty(), 18, CIColors::Ice(), false);
+	Place(Root, WeaponNameText, FVector2D(1.0f, 1.0f), FVector2D(1.0f, 1.0f), FVector2D(-32.0f, -76.0f));
+
+	UHorizontalBox* Slots = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	for (int32 i = 0; i < 5; ++i)
+	{
+		UTextBlock* SlotText = MakeText(FText::AsNumber(i + 1), 22, CIColors::Dim());
+		if (UHorizontalBoxSlot* BoxSlot = Slots->AddChildToHorizontalBox(SlotText))
+		{
+			BoxSlot->SetPadding(FMargin(8.0f, 0.0f));
+		}
+		SlotTexts.Add(SlotText);
+	}
+	Place(Root, Slots, FVector2D(1.0f, 1.0f), FVector2D(1.0f, 1.0f), FVector2D(-32.0f, -108.0f));
+
+	MessageText = MakeText(FText::GetEmpty(), 22, CIColors::Ice());
+	MessageText->SetJustification(ETextJustify::Center);
+	Place(Root, MessageText, FVector2D(0.5f, 0.0f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 60.0f));
+
+	DeathText = MakeText(FText::FromString(TEXT("\u00D6LD\u00DCN")), 72, FLinearColor(0.9f, 0.1f, 0.1f));
+	DeathText->SetJustification(ETextJustify::Center);
+	DeathText->SetVisibility(ESlateVisibility::Collapsed);
+	Place(Root, DeathText, FVector2D(0.5f, 0.4f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+}
+
+void UCIHUDWidget::ShowMessage(const FText& Message)
+{
+	if (MessageText)
+	{
+		MessageText->SetText(Message);
+		MessageTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	}
+}
+
+void UCIHUDWidget::ShowDeath()
+{
+	if (DeathText)
+	{
+		DeathText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	if (WeaponImage)
+	{
+		WeaponImage->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	const APlayerController* PC = GetOwningPlayer();
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const UWorld* World = GetWorld();
+	if (!Pawn || !World || !WeaponSlot)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	const UCIWeaponComponent* Weapons = Pawn->FindComponentByClass<UCIWeaponComponent>();
+	const UCIHealthComponent* Health = Pawn->FindComponentByClass<UCIHealthComponent>();
+
+	if (Health)
+	{
+		HealthText->SetText(FText::FromString(FString::Printf(TEXT("CAN %d"), FMath::CeilToInt(Health->Health))));
+		ArmorText->SetText(FText::FromString(FString::Printf(TEXT("ZIRH %d"), FMath::CeilToInt(Health->Armor))));
+		const float Flash = FMath::Clamp(0.45f - (Now - Health->GetLastDamageTime()) * 1.2f, 0.0f, 0.45f);
+		DamageFlash->SetBrushColor(FLinearColor(0.8f, 0.0f, 0.0f, Flash));
+	}
+
+	if (Weapons)
+	{
+		if (const FCIWeaponDef* Def = Weapons->GetCurrentDef())
+		{
+			WeaponNameText->SetText(Def->DisplayName);
+			AmmoText->SetText(Def->AmmoType == ECIAmmoType::None
+				? FText::FromString(TEXT("--"))
+				: FText::AsNumber(Weapons->GetAmmo(Def->AmmoType)));
+		}
+		for (int32 i = 0; i < SlotTexts.Num(); ++i)
+		{
+			const FLinearColor Color = i == Weapons->GetCurrentIndex() ? CIColors::Cyan()
+				: (Weapons->IsOwned(i) ? CIColors::Ice() : CIColors::Dim());
+			SlotTexts[i]->SetColorAndOpacity(FSlateColor(Color));
+		}
+
+		UTexture2D* Tex = Weapons->GetCurrentFrame();
+		if (Tex != ShownWeaponTex)
+		{
+			ShownWeaponTex = Tex;
+			if (Tex)
+			{
+				WeaponImage->SetBrushFromTexture(Tex, false);
+			}
+			WeaponImage->SetVisibility(Tex ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		}
+
+		if (Tex)
+		{
+			// Integer pixel scale so the art stays crisp; the weapon fills about 45% of the screen height.
+			const float ViewHeight = MyGeometry.GetLocalSize().Y;
+			const float Scale = FMath::Max(1.0f, FMath::FloorToFloat(ViewHeight * 0.45f / FMath::Max(1, Tex->GetSizeY())));
+			const FVector2D Size(Tex->GetSizeX() * Scale, Tex->GetSizeY() * Scale);
+
+			const float Speed = FMath::Min(Pawn->GetVelocity().Size2D() / 450.0f, 1.0f);
+			BobTime += InDeltaTime * (2.0f + 7.0f * Speed);
+			const float BobX = FMath::Sin(BobTime) * 5.0f * Scale * Speed;
+			const float BobY = FMath::Abs(FMath::Cos(BobTime)) * 3.0f * Scale * Speed;
+			const float Lower = Weapons->GetLowerAmount() * Size.Y * 0.9f;
+
+			WeaponSlot->SetSize(Size);
+			WeaponSlot->SetPosition(FVector2D(BobX + Size.X * 0.12f, BobY + Lower));
+		}
+	}
+
+	const float MessageAge = Now - MessageTime;
+	MessageText->SetRenderOpacity(MessageAge < 2.0f ? 1.0f : FMath::Clamp(1.0f - (MessageAge - 2.0f), 0.0f, 1.0f));
+}

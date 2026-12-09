@@ -1,0 +1,69 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "CIPickup.generated.h"
+
+class USphereComponent;
+class UMaterialBillboardComponent;
+class UMaterialInstanceDynamic;
+class UTexture2D;
+
+UENUM(BlueprintType)
+enum class ECIPickupType : uint8
+{
+	Health,
+	BigHealth,
+	Armor,
+	BigArmor,
+	Bullets,
+	Shells,
+	Cells,
+	Shotgun,
+	MachineGun,
+	Plasma
+};
+
+/** Floating, bobbing pickup. Walk into it to collect. Works with the components ACIPlayerController adds. */
+UCLASS()
+class DOOMLIKE_API ACIPickup : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACIPickup();
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup")
+	ECIPickupType Type = ECIPickupType::Health;
+
+	/** 0 = default amount for the type. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup")
+	int32 Amount = 0;
+
+	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+protected:
+	virtual void BeginPlay() override;
+
+	UFUNCTION()
+	void OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+
+	UPROPERTY(VisibleAnywhere, Category = "Pickup")
+	TObjectPtr<USphereComponent> Trigger;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pickup")
+	TObjectPtr<UMaterialBillboardComponent> Sprite;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SpriteMID;
+
+private:
+	void SetupSprite();
+	bool TryApply(APawn* Pawn, FText& OutMessage) const;
+	int32 AmountOr(int32 Default) const { return Amount > 0 ? Amount : Default; }
+
+	float BaseZ = 0.0f;
+	float Phase = 0.0f;
+};

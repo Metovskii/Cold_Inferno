@@ -1,29 +1,27 @@
 # Cold Inferno
 
-Unreal Engine 5 ve Paper2D ile yapılan, Doom ve Boltgun tarzı bir boomer shooter. Oyuncu, iblislerin istila ettiği turkuaz-mavi bir gotik dünyada ilerler.
+Unreal Engine 5.3 ve Paper2D ile yapılan, Doom ve Boltgun tarzı bir boomer shooter. Oyuncu, iblislerin istila ettiği turkuaz-mavi bir gotik dünyada ilerler.
 
 Bölüm tasarım belgesi (E1M1: Pas Katedrali): <https://claude.ai/artifact/5sg7nLpkYE9jdw8UNBFwGz>
 
 ## Projeyi açmak
 
-`Doomlike.uproject` dosyasını Unreal Engine 5 ile aç. Proje Blueprint tabanlıdır; derleme gerekmez. `Intermediate`, `Saved` ve `DerivedDataCache` klasörleri depoda yoktur, editör ilk açılışta yeniden oluşturur.
+Proje artık bir C++ modülü içeriyor. İlk açılışta Visual Studio 2022 ("Game development with C++") ile derlenmesi gerekir. Adımlar `Docs/COLD_INFERNO_KURULUM.md` dosyasında. `Binaries`, `Intermediate`, `Saved` ve `DerivedDataCache` klasörleri depoda yoktur; editör bunları yeniden oluşturur.
 
 ## Klasörler
 
 | Klasör | İçerik |
 | --- | --- |
 | `Content/Doomlike/` | Oyunun Unreal asset'leri: Blueprint'ler, flipbook'lar, haritalar, materyaller, dokular |
+| `Content/ColdInferno/` | Kurulum scriptinin içe aktardığı dokular, sesler, materyaller ve `MAP_MainMenu` |
+| `Source/Doomlike/` | C++: silah sistemi, can/zırh, pickup'lar, mermi, HUD, ana menü, pause, ayarlar, düşman sesleri |
 | `Config/` | Proje ayarları |
-| `SourceArt/Sprites/` | Paper2D'ye aktarılacak ham sprite sheet'ler. `Mavi/` asıl set, `Kirmizi/` ilk sürüm, `Onizleme/` sadece önizleme |
-| `Scripts/Unreal/` | `pas_katedrali_graybox.py`: E1M1 bölümünü editörde kutularla kuran Python scripti |
-| `Tools/SpriteUretici/` | Sprite'ları üreten Python kodu (Pillow gerekir) |
-| `Docs/KURULUM.md` | Sprite'ları Paper2D'ye aktarma ve graybox'ı çalıştırma adımları |
+| `SourceArt/ColdInferno/` | Ham PNG dokular ve WAV sesler (Unreal'a aktarılmadan önceki hali) |
+| `SourceArt/Sprites/` | Düşman sprite sheet'leri. `Mavi/` asıl set, `Kirmizi/` ilk sürüm, `Onizleme/` sadece önizleme |
+| `Scripts/Unreal/` | `cold_inferno_setup.py` (asset kurulumu) ve `pas_katedrali_graybox.py` (E1M1 graybox) |
+| `Tools/` | Sprite, doku ve sesleri yeniden üreten Python araçları |
+| `Docs/` | Kurulum rehberleri |
 
-## Düşmanlar (SourceArt)
+## Kontroller
 
-| Düşman | Kare boyutu | Animasyonlar |
-| --- | --- | --- |
-| Kültist | 32 × 48 | Yürüme 4, saldırı 3, hasar 1, ölüm 4 |
-| Koşucu İblis | 32 × 48 | Yürüme 4, saldırı 3, hasar 1, ölüm 4 |
-| Pas Devi | 48 × 64 | Yürüme 4, ezme 3, hasar 1, ölüm 4 |
-| Pas Rahibi (boss) | 48 × 64 | Süzülme 4, çağırma 2, ışın 2, hasar 1, ölüm 4 |
+Sol tık ateş, 1-5 silah seçimi, fare tekerleği silah değiştirme, Esc/P pause menüsü (editörde P).

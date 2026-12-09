@@ -1,0 +1,155 @@
+#include "CISpriteActor.h"
+#include "CIAssets.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+ACISpriteActor::ACISpriteActor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	Billboard = CreateDefaultSubobject<UMaterialBillboardComponent>(TEXT("Billboard"));
+	Billboard->SetupAttachment(Root);
+	Billboard->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Billboard->CastShadow = false;
+
+	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
+	Light->SetupAttachment(Root);
+	Light->SetCastShadows(false);
+	Light->SetAttenuationRadius(700.0f);
+	Light->SetIntensity(0.0f);
+	Light->SetVisibility(false);
+}
+
+ACISpriteActor* ACISpriteActor::SpawnFX(UWorld* World, const FVector& Location, const TArray<UTexture2D*>& InFrames,
+	float InFrameTime, float InWorldSize, FLinearColor InLightColor, float InLightIntensity)
+{
+	if (!World || InFrames.Num() == 0)
+	{
+		return nullptr;
+	}
+	const FTransform SpawnTransform(Location);
+	ACISpriteActor* FX = World->SpawnActorDeferred<ACISpriteActor>(ACISpriteActor::StaticClass(), SpawnTransform,
+		nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!FX)
+	{
+		return nullptr;
+	}
+	for (UTexture2D* Tex : InFrames)
+	{
+		FX->Frames.Add(Tex);
+	}
+	FX->FrameTime = InFrameTime;
+	FX->WorldSize = InWorldSize;
+	FX->bLoop = false;
+	FX->bDestroyWhenFinished = true;
+	FX->bStandOnGround = false;
+	FX->LightColor = InLightColor;
+	FX->LightIntensity = InLightIntensity;
+	FX->FinishSpawning(SpawnTransform);
+	return FX;
+}
+
+void ACISpriteActor::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	SpriteMID = nullptr;
+	ShownFrame = -1;
+	SetupSprite();
+}
+
+void ACISpriteActor::BeginPlay()
+{
+	Super::BeginPlay();
+	Elapsed = 0.0f;
+	ShownFrame = -1;
+	if (!SpriteMID)
+	{
+		SetupSprite();
+	}
+}
+
+void ACISpriteActor::SetupSprite()
+{
+	if (Frames.Num() == 0 || !Frames[0])
+	{
+		return;
+	}
+	if (!SpriteMID)
+	{
+		UMaterialInterface* Base = CIAssets::SpriteMaterial();
+		if (!Base)
+		{
+			return;
+		}
+		SpriteMID = UMaterialInstanceDynamic::Create(Base, this);
+	}
+
+	const float Aspect = Frames[0]->GetSizeY() > 0 ? float(Frames[0]->GetSizeX()) / float(Frames[0]->GetSizeY()) : 1.0f;
+
+	FMaterialSpriteElement Element;
+	Element.Material = SpriteMID;
+	Element.bSizeIsInScreenSpace = false;
+	Element.BaseSizeX = WorldSize * Aspect;
+	Element.BaseSizeY = WorldSize;
+	Billboard->SetElements({ Element });
+	Billboard->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? WorldSize * 0.5f : 0.0f));
+
+	const bool bLit = LightIntensity > 0.0f;
+	Light->SetVisibility(bLit);
+	Light->SetIntensity(LightIntensity);
+	Light->SetLightColor(LightColor);
+	Light->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? WorldSize * 0.7f : 0.0f));
+
+	ShowFrame(0);
+}
+
+void ACISpriteActor::ShowFrame(int32 Index)
+{
+	if (!SpriteMID || !Frames.IsValidIndex(Index) || Index == ShownFrame)
+	{
+		return;
+	}
+	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Frames[Index]);
+	ShownFrame = Index;
+}
+
+void ACISpriteActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Frames.Num() == 0)
+	{
+		return;
+	}
+	Elapsed += DeltaSeconds;
+	int32 Index = FrameTime > 0.0f ? FMath::FloorToInt(Elapsed / FrameTime) : 0;
+	if (Index >= Frames.Num())
+	{
+		if (bLoop)
+		{
+			Index = Index % Frames.Num();
+		}
+		else if (bDestroyWhenFinished)
+		{
+			Destroy();
+			return;
+		}
+		else
+		{
+			Index = Frames.Num() - 1;
+		}
+	}
+	ShowFrame(Index);
+
+	if (LightIntensity > 0.0f)
+	{
+		const float Fade = bDestroyWhenFinished ? FMath::Clamp(1.0f - Elapsed / (FrameTime * Frames.Num()), 0.0f, 1.0f) : 1.0f;
+		const float Flicker = 0.85f + 0.15f * FMath::Sin(Elapsed * 13.0f) * FMath::Sin(Elapsed * 7.3f);
+		Light->SetIntensity(LightIntensity * Fade * Flicker);
+	}
+}
