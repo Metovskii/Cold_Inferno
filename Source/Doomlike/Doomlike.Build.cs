@@ -5,6 +5,7 @@ public class Doomlike : ModuleRules
 	public Doomlike(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PublicIncludePaths.Add(ModuleDirectory);  // allows "UI/..." includes
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
