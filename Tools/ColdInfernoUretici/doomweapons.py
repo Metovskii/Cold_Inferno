@@ -1,4 +1,4 @@
-"""Doom-style first-person weapons: centred, pointing forward into the screen, held in one right hand.
+"""Doom-style first-person weapons: centred, pointing forward into the screen, weapon only (no hand).
 Classic models: Glock-type pistol, double-barrel sawed-off, UZI, plasma pistol, combat knife.
 160x160 frames, light-tan skin, dithered shading lit from the upper left."""
 import math
@@ -132,7 +132,8 @@ def hand(dx=0, dy=0):
 def glock(dy=0, slide=0):
     L = Layer()
     y0, y1 = 98 + dy + slide, 52 + dy + slide          # near / far end of the slide
-    L.poly([(CX - 6, 100 + dy), (CX + 8, 100 + dy), (CX + 10, 140 + dy), (CX - 8, 140 + dy)], POLY)   # grip (mostly hidden)
+    L.poly([(CX - 8, 104 + dy), (CX + 8, 104 + dy), (CX + 11, H + 4), (CX - 11, H + 4)], POLY, lo=0.05, hi=0.6)   # grip down to the screen edge
+    L.poly([(CX - 15, 102 + dy), (CX + 15, 102 + dy), (CX + 11, 116 + dy), (CX - 11, 116 + dy)], POLY, lo=0.1, hi=0.5)  # frame / trigger guard
     L.poly([(CX - 15, y0), (CX + 15, y0), (CX + 9, y1), (CX - 9, y1)], POLY, lo=0.1, hi=0.85)          # slide top
     L.poly([(CX - 15, y0), (CX - 13, y0), (CX - 8, y1), (CX - 9, y1)], POLY, lo=0.0, hi=0.2)            # left side
     L.poly([(CX + 13, y0), (CX + 15, y0), (CX + 9, y1), (CX + 8, y1)], POLY, lo=0.3, hi=0.5)            # right side
@@ -153,7 +154,9 @@ def glock(dy=0, slide=0):
 def sawedoff(dy=0):
     L = Layer()
     y0, y1 = 100 + dy, 38 + dy
-    L.poly([(CX - 10, 104 + dy), (CX + 10, 104 + dy), (CX + 12, 145 + dy), (CX - 12, 145 + dy)], WOOD)   # grip
+    L.poly([(CX - 11, 104 + dy), (CX + 11, 104 + dy), (CX + 15, H + 4), (CX - 15, H + 4)], WOOD, lo=0.15, hi=0.85)   # wooden grip to the screen edge
+    for y in range(112 + dy, H, 6):
+        L.line((CX - 8, y), (CX + 8, y + 2), (*WOOD[1], 255))
     L.poly([(CX - 20, y0 - 6), (CX + 20, y0 - 6), (CX + 18, y0 + 8), (CX - 18, y0 + 8)], STEEL, lo=0.15, hi=0.8)  # action
     for side in (-1, 1):                                                                                # barrels
         near_o, near_i, far_o, far_i = CX + side * 21, CX + side * 1, CX + side * 14, CX + side * 1
@@ -175,7 +178,8 @@ def sawedoff(dy=0):
 def uzi(dy=0, bolt=0):
     L = Layer()
     y0, y1 = 98 + dy, 56 + dy
-    L.poly([(CX - 7, 104 + dy), (CX + 7, 104 + dy), (CX + 8, 150 + dy), (CX - 8, 150 + dy)], STEEL)     # grip + magazine
+    L.poly([(CX - 9, 104 + dy), (CX + 9, 104 + dy), (CX + 12, H + 4), (CX - 12, H + 4)], STEEL, lo=0.05, hi=0.55)     # grip + magazine
+    L.poly([(CX - 18, 105 + dy), (CX + 18, 105 + dy), (CX + 14, 118 + dy), (CX - 14, 118 + dy)], STEEL, lo=0.1, hi=0.45)  # trigger guard
     L.poly([(CX - 20, y0), (CX + 20, y0), (CX + 13, y1), (CX - 13, y1)], STEEL, lo=0.12, hi=0.8)        # receiver top
     L.poly([(CX - 20, y0), (CX + 20, y0), (CX + 20, y0 + 9), (CX - 20, y0 + 9)], STEEL, lo=0.05, hi=0.35)  # rear plate
     for k, y in enumerate(range(y0 - 4, y1 + 4, -4)):                                                   # top cover ribs
@@ -195,7 +199,8 @@ def uzi(dy=0, bolt=0):
 def plasma_pistol(dy=0, glow=0):
     L = Layer()
     y0, y1 = 98 + dy, 60 + dy
-    L.poly([(CX - 7, 104 + dy), (CX + 7, 104 + dy), (CX + 9, 145 + dy), (CX - 9, 145 + dy)], STEEL)
+    L.poly([(CX - 9, 104 + dy), (CX + 9, 104 + dy), (CX + 12, H + 4), (CX - 12, H + 4)], STEEL, lo=0.05, hi=0.55)
+    L.poly([(CX - 18, 105 + dy), (CX + 18, 105 + dy), (CX + 14, 118 + dy), (CX - 14, 118 + dy)], STEEL, lo=0.1, hi=0.45)
     L.poly([(CX - 21, y0), (CX + 21, y0), (CX + 14, y1), (CX - 14, y1)], STEEL, lo=0.12, hi=0.8)
     L.poly([(CX - 21, y0), (CX + 21, y0), (CX + 21, y0 + 9), (CX - 21, y0 + 9)], STEEL, lo=0.05, hi=0.3)
     c = CYAN[min(4, 2 + glow)]
@@ -219,6 +224,9 @@ def knife(angle=0.0, dx=0, dy=0):
     def P(u, v):
         return (px + ux * u + vx * v, py + uy * u + vy * v)
 
+    L.poly([P(-90, -8), P(-90, 8), P(-2, 8), P(-2, -8)], POLY, lo=0.1, hi=0.7)                          # rubber handle, out of the bottom
+    for k in range(-80, -4, 6):
+        L.line(P(k, -7), P(k, 7), (*POLY[1], 255))
     L.poly([P(-2, -15), P(-2, 15), P(4, 15), P(4, -15)], STEEL, lo=0.2, hi=0.85)                       # guard
     L.poly([P(4, -6), P(56, -6), P(68, -1), P(58, 6), P(4, 7)], BLADE, lo=0.15, hi=0.95)               # blade
     L.poly([P(4, 2), P(58, 3), P(64, 1), P(58, 6), P(4, 7)], BLADE, lo=0.75, hi=1.0)                   # edge
@@ -250,13 +258,13 @@ RED_FLASH = [(120, 30, 20, 255), (196, 74, 58, 255), (250, 206, 170, 255), (255,
 CYAN_FLASH = [(20, 90, 140, 255), (40, 170, 230, 255), (160, 240, 255, 255), (255, 255, 255, 255)]
 
 
-def frame(gun_and_tip, hand_img, flash_r=0, palette=RED_FLASH, seed=0, flash_behind=False):
+def frame(gun_and_tip, hand_img=None, flash_r=0, palette=RED_FLASH, seed=0, flash_behind=False):
+    """Weapon only (no hand): the grip runs off the bottom of the screen, as if held at the body."""
     gun, tip = gun_and_tip
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if flash_r and flash_behind:
         flash(out, tip, flash_r, palette, seed)
     out.alpha_composite(gun)
-    out.alpha_composite(hand_img)
     if flash_r and not flash_behind:
         flash(out, tip, flash_r, palette, seed)
     return out
@@ -274,7 +282,7 @@ def build():
     plasma = {"Idle": [frame(plasma_pistol(), H0)],
               "Fire": [frame(plasma_pistol(-2, 1), up(2), 12, CYAN_FLASH, 7), frame(plasma_pistol(-5, 2), up(5), 20, CYAN_FLASH, 8),
                        frame(plasma_pistol(-2, 1), up(2))]}
-    swing = [(-20, 10, -10), (25, -24, 6), (65, -52, 22), (12, -10, 4)]
+    swing = [(-15, 10, -6), (25, -22, 8), (55, -44, 22), (12, -8, 4)]
     blade = {"Idle": [frame(knife(), H0)],
              "Fire": [frame(knife(a, x, y), hand(x, y)) for a, x, y in swing]}
     return {"Pistol": pistol, "Shotgun": shotgun, "MachineGun": smg, "Plasma": plasma, "Blade": blade}

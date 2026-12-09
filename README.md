@@ -2,7 +2,7 @@
 
 Unreal Engine 5.3 ve Paper2D ile yapılan, Doom ve Boltgun tarzı bir boomer shooter. Oyuncu, iblislerin istila ettiği turkuaz-mavi bir gotik dünyada ilerler.
 
-Bölüm tasarım belgesi (E1M1: Pas Katedrali): <https://claude.ai/artifact/5sg7nLpkYE9jdw8UNBFwGz>
+Bölüm tasarım belgesi (E1M1: Pas Katedrali): `Docs/E1M1_Pas_Katedrali.md` (canlı sürüm: <https://claude.ai/artifact/5sg7nLpkYE9jdw8UNBFwGz>)
 
 ## Projeyi açmak
 
@@ -20,7 +20,7 @@ Proje artık bir C++ modülü içeriyor. İlk açılışta Visual Studio 2022 ("
 | `SourceArt/Sprites/` | Düşman sprite sheet'leri. `Mavi/` asıl set, `Kirmizi/` ilk sürüm, `Onizleme/` sadece önizleme |
 | `Scripts/Unreal/` | `cold_inferno_setup.py` (asset kurulumu) ve `pas_katedrali_graybox.py` (E1M1 graybox) |
 | `Tools/` | Sprite, doku ve sesleri yeniden üreten Python araçları |
-| `Docs/` | Kurulum rehberleri |
+| `Docs/` | Bölüm tasarım belgesi, kurulum rehberleri |
 
 ## Kontroller
 
