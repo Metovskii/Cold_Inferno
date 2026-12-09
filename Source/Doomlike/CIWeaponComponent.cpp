@@ -227,7 +227,8 @@ void UCIWeaponComponent::SelectWeapon(int32 Index)
 	SwitchStart = Now();
 	LastFireTime = -100.0f;
 	NextFireTime = FMath::Max(NextFireTime, SwitchStart + 0.3f);
-	FCIAudio::Play2D(this, SwitchSound, 0.8f);
+	USoundBase* Equip = CIAssets::Sound(FString::Printf(TEXT("S_Equip_%s"), *Weapons[Index].ArtName));
+	FCIAudio::Play2D(this, Equip ? Equip : SwitchSound.Get(), 0.85f);
 }
 
 void UCIWeaponComponent::CycleWeapon(int32 Direction)

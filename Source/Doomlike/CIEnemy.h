@@ -92,6 +92,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
 	float AttackCooldown = 1.2f;
 
+	/** How hard a melee hit or stomp pushes the player away (0 = no push). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float Knockback = 0.0f;
+
 	/** Seconds into the attack animation when the hit lands. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
 	float AttackWindup = 0.3f;
@@ -140,6 +144,7 @@ private:
 	void ChasePlayer(APawn* Player, float Distance, bool bCanSee);
 	void PerformAttack(APawn* Player);
 	void Die();
+	void PushPlayer(APawn* Player, float UpShare);
 	bool CanSee(const APawn* Player) const;
 	float FlipbookLength(const UPaperFlipbook* Flipbook, float Fallback) const;
 

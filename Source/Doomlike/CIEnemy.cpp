@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "PaperFlipbook.h"
 #include "PaperFlipbookComponent.h"
+#include "GameFramework/Character.h"
 
 ACIEnemy::ACIEnemy()
 {
@@ -272,6 +273,7 @@ void ACIEnemy::PerformAttack(APawn* Player)
 		if (FVector::Dist(Origin, Player->GetActorLocation()) <= AttackRange + 70.0f && CanSee(Player))
 		{
 			UGameplayStatics::ApplyDamage(Player, AttackDamage, MyController, this, UDamageType::StaticClass());
+			PushPlayer(Player, 0.25f);
 		}
 		break;
 
@@ -318,12 +320,29 @@ void ACIEnemy::PerformAttack(APawn* Player)
 		Ignore.Add(this);
 		UGameplayStatics::ApplyRadialDamage(this, AttackDamage, Feet, StompRadius, UDamageType::StaticClass(),
 			Ignore, this, MyController, false, ECC_Visibility);
+		if (FVector::Dist(Feet, Player->GetActorLocation()) <= StompRadius + 60.0f)
+		{
+			PushPlayer(Player, 0.6f);
+		}
 		TArray<UTexture2D*> Burst;
 		for (UTexture2D* Tex : BurstFrames) { Burst.Add(Tex); }
 		ACISpriteActor::SpawnFX(GetWorld(), Feet + FVector(0.0f, 0.0f, 40.0f), Burst, 0.07f, StompRadius * 0.9f, FLinearColor(1.0f, 0.5f, 0.15f), 15000.0f);
 		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Plasma_Explode")), Feet, 1.0f, 0.6f);
 		break;
 	}
+	}
+}
+
+void ACIEnemy::PushPlayer(APawn* Player, float UpShare)
+{
+	if (Knockback <= 0.0f)
+	{
+		return;
+	}
+	if (ACharacter* Character = Cast<ACharacter>(Player))
+	{
+		const FVector Away = (Player->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		Character->LaunchCharacter(Away * Knockback + FVector(0.0f, 0.0f, Knockback * UpShare), true, true);
 	}
 }
 

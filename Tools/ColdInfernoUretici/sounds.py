@@ -1,4 +1,4 @@
-"""Procedural retro sound effects and music loops for Cold Inferno (16-bit mono WAV, 44.1 kHz)."""
+"""Procedural retro sound effects for Cold Inferno (16-bit mono WAV, 44.1 kHz)."""
 import os
 import wave
 import numpy as np
@@ -137,58 +137,8 @@ def build():
 
 
 # ---------------------------------------------------------------- music (seamless loops)
-def note_hz(n):
-    return 440.0 * 2 ** ((n - 69) / 12)
-
-
-def music_menu(bars=8, bpm=70):
-    beat = 60 / bpm; d = bars * 4 * beat; n = int(SR * d)
-    x = t(d); out = np.zeros(n)
-    chords = [(45, 52, 57, 60), (41, 48, 53, 57), (43, 50, 55, 58), (40, 47, 52, 56)]  # Am F Gm E (dark)
-    for b in range(bars):
-        ch = chords[b % 4]; i0, i1 = int(SR * b * 4 * beat), int(SR * (b + 1) * 4 * beat)
-        seg = x[i0:i1] - x[i0]
-        sw = np.sin(np.linspace(0, np.pi, i1 - i0)) ** 0.6
-        for k, m in enumerate(ch):
-            f = note_hz(m)
-            out[i0:i1] += (np.sin(2 * np.pi * f * seg) + 0.3 * np.sin(2 * np.pi * f * 2.003 * seg)) * sw * (0.25 if k else 0.4)
-        for s in range(8):  # slow bell arpeggio
-            m = ch[s % 4] + 24; j0 = i0 + int(SR * s * beat / 2)
-            dd = min(int(SR * 1.2), n - j0)
-            bt = np.arange(dd) / SR
-            out[j0:j0 + dd] += np.sin(2 * np.pi * note_hz(m) * bt) * np.exp(-3 * bt) * 0.18
-    out = lowpass(out, 2500)
-    return out
-
-
-def music_ambient(d=24.0):
-    x = t(d)
-    drone = sum(np.sin(2 * np.pi * f * x + p) * a for f, p, a in ((55, 0, 0.5), (55.4, 1, 0.4), (82.5, 2, 0.25), (110.2, 0.5, 0.15)))
-    wind = lowpass(rng.uniform(-1, 1, len(x)), 400) * (0.6 + 0.4 * np.sin(2 * np.pi * x / d * 3))
-    return drone * (0.8 + 0.2 * np.sin(2 * np.pi * x / d * 2)) + wind * 1.5
-
-
-def music_combat(bars=8, bpm=140):
-    beat = 60 / bpm; d = bars * 4 * beat; n = int(SR * d); out = np.zeros(n)
-    kick = sweep(150, 45, 0.18) * env(int(SR * 0.18), 0.001, 0.1, 3)
-    snare = mix(highpass(noise(0.15), 1500) * env(int(SR * 0.15), 0.001, 0.05), sweep(220, 180, 0.15) * env(int(SR * 0.15), 0.001, 0.05) * 0.5)
-    riff = [40, 40, 43, 40, 46, 45, 43, 38]
-    for b in range(bars * 4):
-        i0 = int(SR * b * beat)
-        out[i0:i0 + len(kick)] += kick[: n - i0] * 0.9
-        if b % 2 == 1:
-            out[i0:i0 + len(snare)] += snare[: n - i0] * 0.6
-        for h in range(2):  # chugging power-chord eighths
-            j0 = i0 + int(SR * h * beat / 2); dd = min(int(SR * beat / 2 * 0.9), n - j0)
-            f = note_hz(riff[(b // 2) % len(riff)]); bt = np.arange(dd) / SR
-            g = np.tanh(4 * (np.sign(np.sin(2 * np.pi * f * bt)) + 0.7 * np.sign(np.sin(2 * np.pi * f * 1.498 * bt)))) * np.exp(-6 * bt)
-            out[j0:j0 + dd] += lowpass(g, 1800) * 0.35
-    return out
-
-
-def build_music():
-
-
 if __name__ == "__main__":
-    build(); build_music()
+    build()
+    import weapon_sounds
+    weapon_sounds.build()
     print(sorted(os.listdir(OUT)))

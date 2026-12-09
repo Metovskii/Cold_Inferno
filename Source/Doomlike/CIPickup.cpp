@@ -9,6 +9,9 @@
 #include "Engine/Texture2D.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundAttenuation.h"
 
 namespace
 {
@@ -39,12 +42,40 @@ namespace
 		case ECIPickupType::BigHealth: return TEXT("S_Pickup_Health");
 		case ECIPickupType::Armor:
 		case ECIPickupType::BigArmor: return TEXT("S_Pickup_Armor");
-		case ECIPickupType::Shotgun:
-		case ECIPickupType::MachineGun:
-		case ECIPickupType::Plasma:
-		case ECIPickupType::Pistol: return TEXT("S_Pickup_Weapon");
+		case ECIPickupType::Shotgun: return TEXT("S_Pickup_Shotgun");
+		case ECIPickupType::MachineGun: return TEXT("S_Pickup_MachineGun");
+		case ECIPickupType::Plasma: return TEXT("S_Pickup_Plasma");
+		case ECIPickupType::Pistol: return TEXT("S_Pickup_Pistol");
 		default: return TEXT("S_Pickup_Ammo");
 		}
+	}
+
+	/** Looping hum that tells the player a weapon is lying nearby. */
+	const TCHAR* HumFor(ECIPickupType Type)
+	{
+		switch (Type)
+		{
+		case ECIPickupType::Shotgun: return TEXT("S_Hum_Shotgun");
+		case ECIPickupType::MachineGun: return TEXT("S_Hum_MachineGun");
+		case ECIPickupType::Plasma: return TEXT("S_Hum_Plasma");
+		default: return nullptr;
+		}
+	}
+
+	USoundAttenuation* HumAttenuation()
+	{
+		static USoundAttenuation* Att = nullptr;
+		if (!Att)
+		{
+			Att = NewObject<USoundAttenuation>(GetTransientPackage(), TEXT("CIHumAttenuation"));
+			Att->AddToRoot();
+			Att->Attenuation.bAttenuate = true;
+			Att->Attenuation.bSpatialize = true;
+			Att->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+			Att->Attenuation.AttenuationShapeExtents = FVector(150.0f, 0.0f, 0.0f);
+			Att->Attenuation.FalloffDistance = 1100.0f;
+		}
+		return Att;
 	}
 
 	bool IsBig(ECIPickupType Type)
@@ -86,6 +117,15 @@ void ACIPickup::BeginPlay()
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &ACIPickup::OnOverlap);
 	BaseZ = Sprite->GetRelativeLocation().Z;
 	Phase = FMath::FRandRange(0.0f, 6.28f);
+
+	if (const TCHAR* HumName = HumFor(Type))
+	{
+		if (USoundBase* HumSound = CIAssets::Sound(HumName))
+		{
+			Hum = UGameplayStatics::SpawnSoundAttached(HumSound, Trigger, NAME_None, FVector::ZeroVector,
+				EAttachLocation::KeepRelativeOffset, true, 0.8f * UCIGameSettings::Get()->SfxMultiplier(), 1.0f, 0.0f, HumAttenuation());
+		}
+	}
 }
 
 void ACIPickup::SetupSprite()
@@ -176,7 +216,12 @@ void ACIPickup::OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor* Othe
 	{
 		return;
 	}
-	FCIAudio::Play2D(this, CIAssets::Sound(SoundFor(Type)));
+	if (Hum)
+	{
+		Hum->Stop();
+	}
+	USoundBase* Sound = CIAssets::Sound(SoundFor(Type));
+	FCIAudio::Play2D(this, Sound ? Sound : CIAssets::Sound(TEXT("S_Pickup_Weapon")));
 	if (ACIPlayerController* PC = Cast<ACIPlayerController>(Pawn->GetController()))
 	{
 		PC->ShowMessage(Message);

@@ -7,6 +7,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "PaperFlipbook.h"
 #include "PaperFlipbookComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/DamageType.h"
 
 UCIEnemyAudioComponent::UCIEnemyAudioComponent()
 {
@@ -20,6 +22,7 @@ void UCIEnemyAudioComponent::BeginPlay()
 	GrowlSound = CIAssets::Sound(TEXT("S_Enemy_Growl"));
 	PainSound = CIAssets::Sound(TEXT("S_Enemy_Pain"));
 	DeathSound = CIAssets::Sound(TEXT("S_Enemy_Death"));
+	AttackSound = CIAssets::Sound(TEXT("S_Enemy_Attack"));
 	if (AActor* Owner = GetOwner())
 	{
 		Owner->OnTakeAnyDamage.AddDynamic(this, &UCIEnemyAudioComponent::HandleDamage);
@@ -77,13 +80,27 @@ void UCIEnemyAudioComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	AActor* Owner = GetOwner();
+
+	// Contact bite.
+	if (Player && Owner && Now >= NextBite && MeleeDamage > 0.0f
+		&& FVector::Dist(Player->GetActorLocation(), Owner->GetActorLocation()) <= MeleeRange + 80.0f)
+	{
+		NextBite = Now + MeleeCooldown;
+		FCIAudio::PlayAt(this, AttackSound, Owner->GetActorLocation(), 0.9f, FMath::FRandRange(0.9f, 1.1f));
+		UGameplayStatics::ApplyDamage(Player, MeleeDamage, nullptr, Owner, UDamageType::StaticClass());
+		if (ACharacter* Character = Cast<ACharacter>(Player))
+		{
+			Character->LaunchCharacter((Player->GetActorLocation() - Owner->GetActorLocation()).GetSafeNormal2D() * 350.0f + FVector(0, 0, 120.0f), true, true);
+		}
+	}
+
 	if (Now < NextGrowl)
 	{
 		return;
 	}
 	NextGrowl = Now + FMath::FRandRange(4.0f, 10.0f);
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	AActor* Owner = GetOwner();
 	if (Player && Owner && FVector::Dist(Player->GetActorLocation(), Owner->GetActorLocation()) < 1800.0f)
 	{
 		FCIAudio::PlayAt(this, GrowlSound, Owner->GetActorLocation(), 0.8f, FMath::FRandRange(0.85f, 1.15f));

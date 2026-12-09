@@ -8,6 +8,7 @@ class USphereComponent;
 class UMaterialBillboardComponent;
 class UMaterialInstanceDynamic;
 class UTexture2D;
+class UAudioComponent;
 
 UENUM(BlueprintType)
 enum class ECIPickupType : uint8
@@ -59,6 +60,9 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> SpriteMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> Hum;
 
 private:
 	void SetupSprite();

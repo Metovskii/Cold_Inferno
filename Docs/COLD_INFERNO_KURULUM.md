@@ -102,3 +102,19 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 - **Pickup BP'leri** (`/Game/ColdInferno/Pickups`): `BP_Pickup_Shotgun`, `_MachineGun`, `_Plasma` ve can/zırh/mermi. Sahneye sürükle bırak.
 - **MAP_Arena "Buzlu Çukur"**: sekizgen arena, 4 basamaklı orta sunak (tepesinde plazma), 4 rün sütunu, rampalı iki balkon (makineli ve büyük zırh), siperler. `Arena_Yonetici` 5 dalga yönetir; dalgalar `Waves` dizisinde `Kultist:3, Kosucu:1` biçiminde, `/Game/Doomlike/Blueprints/BP_Enemy` gibi tam yol da olur. Doğma noktaları `CISpawn` etiketli Target Point'ler.
 - Ana menüdeki "Yeni Oyun" artık MAP_Arena'yı açar. Müzik kaldırıldı.
+
+## v0.3 güncellemesi
+
+- **Arena büyüdü:** 8000 × 8000 birim; 5 basamaklı sunak, 8 sütunlu iç halka, iki yan balkon + kuzey balkonu (rampalı), 7 siper, 17 doğma noktası.
+- **Toplanabilirler azaldı:** 22 → 13. Pompalı başlangıçta, makineli doğu balkonunda, plazma sunağın tepesinde, ağır zırh kuzey balkonunda.
+- **Kalabalık dalgalar:** 7 dalga, 8'den 24 düşmana kadar.
+- **Silah sesleri:** yerdeki her silah kendi uğultusunu çıkarır (yaklaşınca duyulur); alma ve kuşanma sesleri silaha özel (`Tools/ColdInfernoUretici/weapon_sounds.py`).
+- **Düşman hasarı (türe göre):**
+
+| Düşman | Hasar | Geri itme |
+|---|---|---|
+| Kültist | Ateş topu 8 (+ alan) | — |
+| Koşucu İblis | Pençe 9, hızlı | Hafif |
+| Pas Devi | Yer sarsma 28, 380 birim alan | Güçlü, havaya fırlatır |
+| Pas Rahibi | 3 × 11 ateş topu | — |
+| Orijinal BP_Enemy | Temas ısırığı 10 / 1,1 sn | Orta |

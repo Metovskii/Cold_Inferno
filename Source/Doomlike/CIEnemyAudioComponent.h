@@ -21,6 +21,16 @@ class DOOMLIKE_API UCIEnemyAudioComponent : public UActorComponent
 public:
 	UCIEnemyAudioComponent();
 
+	/** The project's original enemy Blueprints only chase; this lets them hurt the player on contact. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float MeleeDamage = 10.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float MeleeRange = 140.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float MeleeCooldown = 1.1f;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -47,4 +57,8 @@ private:
 	bool bDead = false;
 	float NextGrowl = 0.0f;
 	float LastPain = -100.0f;
+	float NextBite = 0.0f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> AttackSound;
 };
