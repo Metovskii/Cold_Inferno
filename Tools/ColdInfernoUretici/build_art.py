@@ -7,14 +7,11 @@ def save(folder, name, img):
     os.makedirs(f"{OUT}/{folder}", exist_ok=True); img.save(f"{OUT}/{folder}/{name}.png")
 for folder, items in world.build().items():
     for name, img in items.items(): save("FX" if folder == "FX2" else folder, name, img)
-# Weapon pickups use the side views from realweapons.py (reference art: SourceArt/ColdInferno/Reference, CC0).
-import realweapons
-REF = str(pathlib.Path(OUT).parent / "Reference" / "temp_pistol.png")
-import doomweapons  # Doom-style front view, one right hand, classic models
+import doomweapons  # Doom-style front view, weapon only, classic models
 for wname, states in doomweapons.build().items():
     for state, frames in states.items():
         for i, f in enumerate(frames): save("Weapons", f"T_{wname}_{state}_{i}", f)
-for name, img in realweapons.pickups(REF).items():
+for name, img in doomweapons.pickups().items():
     save("Pickups", f"T_Pickup_{name}", img)
 # contact sheet
 tiles = []

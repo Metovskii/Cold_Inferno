@@ -47,10 +47,6 @@ UCIWeaponComponent::UCIWeaponComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 
-	FCIWeaponDef Blade = MakeWeapon(TEXT("Blade"), TEXT("Sava\u015F B\u0131\u00E7a\u011F\u0131"), ECIFireType::Melee, ECIAmmoType::None, 40.0f, 0.5f, 4, 0.07f, TEXT("S_Blade_Swing"));
-	Blade.AmmoPerShot = 0;
-	Blade.Range = 170.0f;
-
 	FCIWeaponDef Pistol = MakeWeapon(TEXT("Pistol"), TEXT("Tabanca"), ECIFireType::Hitscan, ECIAmmoType::Bullets, 14.0f, 0.32f, 3, 0.06f, TEXT("S_Pistol_Fire"));
 	Pistol.SpreadDegrees = 0.8f;
 	Pistol.Range = 6000.0f;
@@ -75,8 +71,8 @@ UCIWeaponComponent::UCIWeaponComponent()
 	Plasma.ProjectileSpeed = 2600.0f;
 	Plasma.Kick = 0.6f;
 
-	Weapons = { Blade, Pistol, Shotgun, MachineGun, Plasma };
-	Owned = { true, true, false, false, false };
+	Weapons = { Pistol, Shotgun, MachineGun, Plasma };
+	Owned = { true, false, false, false };
 	Ammo = { 0, 50, 0, 0 };
 	MaxAmmo = { 0, 200, 50, 120 };
 }
@@ -189,7 +185,7 @@ int32 UCIWeaponComponent::BestWeaponWithAmmo() const
 			return I;
 		}
 	}
-	return WBlade;
+	return Current;
 }
 
 float UCIWeaponComponent::GetLowerAmount() const

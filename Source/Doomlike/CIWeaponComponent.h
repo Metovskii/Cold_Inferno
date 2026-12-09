@@ -106,7 +106,7 @@ struct FCIWeaponDef
 };
 
 /**
- * Doom-style weapon inventory: blade, pistol, shotgun, machine gun, plasma.
+ * Doom-style weapon inventory: pistol, sawed-off shotgun, machine gun, plasma pistol.
  * Added to the player pawn at runtime by ACIPlayerController; drawn by UCIHUDWidget.
  */
 UCLASS(ClassGroup = (ColdInferno), meta = (BlueprintSpawnableComponent))
@@ -117,11 +117,10 @@ class DOOMLIKE_API UCIWeaponComponent : public UActorComponent
 public:
 	UCIWeaponComponent();
 
-	static constexpr int32 WBlade = 0;
-	static constexpr int32 WPistol = 1;
-	static constexpr int32 WShotgun = 2;
-	static constexpr int32 WMachineGun = 3;
-	static constexpr int32 WPlasma = 4;
+	static constexpr int32 WPistol = 0;
+	static constexpr int32 WShotgun = 1;
+	static constexpr int32 WMachineGun = 2;
+	static constexpr int32 WPlasma = 3;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapons")
 	TArray<FCIWeaponDef> Weapons;

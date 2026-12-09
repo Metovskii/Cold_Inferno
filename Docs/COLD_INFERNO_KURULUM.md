@@ -6,11 +6,11 @@ Bu paket projeye bir C++ modülü, 67 doku, 29 ses ve bir kurulum scripti ekler.
 
 | Özellik | Ayrıntı |
 | --- | --- |
-| Silahlar | Doom gibi ekranın ortasında, ileri bakan klasik modeller; ekranda el yok, kabza ekranın altından çıkar: 1 Savaş Bıçağı (yakın dövüş), 2 Glock tipi tabanca, 3 Çift namlulu kesik av tüfeği (8 saçma), 4 UZI tipi makineli (seri), 5 Plazma tabancası (patlayıcı mermi, alan hasarı) |
+| Silahlar | Doom gibi ekranın ortasında, ileri bakan klasik modeller; ekranda el ve kabza yok, silah ekranın altına yaslanır: 1 Glock tipi tabanca, 2 Çift namlulu kesik av tüfeği (8 saçma), 3 UZI tipi makineli (seri), 4 Plazma tabancası (patlayıcı mermi, alan hasarı) |
 | Ateş mekaniği | Işın (hitscan) atış, saçılma, ateş hızı, geri tepme, mermi türleri (mermi, fişek, hücre), mermi bitince otomatik silah değiştirme |
 | Animasyonlar | Ekrandaki silahın ateş ve geri tepme kareleri, yürürken sallanma (bob), silah değiştirirken indirip kaldırma, isabet ve patlama efektleri |
 | Can ve zırh | Oyuncuya runtime'da eklenir. Zırh hasarın yarısını emer. Ölünce bölüm 3 saniye sonra yeniden başlar |
-| Pickup'lar | Can, büyük can, zırh, ağır zırh, mermi, fişek, hücre, pompalı, makineli, plazma |
+| Pickup'lar | Can, büyük can, zırh, ağır zırh, mermi, fişek, hücre ve dört silah (tabanca, kesik namlu, makineli, plazma; yandan görünüşlü sprite'lar) |
 | Sesler | Silahlar, isabetler, pickup'lar, oyuncu, düşman (homurtu, acı, ölüm), kapı, menü sesleri |
 | Müzik | Ana menü, ortam ve çatışma müziği döngüleri. Çatışmada müzik kendiliğinden çatışma moduna geçer |
 | Düşman sesleri | `BP_Enemy`'ye dokunmadan, adında "Enemy" geçen her aktöre otomatik eklenir |
@@ -58,7 +58,7 @@ Script'i tekrar çalıştırmak güvenli.
 | Tuş | İşlev |
 | --- | --- |
 | Sol tık (basılı tut) | Ateş |
-| 1-5 | Silah seç |
+| 1-4 | Silah seç |
 | Fare tekerleği | Sonraki / önceki silah |
 | Esc veya P | Pause menüsü |
 
@@ -66,11 +66,11 @@ Editörde oynarken (PIE) Esc oyunu durdurur. Pause menüsünü orada **P** ile a
 
 ## Bilinmesi gerekenler
 
-- **Eski tabanca:** `MAP_1`'deki `BP_WeaponPickup` hâlâ eski tabancayı verir. Onu alırsan iki silah aynı anda çizilir. Eski pickup'ı level'dan silmeni öneririm; yeni sistem tabancayla başlıyor.
+- **Eski tabanca:** `MAP_1`'deki `BP_WeaponPickup` hâlâ eski tabancayı verir. Onu alırsan iki silah aynı anda çizilir. Eski pickup'ı level'dan silmeni öneririm; yeni sistem tabancayla başlıyor. Yerine `CIPickup` koyup Type = Pistol seçebilirsin.
 - **Düşmanların oyuncuya hasarı:** Can sistemi `ApplyDamage` ile gelen her hasarı dinler. `BP_Enemy` saldırırken oyuncuya `Apply Damage` çağırıyorsa can düşer. Çağırmıyorsa saldırı anında bir `Apply Damage` düğümü ekle (hedef: oyuncu, hasar: örneğin 10).
 - **Düşman saldırı sesi:** `S_Enemy_Attack` hazır, ama saldırı anını Blueprint'ten bilemiyorum. İstersen `BP_Enemy`'nin saldırı anına bir `Play Sound at Location` düğümü ekle.
 - **Ayar ince ayarları:** Silah değerleri (hasar, ateş hızı, saçılma, mermi) `CIWeaponComponent.cpp` içindeki kurucu fonksiyonda tek yerde duruyor.
-- **Asset'leri yeniden üretmek:** `Tools/ColdInfernoUretici` içinde `python build_art.py` ve `python sounds.py` komutları dokuları ve sesleri yeniden üretir (Pillow, numpy ve scipy gerekir). Ekrandaki silahlar `doomweapons.py` ile çizilir. Silah pickup'ları `realweapons.py` ile, `SourceArt/ColdInferno/Reference/temp_pistol.png` (Mutantleg, CC0) referansıyla üretilir. Sonra kurulum scriptini tekrar çalıştır.
+- **Asset'leri yeniden üretmek:** `Tools/ColdInfernoUretici` içinde `python build_art.py` ve `python sounds.py` komutları dokuları ve sesleri yeniden üretir (Pillow, numpy ve scipy gerekir). Ekrandaki silahlar ve silah pickup'ları `doomweapons.py` ile çizilir. Sonra kurulum scriptini tekrar çalıştır.
 
 ## Sorun giderme
 

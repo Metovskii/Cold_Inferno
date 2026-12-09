@@ -26,6 +26,7 @@ namespace
 		case ECIPickupType::Shotgun: return TEXT("T_Pickup_Shotgun");
 		case ECIPickupType::MachineGun: return TEXT("T_Pickup_MachineGun");
 		case ECIPickupType::Plasma: return TEXT("T_Pickup_Plasma");
+		case ECIPickupType::Pistol: return TEXT("T_Pickup_Pistol");
 		}
 		return TEXT("T_Pickup_Health");
 	}
@@ -40,7 +41,8 @@ namespace
 		case ECIPickupType::BigArmor: return TEXT("S_Pickup_Armor");
 		case ECIPickupType::Shotgun:
 		case ECIPickupType::MachineGun:
-		case ECIPickupType::Plasma: return TEXT("S_Pickup_Weapon");
+		case ECIPickupType::Plasma:
+		case ECIPickupType::Pistol: return TEXT("S_Pickup_Weapon");
 		default: return TEXT("S_Pickup_Ammo");
 		}
 	}
@@ -154,6 +156,9 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 	case ECIPickupType::Plasma:
 		OutMessage = FText::FromString(TEXT("Plazma topu al\u0131nd\u0131!"));
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPlasma, AmountOr(40));
+	case ECIPickupType::Pistol:
+		OutMessage = FText::FromString(TEXT("Tabanca al\u0131nd\u0131"));
+		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPistol, AmountOr(12));
 	}
 	return false;
 }

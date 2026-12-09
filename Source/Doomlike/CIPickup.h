@@ -21,7 +21,8 @@ enum class ECIPickupType : uint8
 	Cells,
 	Shotgun,
 	MachineGun,
-	Plasma
+	Plasma,
+	Pistol
 };
 
 /** Floating, bobbing pickup. Walk into it to collect. Works with the components ACIPlayerController adds. */

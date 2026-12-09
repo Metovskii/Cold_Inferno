@@ -369,8 +369,7 @@ def crosshair():
 def build():
     return {
         "Pickups": {"T_Pickup_Health": p_health(), "T_Pickup_Armor": p_armor(), "T_Pickup_Bullets": p_box("bullets"),
-                    "T_Pickup_Shells": p_box("shells"), "T_Pickup_Cells": p_cells(),
-                    **{f"T_Pickup_{k}": p_weapon(k) for k in ("Shotgun", "MachineGun", "Plasma", "Blade")}},
+                    "T_Pickup_Shells": p_box("shells"), "T_Pickup_Cells": p_cells()},  # weapon pickups: doomweapons.py
         "FX": {**{f"T_PlasmaBall_{i}": f for i, f in enumerate(plasma_ball())},
                **{f"T_PlasmaBurst_{i}": f for i, f in enumerate(burst([WHITE, CYAN_L, CYAN, (30, 90, 200, 255)], seed=5))}},
         "FX2": {**{f"T_Impact_{i}": f for i, f in enumerate(puff((150, 170, 180, 255)))},

@@ -55,7 +55,7 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 	Place(Root, WeaponNameText, FVector2D(1.0f, 1.0f), FVector2D(1.0f, 1.0f), FVector2D(-32.0f, -76.0f));
 
 	UHorizontalBox* Slots = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	for (int32 i = 0; i < 5; ++i)
+	for (int32 i = 0; i < 4; ++i)
 	{
 		UTextBlock* SlotText = MakeText(FText::AsNumber(i + 1), 22, CIColors::Dim());
 		if (UHorizontalBoxSlot* BoxSlot = Slots->AddChildToHorizontalBox(SlotText))

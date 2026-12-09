@@ -24,4 +24,4 @@ Proje artık bir C++ modülü içeriyor. İlk açılışta Visual Studio 2022 ("
 
 ## Kontroller
 
-Sol tık ateş, 1-5 silah seçimi, fare tekerleği silah değiştirme, Esc/P pause menüsü (editörde P).
+Sol tık ateş, 1-4 silah seçimi, fare tekerleği silah değiştirme, Esc/P pause menüsü (editörde P).

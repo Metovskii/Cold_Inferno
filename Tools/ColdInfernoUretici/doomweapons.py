@@ -132,8 +132,6 @@ def hand(dx=0, dy=0):
 def glock(dy=0, slide=0):
     L = Layer()
     y0, y1 = 98 + dy + slide, 52 + dy + slide          # near / far end of the slide
-    L.poly([(CX - 8, 104 + dy), (CX + 8, 104 + dy), (CX + 11, H + 4), (CX - 11, H + 4)], POLY, lo=0.05, hi=0.6)   # grip down to the screen edge
-    L.poly([(CX - 15, 102 + dy), (CX + 15, 102 + dy), (CX + 11, 116 + dy), (CX - 11, 116 + dy)], POLY, lo=0.1, hi=0.5)  # frame / trigger guard
     L.poly([(CX - 15, y0), (CX + 15, y0), (CX + 9, y1), (CX - 9, y1)], POLY, lo=0.1, hi=0.85)          # slide top
     L.poly([(CX - 15, y0), (CX - 13, y0), (CX - 8, y1), (CX - 9, y1)], POLY, lo=0.0, hi=0.2)            # left side
     L.poly([(CX + 13, y0), (CX + 15, y0), (CX + 9, y1), (CX + 8, y1)], POLY, lo=0.3, hi=0.5)            # right side
@@ -154,9 +152,6 @@ def glock(dy=0, slide=0):
 def sawedoff(dy=0):
     L = Layer()
     y0, y1 = 100 + dy, 38 + dy
-    L.poly([(CX - 11, 104 + dy), (CX + 11, 104 + dy), (CX + 15, H + 4), (CX - 15, H + 4)], WOOD, lo=0.15, hi=0.85)   # wooden grip to the screen edge
-    for y in range(112 + dy, H, 6):
-        L.line((CX - 8, y), (CX + 8, y + 2), (*WOOD[1], 255))
     L.poly([(CX - 20, y0 - 6), (CX + 20, y0 - 6), (CX + 18, y0 + 8), (CX - 18, y0 + 8)], STEEL, lo=0.15, hi=0.8)  # action
     for side in (-1, 1):                                                                                # barrels
         near_o, near_i, far_o, far_i = CX + side * 21, CX + side * 1, CX + side * 14, CX + side * 1
@@ -178,8 +173,6 @@ def sawedoff(dy=0):
 def uzi(dy=0, bolt=0):
     L = Layer()
     y0, y1 = 98 + dy, 56 + dy
-    L.poly([(CX - 9, 104 + dy), (CX + 9, 104 + dy), (CX + 12, H + 4), (CX - 12, H + 4)], STEEL, lo=0.05, hi=0.55)     # grip + magazine
-    L.poly([(CX - 18, 105 + dy), (CX + 18, 105 + dy), (CX + 14, 118 + dy), (CX - 14, 118 + dy)], STEEL, lo=0.1, hi=0.45)  # trigger guard
     L.poly([(CX - 20, y0), (CX + 20, y0), (CX + 13, y1), (CX - 13, y1)], STEEL, lo=0.12, hi=0.8)        # receiver top
     L.poly([(CX - 20, y0), (CX + 20, y0), (CX + 20, y0 + 9), (CX - 20, y0 + 9)], STEEL, lo=0.05, hi=0.35)  # rear plate
     for k, y in enumerate(range(y0 - 4, y1 + 4, -4)):                                                   # top cover ribs
@@ -199,8 +192,6 @@ def uzi(dy=0, bolt=0):
 def plasma_pistol(dy=0, glow=0):
     L = Layer()
     y0, y1 = 98 + dy, 60 + dy
-    L.poly([(CX - 9, 104 + dy), (CX + 9, 104 + dy), (CX + 12, H + 4), (CX - 12, H + 4)], STEEL, lo=0.05, hi=0.55)
-    L.poly([(CX - 18, 105 + dy), (CX + 18, 105 + dy), (CX + 14, 118 + dy), (CX - 14, 118 + dy)], STEEL, lo=0.1, hi=0.45)
     L.poly([(CX - 21, y0), (CX + 21, y0), (CX + 14, y1), (CX - 14, y1)], STEEL, lo=0.12, hi=0.8)
     L.poly([(CX - 21, y0), (CX + 21, y0), (CX + 21, y0 + 9), (CX - 21, y0 + 9)], STEEL, lo=0.05, hi=0.3)
     c = CYAN[min(4, 2 + glow)]
@@ -270,19 +261,105 @@ def frame(gun_and_tip, hand_img=None, flash_r=0, palette=RED_FLASH, seed=0, flas
     return out
 
 
+def settle(frames):
+    """Move a weapon's frames down together so its lowest pixel touches the bottom of the screen."""
+    bottom = max((f.getbbox() or (0, 0, 0, 0))[3] for f in frames)
+    dy = H - bottom
+    out = []
+    for f in frames:
+        g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        g.paste(f, (0, dy), f)
+        out.append(g)
+    return out
+
+
 def build():
-    H0 = hand()
-    up = lambda k: hand(0, -k)
-    pistol = {"Idle": [frame(glock(), H0)],
-              "Fire": [frame(glock(-6, 5), up(6), 17, seed=1), frame(glock(-3, 2), up(3), 9, seed=2), frame(glock(-1), up(1))]}
-    shotgun = {"Idle": [frame(sawedoff(), H0)],
-               "Fire": [frame(sawedoff(-10), up(10), 26, seed=3), frame(sawedoff(-5), up(5), 14, seed=4), frame(sawedoff(-2), up(2))]}
-    smg = {"Idle": [frame(uzi(), H0)],
-           "Fire": [frame(uzi(-3, 3), up(3), 13, seed=5), frame(uzi(-1, 1), up(1), 9, seed=6)]}
-    plasma = {"Idle": [frame(plasma_pistol(), H0)],
-              "Fire": [frame(plasma_pistol(-2, 1), up(2), 12, CYAN_FLASH, 7), frame(plasma_pistol(-5, 2), up(5), 20, CYAN_FLASH, 8),
-                       frame(plasma_pistol(-2, 1), up(2))]}
-    swing = [(-15, 10, -6), (25, -22, 8), (55, -44, 22), (12, -8, 4)]
-    blade = {"Idle": [frame(knife(), H0)],
-             "Fire": [frame(knife(a, x, y), hand(x, y)) for a, x, y in swing]}
-    return {"Pistol": pistol, "Shotgun": shotgun, "MachineGun": smg, "Plasma": plasma, "Blade": blade}
+    pistol = [frame(glock()), frame(glock(-6, 5), None, 17, seed=1), frame(glock(-3, 2), None, 9, seed=2), frame(glock(-1))]
+    shotgun = [frame(sawedoff()), frame(sawedoff(-10), None, 26, seed=3), frame(sawedoff(-5), None, 14, seed=4), frame(sawedoff(-2))]
+    smg = [frame(uzi()), frame(uzi(-3, 3), None, 13, seed=5), frame(uzi(-1, 1), None, 9, seed=6)]
+    plasma = [frame(plasma_pistol()), frame(plasma_pistol(-2, 1), None, 12, CYAN_FLASH, 7),
+              frame(plasma_pistol(-5, 2), None, 20, CYAN_FLASH, 8), frame(plasma_pistol(-2, 1))]
+    out = {}
+    for name, frames in (("Pistol", pistol), ("Shotgun", shotgun), ("MachineGun", smg), ("Plasma", plasma)):
+        frames = settle(frames)
+        out[name] = {"Idle": frames[:1], "Fire": frames[1:]}
+    return out
+
+
+# ------------------------------------------------------------------ pickups: side views of the same models
+def _crop(layer):
+    img = layer.image(OUT_GUN)
+    return img.crop(img.getbbox())
+
+
+def pickup_pistol():
+    L = Layer(dither=0.6)
+    x0, y0 = 40, 60                                                          # muzzle on the left
+    L.poly([(x0, y0), (x0 + 52, y0), (x0 + 52, y0 + 9), (x0, y0 + 9)], POLY, light=(0, -1), lo=0.2, hi=0.85)     # slide
+    for x in range(x0 + 42, x0 + 51, 2):                                      # rear serrations
+        L.line((x, y0 + 2), (x, y0 + 8), (*POLY[1], 255))
+    L.flat([(x0 + 18, y0 + 1), (x0 + 28, y0 + 1), (x0 + 28, y0 + 4), (x0 + 18, y0 + 4)], (*POLY[0], 255))      # ejection port
+    L.poly([(x0 + 4, y0 + 9), (x0 + 50, y0 + 9), (x0 + 50, y0 + 14), (x0 + 4, y0 + 14)], POLY, light=(0, -1), lo=0.1, hi=0.5)  # frame
+    L.poly([(x0 + 36, y0 + 13), (x0 + 50, y0 + 13), (x0 + 54, y0 + 34), (x0 + 41, y0 + 34)], POLY, light=(-1, -0.3), lo=0.15, hi=0.7)  # grip
+    for y in range(y0 + 17, y0 + 33, 3):
+        L.line((x0 + 40, y), (x0 + 51, y), (*POLY[1], 255))
+    L.poly([(x0 + 24, y0 + 14), (x0 + 37, y0 + 14), (x0 + 36, y0 + 22), (x0 + 25, y0 + 22)], POLY, lo=0.3, hi=0.6)  # trigger guard
+    L.flat([(x0 + 27, y0 + 15), (x0 + 34, y0 + 15), (x0 + 33, y0 + 20), (x0 + 28, y0 + 20)], (0, 0, 0, 0))
+    L.line((x0 + 30, y0 + 15), (x0 + 31, y0 + 19), (*POLY[4], 255))              # trigger
+    L.flat([(x0 + 1, y0 - 2), (x0 + 4, y0 - 2), (x0 + 4, y0), (x0 + 1, y0)], (*POLY[3], 255))                   # front sight
+    L.flat([(x0 + 46, y0 - 2), (x0 + 51, y0 - 2), (x0 + 51, y0), (x0 + 46, y0)], (*POLY[3], 255))               # rear sight
+    L.line((x0 + 1, y0 + 1), (x0 + 50, y0 + 1), (*POLY[4], 255))                                               # top highlight
+    return _crop(L)
+
+
+def pickup_shotgun():
+    L = Layer(dither=0.6)
+    x0, y0 = 20, 60
+    L.poly([(x0, y0), (x0 + 58, y0), (x0 + 58, y0 + 6), (x0, y0 + 6)], STEEL, light=(0, -1), lo=0.3, hi=0.95)     # upper barrel
+    L.poly([(x0, y0 + 6), (x0 + 58, y0 + 6), (x0 + 58, y0 + 12), (x0, y0 + 12)], STEEL, light=(0, -1), lo=0.2, hi=0.8)  # lower barrel
+    L.line((x0, y0 + 6), (x0 + 58, y0 + 6), (*STEEL[0], 255))
+    L.poly([(x0 + 22, y0 + 10), (x0 + 50, y0 + 10), (x0 + 50, y0 + 16), (x0 + 26, y0 + 16)], WOOD, light=(0, -1), lo=0.3, hi=0.9)  # fore-end
+    L.poly([(x0 + 56, y0 - 1), (x0 + 72, y0 - 1), (x0 + 72, y0 + 14), (x0 + 56, y0 + 14)], STEEL, light=(-0.5, -1), lo=0.3, hi=0.9)  # action
+    L.line((x0 + 58, y0 + 3), (x0 + 70, y0 + 3), (*STEEL[5], 255))
+    L.poly([(x0 + 70, y0 + 2), (x0 + 80, y0 + 4), (x0 + 92, y0 + 26), (x0 + 82, y0 + 30), (x0 + 70, y0 + 14)], WOOD, light=(-1, -0.4), lo=0.25, hi=0.9)  # pistol grip
+    L.poly([(x0 + 62, y0 + 14), (x0 + 72, y0 + 14), (x0 + 71, y0 + 21), (x0 + 63, y0 + 21)], STEEL, lo=0.3, hi=0.6)  # trigger guard
+    L.flat([(x0 + 64, y0 + 15), (x0 + 70, y0 + 15), (x0 + 69, y0 + 19), (x0 + 65, y0 + 19)], (0, 0, 0, 0))
+    L.flat([(x0 + 1, y0 - 2), (x0 + 3, y0 - 2), (x0 + 3, y0), (x0 + 1, y0)], (210, 170, 90, 255))               # bead
+    return _crop(L)
+
+
+def pickup_uzi():
+    L = Layer(dither=0.6)
+    x0, y0 = 30, 60
+    L.poly([(x0, y0 + 4), (x0 + 8, y0 + 4), (x0 + 8, y0 + 9), (x0, y0 + 9)], STEEL, light=(0, -1), lo=0.2, hi=0.7)  # barrel
+    L.poly([(x0 + 8, y0), (x0 + 60, y0), (x0 + 60, y0 + 14), (x0 + 8, y0 + 14)], STEEL, light=(0, -1), lo=0.15, hi=0.85)  # receiver
+    for x in range(x0 + 14, x0 + 56, 4):                                                                         # top cover ribs
+        L.line((x, y0 + 1), (x, y0 + 4), (*STEEL[1], 255))
+    L.flat([(x0 + 30, y0 - 3), (x0 + 36, y0 - 3), (x0 + 36, y0), (x0 + 30, y0)], (*STEEL[4], 255))                # cocking knob
+    L.flat([(x0 + 10, y0 - 4), (x0 + 13, y0 - 4), (x0 + 13, y0), (x0 + 10, y0)], (*STEEL[3], 255))                # front sight
+    L.poly([(x0 + 34, y0 + 14), (x0 + 44, y0 + 14), (x0 + 46, y0 + 40), (x0 + 37, y0 + 40)], STEEL, light=(-1, -0.2), lo=0.15, hi=0.7)  # grip + magazine
+    L.poly([(x0 + 36, y0 + 40), (x0 + 47, y0 + 40), (x0 + 47, y0 + 43), (x0 + 36, y0 + 43)], STEEL, lo=0.4, hi=0.6)  # mag base
+    L.poly([(x0 + 24, y0 + 14), (x0 + 35, y0 + 14), (x0 + 34, y0 + 21), (x0 + 25, y0 + 21)], STEEL, lo=0.3, hi=0.6)  # trigger guard
+    L.flat([(x0 + 26, y0 + 15), (x0 + 33, y0 + 15), (x0 + 32, y0 + 19), (x0 + 27, y0 + 19)], (0, 0, 0, 0))
+    L.poly([(x0 + 60, y0 + 2), (x0 + 82, y0 + 6), (x0 + 82, y0 + 9), (x0 + 60, y0 + 8)], STEEL, lo=0.2, hi=0.5)    # folded stock arm
+    L.line((x0 + 9, y0 + 1), (x0 + 59, y0 + 1), (*STEEL[5], 255))
+    return _crop(L)
+
+
+def pickup_plasma():
+    L = Layer(dither=0.6)
+    x0, y0 = 30, 58
+    L.ellipse((x0 - 4, y0 + 2, x0 + 8, y0 + 14), STEEL, lo=0.3, hi=0.9)                                          # emitter ring
+    L.ellipse((x0 - 2, y0 + 5, x0 + 4, y0 + 11), CYAN, lo=0.7, hi=1.0)
+    L.poly([(x0 + 4, y0), (x0 + 54, y0), (x0 + 58, y0 + 4), (x0 + 58, y0 + 14), (x0 + 4, y0 + 16)], STEEL, light=(0, -1), lo=0.15, hi=0.85)  # body
+    for x in (x0 + 14, x0 + 24, x0 + 34):                                                                          # coils
+        L.line((x, y0 + 1), (x, y0 + 15), (*CYAN[2], 255), 2)
+    L.poly([(x0 + 38, y0 + 15), (x0 + 50, y0 + 14), (x0 + 55, y0 + 36), (x0 + 44, y0 + 37)], STEEL, light=(-1, -0.2), lo=0.15, hi=0.7)  # grip
+    L.poly([(x0 + 28, y0 + 15), (x0 + 39, y0 + 15), (x0 + 38, y0 + 22), (x0 + 29, y0 + 22)], STEEL, lo=0.3, hi=0.6)
+    L.flat([(x0 + 30, y0 + 16), (x0 + 37, y0 + 16), (x0 + 36, y0 + 20), (x0 + 31, y0 + 20)], (0, 0, 0, 0))
+    L.line((x0 + 5, y0 + 1), (x0 + 53, y0 + 1), (*STEEL[5], 255))
+    return _crop(L)
+
+
+def pickups():
+    return {"Pistol": pickup_pistol(), "Shotgun": pickup_shotgun(), "MachineGun": pickup_uzi(), "Plasma": pickup_plasma()}
