@@ -1,0 +1,179 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "CIEnemy.generated.h"
+
+class UPaperFlipbook;
+class UPaperFlipbookComponent;
+class USoundBase;
+class UTexture2D;
+class ACIEnemy;
+
+UENUM(BlueprintType)
+enum class ECIEnemyAttack : uint8
+{
+	/** Hits the player when close (Kosucu Iblis). */
+	Melee,
+	/** Throws fireballs (Kultist, Pas Rahibi). */
+	Projectile,
+	/** Slams the ground and damages everything around it (Pas Devi). */
+	Stomp
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FCIEnemyEvent, ACIEnemy*);
+
+/**
+ * Sprite enemy built the same way as the project's BP_Enemy: a Character with a Paper2D flipbook that
+ * always faces the player, chasing with an AIController. Adds health, pain, attacks and a death animation.
+ * Make a Blueprint child per enemy type and assign the flipbooks (cold_inferno_enemies.py does this).
+ */
+UCLASS(Blueprintable)
+class DOOMLIKE_API ACIEnemy : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ACIEnemy();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy")
+	TObjectPtr<UPaperFlipbookComponent> Sprite;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Flipbooks")
+	TObjectPtr<UPaperFlipbook> WalkFlipbook;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Flipbooks")
+	TObjectPtr<UPaperFlipbook> AttackFlipbook;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Flipbooks")
+	TObjectPtr<UPaperFlipbook> PainFlipbook;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Flipbooks")
+	TObjectPtr<UPaperFlipbook> DeathFlipbook;
+
+	/** Sprite height multiplier (sprites are imported at 1 pixel = 1 unit). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float BodyScale = 3.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float CollisionRadius = 36.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float CollisionHalfHeight = 88.0f;
+
+	/** Visual hover height and bob (Pas Rahibi floats). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float HoverHeight = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float MaxHealth = 60.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float WalkSpeed = 350.0f;
+
+	/** Chance (0-1) that a hit interrupts the enemy with its pain frame. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float PainChance = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	ECIEnemyAttack AttackType = ECIEnemyAttack::Melee;
+
+	/** Start attacking when the player is this close. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float AttackRange = 170.0f;
+
+	/** Ranged enemies stop walking closer than this. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float KeepDistance = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float AttackDamage = 12.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float AttackCooldown = 1.2f;
+
+	/** Seconds into the attack animation when the hit lands. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float AttackWindup = 0.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float ProjectileSpeed = 1100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	int32 ProjectileCount = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float ProjectileSpreadDegrees = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	float StompRadius = 320.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float SightRange = 4000.0f;
+
+	/** Pitch of the shared enemy sounds, so each type sounds different. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float VoicePitch = 1.0f;
+
+	/** Start chasing at once instead of waiting to see the player (arena waves). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	bool bStartAwake = false;
+
+	bool IsDead() const { return bDead; }
+
+	FCIEnemyEvent OnDied;
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+
+private:
+	enum class EState : uint8 { Chase, Attack, Pain, Dead };
+
+	void SetState(EState NewState);
+	void ShowFlipbook(UPaperFlipbook* Flipbook, bool bLoop);
+	void FaceCamera();
+	void UpdateSpritePlacement();
+	void ChasePlayer(APawn* Player, float Distance, bool bCanSee);
+	void PerformAttack(APawn* Player);
+	void Die();
+	bool CanSee(const APawn* Player) const;
+	float FlipbookLength(const UPaperFlipbook* Flipbook, float Fallback) const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> GrowlSound;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> AttackSound;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> PainSound;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> DeathSound;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2D>> FireFrames;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2D>> BurstFrames;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2D>> IchorFrames;
+
+	EState State = EState::Chase;
+	float Health = 60.0f;
+	float StateTime = 0.0f;
+	float NextAttackTime = 0.0f;
+	float NextRepath = 0.0f;
+	float NextGrowl = 0.0f;
+	float NextSightCheck = 0.0f;
+	float BobTime = 0.0f;
+	bool bAwake = false;
+	bool bCachedSight = false;
+	bool bAttackLanded = false;
+	bool bDead = false;
+};

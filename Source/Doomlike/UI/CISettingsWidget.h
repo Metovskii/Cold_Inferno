@@ -28,7 +28,6 @@ protected:
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	UFUNCTION() void OnMasterChanged(float Value);
-	UFUNCTION() void OnMusicChanged(float Value);
 	UFUNCTION() void OnSfxChanged(float Value);
 	UFUNCTION() void OnSensitivityChanged(float Value);
 	UFUNCTION() void OnFovChanged(float Value);
@@ -45,7 +44,6 @@ private:
 	void RefreshLabels();
 
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MasterValue;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> MusicValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SfxValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SensitivityValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> FovValue;

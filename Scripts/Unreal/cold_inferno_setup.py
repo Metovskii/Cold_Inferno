@@ -5,7 +5,7 @@ Cold Inferno - one-time editor setup. Run AFTER the C++ code has compiled (the e
 
 What it does (safe to run again; existing assets are updated, not duplicated):
   1. Imports SourceArt/ColdInferno/Art/**.png  -> /Game/ColdInferno/Textures/<folder>  (pixel-perfect settings)
-  2. Imports SourceArt/ColdInferno/Audio/*.wav -> /Game/ColdInferno/Audio            (M_* music set to loop)
+  2. Imports SourceArt/ColdInferno/Audio/*.wav -> /Game/ColdInferno/Audio            
   3. Creates materials: M_CI_Sprite (billboard sprites), M_CI_Surface (world-aligned, no stretching)
      and one MI_Env_<name> per environment texture
   4. (after step 6) Creates the main menu level /Game/ColdInferno/Maps/MAP_MainMenu (game mode: CIMenuGameMode)
@@ -211,6 +211,8 @@ def hook_game_mode():
         return
     cdo = unreal.get_default_object(bp.generated_class())
     cdo.set_editor_property("player_controller_class", unreal.CIPlayerController.static_class())
+    # Without a compile the running game keeps the old controller class.
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     EAL.save_loaded_asset(bp, False)
     log("BP_DoomlikeGameMode -> CIPlayerController")
 
@@ -291,8 +293,7 @@ def populate_graybox():
         d.set_editor_property("light_intensity", float(light))
         d.set_actor_label(f"CI_Dekor_{prefix.strip('_')[2:]}")
         d.set_folder_path("PasKatedrali/CI_Dekor")
-        d.rerun_construction_scripts()
-
+    
     swapped = 0
     for a in graybox:
         if not isinstance(a, unreal.StaticMeshActor):

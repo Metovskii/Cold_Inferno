@@ -7,7 +7,7 @@
 class UAudioComponent;
 class UCIMainMenuWidget;
 
-/** Game mode of MAP_MainMenu: shows the title screen and plays the menu music. */
+/** Game mode of MAP_MainMenu: shows the title screen and no music. */
 UCLASS()
 class DOOMLIKE_API ACIMenuGameMode : public AGameModeBase
 {
@@ -18,7 +18,7 @@ public:
 
 	/** Level opened by "Yeni Oyun". */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cold Inferno")
-	FString GameMap = TEXT("/Game/Doomlike/Levels/MAP_1");
+	FString GameMap = TEXT("/Game/ColdInferno/Maps/MAP_Arena");
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -31,7 +31,4 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCIMainMenuWidget> Menu;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UAudioComponent> Music;
 };

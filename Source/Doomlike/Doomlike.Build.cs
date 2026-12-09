@@ -10,7 +10,8 @@ public class Doomlike : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
-			"UMG", "Slate", "SlateCore", "Paper2D"
+			"UMG", "Slate", "SlateCore", "Paper2D",
+			"AIModule", "GameplayTasks", "NavigationSystem", "AssetRegistry"
 		});
 	}
 }

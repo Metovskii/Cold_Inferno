@@ -18,9 +18,6 @@ public:
 	float MasterVolume = 1.0f;
 
 	UPROPERTY()
-	float MusicVolume = 0.6f;
-
-	UPROPERTY()
 	float SfxVolume = 1.0f;
 
 	UPROPERTY()
@@ -35,7 +32,6 @@ public:
 	void Save();
 
 	float SfxMultiplier() const { return MasterVolume * SfxVolume; }
-	float MusicMultiplier() const { return MasterVolume * MusicVolume; }
 };
 
 /** Sound helpers that respect the volume settings. */

@@ -1,0 +1,375 @@
+#include "CIEnemy.h"
+#include "CIAssets.h"
+#include "CIGameSettings.h"
+#include "CIProjectile.h"
+#include "CISpriteActor.h"
+#include "AIController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/DamageEvents.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/DamageType.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "PaperFlipbook.h"
+#include "PaperFlipbookComponent.h"
+
+ACIEnemy::ACIEnemy()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(36.0f, 88.0f);
+
+	Sprite = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Sprite"));
+	Sprite->SetupAttachment(GetCapsuleComponent());
+	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Sprite->SetGenerateOverlapEvents(false);
+	Sprite->CastShadow = false;
+	Sprite->SetUsingAbsoluteRotation(true);
+
+	bUseControllerRotationYaw = false;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+
+	AIControllerClass = AAIController::StaticClass();
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+}
+
+void ACIEnemy::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	GetCapsuleComponent()->SetCapsuleSize(CollisionRadius, CollisionHalfHeight);
+	if (WalkFlipbook && Sprite->GetFlipbook() != WalkFlipbook)
+	{
+		Sprite->SetFlipbook(WalkFlipbook);
+	}
+	UpdateSpritePlacement();
+}
+
+void ACIEnemy::BeginPlay()
+{
+	Super::BeginPlay();
+
+	Health = MaxHealth;
+	GetCapsuleComponent()->SetCapsuleSize(CollisionRadius, CollisionHalfHeight);
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+
+	GrowlSound = CIAssets::Sound(TEXT("S_Enemy_Growl"));
+	AttackSound = CIAssets::Sound(TEXT("S_Enemy_Attack"));
+	PainSound = CIAssets::Sound(TEXT("S_Enemy_Pain"));
+	DeathSound = CIAssets::Sound(TEXT("S_Enemy_Death"));
+	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_EnemyFire_"), 4)) { FireFrames.Add(Tex); }
+	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_EnemyBurst_"), 6)) { BurstFrames.Add(Tex); }
+	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_Ichor_"), 3)) { IchorFrames.Add(Tex); }
+
+	BobTime = FMath::FRandRange(0.0f, 6.0f);
+	NextGrowl = GetWorld()->GetTimeSeconds() + FMath::FRandRange(3.0f, 8.0f);
+	bAwake = bStartAwake;
+	SetState(EState::Chase);
+	UpdateSpritePlacement();
+}
+
+float ACIEnemy::FlipbookLength(const UPaperFlipbook* Flipbook, float Fallback) const
+{
+	return Flipbook ? FMath::Max(Flipbook->GetTotalDuration(), 0.05f) : Fallback;
+}
+
+void ACIEnemy::ShowFlipbook(UPaperFlipbook* Flipbook, bool bLoop)
+{
+	if (!Flipbook)
+	{
+		return;
+	}
+	if (Sprite->GetFlipbook() != Flipbook)
+	{
+		Sprite->SetFlipbook(Flipbook);
+	}
+	Sprite->SetLooping(bLoop);
+	Sprite->PlayFromStart();
+}
+
+void ACIEnemy::SetState(EState NewState)
+{
+	State = NewState;
+	StateTime = 0.0f;
+	switch (NewState)
+	{
+	case EState::Chase:
+		ShowFlipbook(WalkFlipbook, true);
+		break;
+	case EState::Attack:
+		bAttackLanded = false;
+		if (AController* C = GetController()) { C->StopMovement(); }
+		ShowFlipbook(AttackFlipbook ? AttackFlipbook.Get() : WalkFlipbook.Get(), false);
+		break;
+	case EState::Pain:
+		if (AController* C = GetController()) { C->StopMovement(); }
+		ShowFlipbook(PainFlipbook ? PainFlipbook.Get() : WalkFlipbook.Get(), false);
+		break;
+	case EState::Dead:
+		ShowFlipbook(DeathFlipbook, false);
+		break;
+	}
+}
+
+void ACIEnemy::UpdateSpritePlacement()
+{
+	const float HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	const float Bob = HoverHeight > 0.0f && !bDead ? FMath::Sin(BobTime * 2.0f) * 8.0f : 0.0f;
+	const float Hover = bDead ? 0.0f : HoverHeight;
+	Sprite->SetRelativeScale3D(FVector(BodyScale));
+	Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, -HalfHeight + Hover + Bob));
+}
+
+void ACIEnemy::FaceCamera()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector ToCamera = PC->PlayerCameraManager->GetCameraLocation() - GetActorLocation();
+	// Paper2D sprites lie in the XZ plane and show their front to +Y.
+	Sprite->SetWorldRotation(FRotator(0.0f, ToCamera.Rotation().Yaw - 90.0f, 0.0f));
+}
+
+bool ACIEnemy::CanSee(const APawn* Player) const
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CIEnemySight), false, this);
+	Params.AddIgnoredActor(Player);
+	const FVector Eye = GetActorLocation() + FVector(0.0f, 0.0f, 40.0f);
+	FVector Target = Player->GetActorLocation();
+	if (const AController* C = Player->GetController())
+	{
+		FRotator Unused;
+		C->GetActorEyesViewPoint(Target, Unused);
+	}
+	return !GetWorld()->LineTraceTestByChannel(Eye, Target, ECC_Visibility, Params);
+}
+
+void ACIEnemy::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	FaceCamera();
+	BobTime += DeltaSeconds;
+	UpdateSpritePlacement();
+	if (bDead)
+	{
+		return;
+	}
+
+	StateTime += DeltaSeconds;
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player)
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	const float Distance = FVector::Dist(GetActorLocation(), Player->GetActorLocation());
+
+	if (Now >= NextSightCheck)
+	{
+		NextSightCheck = Now + 0.2f;
+		bCachedSight = Distance <= SightRange && CanSee(Player);
+	}
+
+	if (!bAwake)
+	{
+		if (!bCachedSight)
+		{
+			return;
+		}
+		bAwake = true;
+		FCIAudio::PlayAt(this, GrowlSound, GetActorLocation(), 1.0f, VoicePitch);
+	}
+
+	switch (State)
+	{
+	case EState::Chase:
+		if (bCachedSight && Distance <= AttackRange && Now >= NextAttackTime)
+		{
+			SetState(EState::Attack);
+			FCIAudio::PlayAt(this, AttackSound, GetActorLocation(), 0.9f, VoicePitch);
+			break;
+		}
+		ChasePlayer(Player, Distance, bCachedSight);
+		if (Now >= NextGrowl)
+		{
+			NextGrowl = Now + FMath::FRandRange(5.0f, 11.0f);
+			FCIAudio::PlayAt(this, GrowlSound, GetActorLocation(), 0.8f, VoicePitch * FMath::FRandRange(0.95f, 1.05f));
+		}
+		break;
+
+	case EState::Attack:
+		if (!bAttackLanded && StateTime >= AttackWindup)
+		{
+			bAttackLanded = true;
+			PerformAttack(Player);
+		}
+		if (StateTime >= FMath::Max(FlipbookLength(AttackFlipbook, 0.5f), AttackWindup + 0.15f))
+		{
+			NextAttackTime = Now + AttackCooldown * FMath::FRandRange(0.8f, 1.25f);
+			SetState(EState::Chase);
+		}
+		break;
+
+	case EState::Pain:
+		if (StateTime >= 0.28f)
+		{
+			SetState(EState::Chase);
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void ACIEnemy::ChasePlayer(APawn* Player, float Distance, bool bCanSee)
+{
+	AAIController* AI = Cast<AAIController>(GetController());
+	const FVector ToPlayer = (Player->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+
+	if (bCanSee)
+	{
+		if (AI)
+		{
+			AI->StopMovement();
+		}
+		if (KeepDistance > 0.0f && Distance < KeepDistance)
+		{
+			// Ranged enemies circle the player instead of walking into the player's face.
+			const float Side = FMath::Sin(BobTime * 0.7f) > 0.0f ? 1.0f : -1.0f;
+			AddMovementInput(FVector::CrossProduct(ToPlayer, FVector::UpVector) * Side - ToPlayer * 0.3f, 1.0f);
+		}
+		else
+		{
+			AddMovementInput(ToPlayer, 1.0f);
+		}
+		return;
+	}
+
+	// Out of sight: walk around obstacles on the nav mesh.
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (AI && Now >= NextRepath)
+	{
+		NextRepath = Now + 0.5f;
+		AI->MoveToActor(Player, 60.0f, true, true, true);
+	}
+}
+
+void ACIEnemy::PerformAttack(APawn* Player)
+{
+	AController* MyController = GetController();
+	const FVector Origin = GetActorLocation();
+
+	switch (AttackType)
+	{
+	case ECIEnemyAttack::Melee:
+		if (FVector::Dist(Origin, Player->GetActorLocation()) <= AttackRange + 70.0f && CanSee(Player))
+		{
+			UGameplayStatics::ApplyDamage(Player, AttackDamage, MyController, this, UDamageType::StaticClass());
+		}
+		break;
+
+	case ECIEnemyAttack::Projectile:
+	{
+		FVector Target = Player->GetActorLocation();
+		if (const AController* C = Player->GetController())
+		{
+			FRotator Unused;
+			C->GetActorEyesViewPoint(Target, Unused);
+			Target.Z -= 25.0f;
+		}
+		const FVector Muzzle = Origin + FVector(0.0f, 0.0f, HoverHeight + GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * 0.4f)
+			+ (Target - Origin).GetSafeNormal2D() * (GetCapsuleComponent()->GetUnscaledCapsuleRadius() + 30.0f);
+		const FVector Aim = (Target - Muzzle).GetSafeNormal();
+
+		FActorSpawnParameters Params;
+		Params.Owner = this;
+		Params.Instigator = this;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+		TArray<UTexture2D*> Fire, Burst;
+		for (UTexture2D* Tex : FireFrames) { Fire.Add(Tex); }
+		for (UTexture2D* Tex : BurstFrames) { Burst.Add(Tex); }
+
+		const int32 Count = FMath::Max(1, ProjectileCount);
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float Offset = (i - (Count - 1) * 0.5f) * ProjectileSpreadDegrees;
+			const FVector Dir = Aim.RotateAngleAxis(Offset, FVector::UpVector);
+			if (ACIProjectile* Ball = GetWorld()->SpawnActor<ACIProjectile>(ACIProjectile::StaticClass(), Muzzle, Dir.Rotation(), Params))
+			{
+				Ball->SetLook(Fire, Burst, FLinearColor(0.35f, 1.0f, 0.3f), 36.0f);
+				Ball->Launch(Dir, ProjectileSpeed, AttackDamage, AttackDamage * 0.4f, 110.0f);
+			}
+		}
+		break;
+	}
+
+	case ECIEnemyAttack::Stomp:
+	{
+		const FVector Feet = Origin - FVector(0.0f, 0.0f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - 20.0f);
+		TArray<AActor*> Ignore;
+		Ignore.Add(this);
+		UGameplayStatics::ApplyRadialDamage(this, AttackDamage, Feet, StompRadius, UDamageType::StaticClass(),
+			Ignore, this, MyController, false, ECC_Visibility);
+		TArray<UTexture2D*> Burst;
+		for (UTexture2D* Tex : BurstFrames) { Burst.Add(Tex); }
+		ACISpriteActor::SpawnFX(GetWorld(), Feet + FVector(0.0f, 0.0f, 40.0f), Burst, 0.07f, StompRadius * 0.9f, FLinearColor(1.0f, 0.5f, 0.15f), 15000.0f);
+		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Plasma_Explode")), Feet, 1.0f, 0.6f);
+		break;
+	}
+	}
+}
+
+float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	if (bDead || Applied <= 0.0f)
+	{
+		return Applied;
+	}
+
+	Health -= Applied;
+	bAwake = true;
+	if (Health <= 0.0f)
+	{
+		Die();
+		return Applied;
+	}
+
+	if (State != EState::Pain && FMath::FRand() < PainChance)
+	{
+		SetState(EState::Pain);
+		FCIAudio::PlayAt(this, PainSound, GetActorLocation(), 0.9f, VoicePitch * FMath::FRandRange(0.95f, 1.08f));
+	}
+	return Applied;
+}
+
+void ACIEnemy::Die()
+{
+	bDead = true;
+	SetState(EState::Dead);
+
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	if (AController* C = GetController())
+	{
+		C->StopMovement();
+		C->UnPossess();
+		C->Destroy();
+	}
+
+	TArray<UTexture2D*> Ichor;
+	for (UTexture2D* Tex : IchorFrames) { Ichor.Add(Tex); }
+	ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), Ichor, 0.08f, 90.0f * BodyScale / 3.5f);
+	FCIAudio::PlayAt(this, DeathSound, GetActorLocation(), 1.0f, VoicePitch);
+
+	OnDied.Broadcast(this);
+}

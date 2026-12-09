@@ -154,8 +154,6 @@ void UCISettingsWidget::BuildWidget(UCanvasPanel* Root)
 	UTextBlock* Out = nullptr;
 	AddSliderRow(Box, FText::FromString(TEXT("Ana ses")), 0.0f, 1.0f, Settings->MasterVolume, Out)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnMasterChanged);
 	MasterValue = Out;
-	AddSliderRow(Box, FText::FromString(TEXT("M\u00FCzik")), 0.0f, 1.0f, Settings->MusicVolume, Out)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnMusicChanged);
-	MusicValue = Out;
 	AddSliderRow(Box, FText::FromString(TEXT("Efektler")), 0.0f, 1.0f, Settings->SfxVolume, Out)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnSfxChanged);
 	SfxValue = Out;
 	AddSliderRow(Box, FText::FromString(TEXT("Fare hassasiyeti")), 0.2f, 3.0f, Settings->MouseSensitivity, Out)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnSensitivityChanged);
@@ -205,7 +203,6 @@ void UCISettingsWidget::RefreshLabels()
 {
 	const UCIGameSettings* Settings = UCIGameSettings::Get();
 	if (MasterValue) MasterValue->SetText(Percent(Settings->MasterVolume));
-	if (MusicValue) MusicValue->SetText(Percent(Settings->MusicVolume));
 	if (SfxValue) SfxValue->SetText(Percent(Settings->SfxVolume));
 	if (SensitivityValue) SensitivityValue->SetText(FText::FromString(FString::Printf(TEXT("%.1fx"), Settings->MouseSensitivity)));
 	if (FovValue) FovValue->SetText(FText::AsNumber(FMath::RoundToInt(Settings->FieldOfView)));
@@ -218,7 +215,6 @@ void UCISettingsWidget::RefreshLabels()
 }
 
 void UCISettingsWidget::OnMasterChanged(float Value) { UCIGameSettings::Get()->MasterVolume = Value; RefreshLabels(); }
-void UCISettingsWidget::OnMusicChanged(float Value) { UCIGameSettings::Get()->MusicVolume = Value; RefreshLabels(); }
 void UCISettingsWidget::OnSfxChanged(float Value) { UCIGameSettings::Get()->SfxVolume = Value; RefreshLabels(); }
 void UCISettingsWidget::OnSensitivityChanged(float Value) { UCIGameSettings::Get()->MouseSensitivity = Value; RefreshLabels(); }
 void UCISettingsWidget::OnFovChanged(float Value) { UCIGameSettings::Get()->FieldOfView = FMath::RoundToFloat(Value); RefreshLabels(); }

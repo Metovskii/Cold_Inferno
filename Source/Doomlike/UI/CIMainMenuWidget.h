@@ -15,7 +15,7 @@ class DOOMLIKE_API UCIMainMenuWidget : public UCIWidgetBase
 
 public:
 	/** Level opened by "Yeni Oyun". */
-	FString GameMap = TEXT("/Game/Doomlike/Levels/MAP_1");
+	FString GameMap = TEXT("/Game/ColdInferno/Maps/MAP_Arena");
 
 protected:
 	virtual void BuildWidget(UCanvasPanel* Root) override;

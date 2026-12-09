@@ -60,6 +60,10 @@ void ACIProjectile::BeginPlay()
 	{
 		Frames.Add(Tex);
 	}
+	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_PlasmaBurst_"), 6))
+	{
+		BurstFrames.Add(Tex);
+	}
 	ExplodeSound = CIAssets::Sound(TEXT("S_Plasma_Explode"));
 
 	if (UMaterialInterface* Base = CIAssets::SpriteMaterial())
@@ -85,6 +89,36 @@ void ACIProjectile::Launch(const FVector& Direction, float Speed, float InDirect
 	SplashRadius = InSplashRadius;
 	Movement->MaxSpeed = Speed;
 	Movement->Velocity = Direction.GetSafeNormal() * Speed;
+}
+
+void ACIProjectile::SetLook(const TArray<UTexture2D*>& InFrames, const TArray<UTexture2D*>& InBurstFrames, FLinearColor InColor, float InSize)
+{
+	if (InFrames.Num() > 0)
+	{
+		Frames.Reset();
+		for (UTexture2D* Tex : InFrames) { Frames.Add(Tex); }
+	}
+	if (InBurstFrames.Num() > 0)
+	{
+		BurstFrames.Reset();
+		for (UTexture2D* Tex : InBurstFrames) { BurstFrames.Add(Tex); }
+	}
+	BurstColor = InColor;
+	BurstSize = InSize * 2.0f;
+	Light->SetLightColor(InColor);
+	if (SpriteMID)
+	{
+		FMaterialSpriteElement Element;
+		Element.Material = SpriteMID;
+		Element.bSizeIsInScreenSpace = false;
+		Element.BaseSizeX = InSize;
+		Element.BaseSizeY = InSize;
+		Sprite->SetElements({ Element });
+		if (Frames.Num() > 0)
+		{
+			SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Frames[0]);
+		}
+	}
 }
 
 void ACIProjectile::Tick(float DeltaSeconds)
@@ -135,8 +169,14 @@ void ACIProjectile::Explode(const FVector& Location, AActor* DirectTarget)
 			Ignore, this, InstigatorController, false, ECC_Visibility);
 	}
 
-	ACISpriteActor::SpawnFX(GetWorld(), Location, CIAssets::Frames(TEXT("FX"), TEXT("T_PlasmaBurst_"), 6), 0.06f, 170.0f,
-		FLinearColor(0.3f, 0.9f, 1.0f), 12000.0f);
+	TArray<UTexture2D*> Burst;
+	for (UTexture2D* Tex : BurstFrames)
+	{
+		Burst.Add(Tex);
+	}
+	// Pull the burst back along the flight path so a hit on the player does not fill the camera.
+	const FVector FXLocation = Location - Movement->Velocity.GetSafeNormal() * 70.0f;
+	ACISpriteActor::SpawnFX(GetWorld(), FXLocation, Burst, 0.06f, BurstSize, BurstColor, 12000.0f);
 	FCIAudio::PlayAt(this, ExplodeSound, Location);
 	Destroy();
 }

@@ -23,6 +23,9 @@ public:
 
 	void Launch(const FVector& Direction, float Speed, float InDirectDamage, float InSplashDamage, float InSplashRadius);
 
+	/** Swaps the plasma look for another one (enemy fireballs). Call right after spawning. */
+	void SetLook(const TArray<UTexture2D*>& InFrames, const TArray<UTexture2D*>& InBurstFrames, FLinearColor InColor, float InSize);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
@@ -52,6 +55,9 @@ protected:
 	TArray<TObjectPtr<UTexture2D>> Frames;
 
 	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2D>> BurstFrames;
+
+	UPROPERTY(Transient)
 	TObjectPtr<USoundBase> ExplodeSound;
 
 private:
@@ -60,4 +66,6 @@ private:
 	float SplashRadius = 280.0f;
 	float Elapsed = 0.0f;
 	bool bExploded = false;
+	FLinearColor BurstColor = FLinearColor(0.3f, 0.9f, 1.0f);
+	float BurstSize = 170.0f;
 };

@@ -187,9 +187,6 @@ def music_combat(bars=8, bpm=140):
 
 
 def build_music():
-    save("M_Menu_Loop", music_menu(), 0.7)
-    save("M_Ambient_Loop", music_ambient(), 0.6)
-    save("M_Combat_Loop", music_combat(), 0.75)
 
 
 if __name__ == "__main__":

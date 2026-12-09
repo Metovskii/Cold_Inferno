@@ -66,7 +66,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	SettingsButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnSettingsClicked);
 	Quit->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnQuitClicked);
 
-	Place(Root, MakeText(FText::FromString(TEXT("E1M1: Pas Katedrali  \u00B7  v0.1")), 16, CIColors::Dim(), false),
+	Place(Root, MakeText(FText::FromString(TEXT("Arena: Buzlu \u00C7ukur  \u00B7  v0.2")), 16, CIColors::Dim(), false),
 		FVector2D(0.5f, 1.0f), FVector2D(0.5f, 1.0f), FVector2D(0.0f, -20.0f));
 }
 

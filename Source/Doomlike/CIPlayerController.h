@@ -14,7 +14,7 @@ class UCIPauseMenuWidget;
 /**
  * Cold Inferno player controller. Set it as the Player Controller Class of BP_DoomlikeGameMode
  * (cold_inferno_setup.py does this). It leaves the existing player Blueprint untouched and adds:
- * weapons + health components, input (fire, 1-5, mouse wheel, Esc/P), HUD, pause menu, music,
+ * weapons + health components, input (fire, 1-5, mouse wheel, Esc/P), HUD, pause menu,
  * enemy sounds and the user settings (mouse sensitivity, FOV, volume).
  */
 UCLASS()
@@ -89,14 +89,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UCIPauseMenuWidget> PauseWidget;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UAudioComponent> AmbientMusic;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UAudioComponent> CombatMusic;
-
 	FDelegateHandle SpawnHandle;
 	FTimerHandle RestartTimer;
-	float CombatMix = 0.0f;
 	bool bDead = false;
 };

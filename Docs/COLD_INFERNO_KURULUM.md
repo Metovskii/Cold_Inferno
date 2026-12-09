@@ -81,3 +81,24 @@ Editörde oynarken (PIE) Esc oyunu durdurur. Pause menüsünü orada **P** ile a
 | Ateş etmiyor, HUD yok | `BP_DoomlikeGameMode` → Player Controller Class = `CIPlayerController` olmalı |
 | Fare hassasiyeti etkisiz | Ayarlar → Uygula'ya bas; değer kalıcı olarak kaydedilir |
 | Duvarlarda doku gerilmiş | `M_CI_Surface` dünya hizalı (WorldAlignedTexture) çalışır; Output Log'da "basit UV" uyarısı varsa bana yaz |
+
+## Arena ve yeni düşmanlar (v0.2)
+
+C++ derlendikten sonra editör konsolunda:
+
+```
+py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno_arena.py"
+```
+
+- **Düşmanlar** (`/Game/ColdInferno/Enemies`): `SourceArt/ColdInferno/Art/Enemies` sheet'leri Paper2D sprite + flipbook'a bölünür, her biri için `BP_Enemy_<Ad>` (CIEnemy çocuğu) oluşur. Değerler BP'nin Class Defaults'unda düzenlenebilir.
+
+| BP | Saldırı | Can | Not |
+|---|---|---|---|
+| BP_Enemy_Kultist | Ateş topu | 50 | Mesafe korur |
+| BP_Enemy_Kosucu | Yakın dövüş | 70 | Hızlı |
+| BP_Enemy_PasDevi | Yer sarsma (alan hasarı) | 320 | Yavaş, iri |
+| BP_Enemy_PasRahibi | 3'lü ateş topu | 180 | Süzülür |
+
+- **Pickup BP'leri** (`/Game/ColdInferno/Pickups`): `BP_Pickup_Shotgun`, `_MachineGun`, `_Plasma` ve can/zırh/mermi. Sahneye sürükle bırak.
+- **MAP_Arena "Buzlu Çukur"**: sekizgen arena, 4 basamaklı orta sunak (tepesinde plazma), 4 rün sütunu, rampalı iki balkon (makineli ve büyük zırh), siperler. `Arena_Yonetici` 5 dalga yönetir; dalgalar `Waves` dizisinde `Kultist:3, Kosucu:1` biçiminde, `/Game/Doomlike/Blueprints/BP_Enemy` gibi tam yol da olur. Doğma noktaları `CISpawn` etiketli Target Point'ler.
+- Ana menüdeki "Yeni Oyun" artık MAP_Arena'yı açar. Müzik kaldırıldı.

@@ -1,4 +1,5 @@
 #include "CIPlayerController.h"
+#include "CIEnemy.h"
 #include "CIAssets.h"
 #include "CIEnemyAudioComponent.h"
 #include "CIGameSettings.h"
@@ -43,17 +44,6 @@ void ACIPlayerController::BeginPlay()
 	if (HUDWidget)
 	{
 		HUDWidget->AddToViewport(5);
-	}
-
-	AmbientMusic = UGameplayStatics::CreateSound2D(this, CIAssets::Sound(TEXT("M_Ambient_Loop")), 1.0f, 1.0f, 0.0f, nullptr, false, false);
-	CombatMusic = UGameplayStatics::CreateSound2D(this, CIAssets::Sound(TEXT("M_Combat_Loop")), 0.001f, 1.0f, 0.0f, nullptr, false, false);
-	for (UAudioComponent* Music : { AmbientMusic.Get(), CombatMusic.Get() })
-	{
-		if (Music)
-		{
-			Music->bIsUISound = true;
-			Music->Play();
-		}
 	}
 
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -163,7 +153,8 @@ UCIWeaponComponent* ACIPlayerController::GetWeapons() const
 
 void ACIPlayerController::AttachEnemyAudio(AActor* Actor)
 {
-	if (!Actor || Actor == GetPawn() || Actor->FindComponentByClass<UCIEnemyAudioComponent>())
+	// ACIEnemy has its own voice; only the project's original enemy Blueprints get this component.
+	if (!Actor || Actor == GetPawn() || Actor->IsA<ACIEnemy>() || Actor->FindComponentByClass<UCIEnemyAudioComponent>())
 	{
 		return;
 	}
@@ -185,26 +176,6 @@ void ACIPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 
-	const UCIGameSettings* Settings = UCIGameSettings::Get();
-	const float Now = GetWorld()->GetTimeSeconds();
-	bool bCombat = false;
-	if (const APawn* MyPawn = GetPawn())
-	{
-		const UCIWeaponComponent* Weapons = MyPawn->FindComponentByClass<UCIWeaponComponent>();
-		const UCIHealthComponent* Health = MyPawn->FindComponentByClass<UCIHealthComponent>();
-		bCombat = (Weapons && Now - Weapons->GetLastCombatTime() < 6.0f) || (Health && Now - Health->GetLastDamageTime() < 6.0f);
-	}
-	CombatMix = FMath::FInterpTo(CombatMix, bCombat ? 1.0f : 0.0f, DeltaTime, 1.2f);
-
-	const float MusicVolume = Settings->MusicMultiplier();
-	if (AmbientMusic)
-	{
-		AmbientMusic->SetVolumeMultiplier(FMath::Max(0.001f, (1.0f - 0.8f * CombatMix) * MusicVolume));
-	}
-	if (CombatMusic)
-	{
-		CombatMusic->SetVolumeMultiplier(FMath::Max(0.001f, CombatMix * MusicVolume));
-	}
 }
 
 void ACIPlayerController::UpdateRotation(float DeltaTime)
