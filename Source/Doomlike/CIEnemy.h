@@ -7,6 +7,7 @@
 
 class UPaperFlipbook;
 class UPaperFlipbookComponent;
+class UBoxComponent;
 class USoundBase;
 class UTexture2D;
 class ACIEnemy;
@@ -40,6 +41,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy")
 	TObjectPtr<UPaperFlipbookComponent> Sprite;
 
+	/** Flat box that turns with the sprite and takes the player's shots (big enemies: a capsule cuts off their corners). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy|Hitbox")
+	TObjectPtr<UBoxComponent> ShotBox;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Flipbooks")
 	TObjectPtr<UPaperFlipbook> WalkFlipbook;
 
@@ -66,6 +71,21 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
 	float HitboxHeightShare = 0.95f;
+
+	/** Use ShotBox for shots. Then the capsule is only for movement and can stay narrow. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
+	bool bUseShotBox = false;
+
+	/** Width of the drawn body in world units. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
+	float ShotBoxWidth = 100.0f;
+
+	/** Bottom and top of the drawn body above the feet, in world units. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
+	float ShotBoxBottom = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
+	float ShotBoxTop = 180.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
 	float CollisionRadius = 36.0f;
@@ -149,6 +169,8 @@ public:
 
 	bool IsDead() const { return bDead; }
 	bool IsAwake() const { return bAwake; }
+	/** Start hunting the player now (arena stragglers). */
+	void WakeUp() { bAwake = true; }
 	float GetHealthFraction() const { return MaxHealth > 0.0f ? FMath::Clamp(Health / MaxHealth, 0.0f, 1.0f) : 0.0f; }
 
 	FCIEnemyEvent OnDied;

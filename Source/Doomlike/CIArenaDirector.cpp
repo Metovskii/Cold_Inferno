@@ -4,6 +4,7 @@
 #include "CIBoss.h"
 #include "CIPortal.h"
 #include "CIPickup.h"
+#include "GameFramework/DamageType.h"
 #include "CIGameSettings.h"
 #include "CIPlayerController.h"
 #include "CISpriteActor.h"
@@ -60,6 +61,81 @@ void ACIArenaDirector::Announce(const FString& Text)
 	{
 		PC->ShowMessage(FText::FromString(Text));
 	}
+}
+
+TArray<AActor*> ACIArenaDirector::RemainingEnemies()
+{
+	TArray<AActor*> Out;
+	const FVector Center = GetActorLocation();
+	for (AActor* A : Alive)
+	{
+		if (IsAlive(A))
+		{
+			Out.AddUnique(A);
+		}
+	}
+	for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), Center) <= ArenaRadius)
+		{
+			Out.AddUnique(*It);
+		}
+	}
+	// Fell through the floor or got pushed out of the arena: they can never be reached, so they die.
+	for (int32 i = Out.Num() - 1; i >= 0; --i)
+	{
+		if (Out[i]->GetActorLocation().Z < Center.Z - 1500.0f)
+		{
+			UGameplayStatics::ApplyDamage(Out[i], 1.0e6f, nullptr, nullptr, UDamageType::StaticClass());
+			Out.RemoveAt(i);
+		}
+	}
+	return Out;
+}
+
+void ACIArenaDirector::RescueStragglers(const TArray<AActor*>& Remaining)
+{
+	++Rescues;
+	if (Rescues > 3)
+	{
+		// Still stuck after three tries: finish them so the arena can go on.
+		for (AActor* A : Remaining)
+		{
+			UGameplayStatics::ApplyDamage(A, 1.0e6f, nullptr, nullptr, UDamageType::StaticClass());
+		}
+		return;
+	}
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	for (AActor* A : Remaining)
+	{
+		ACIEnemy* Enemy = Cast<ACIEnemy>(A);
+		if (!Enemy)
+		{
+			continue;
+		}
+		// Move it to the spawn point closest to the player (but not on top of them) and wake it up.
+		AActor* Best = nullptr;
+		float BestDist = TNumericLimits<float>::Max();
+		for (AActor* Point : SpawnPoints)
+		{
+			if (!Point || !Player)
+			{
+				continue;
+			}
+			const float D = FVector::Dist(Point->GetActorLocation(), Player->GetActorLocation());
+			if (D > 900.0f && D < BestDist)
+			{
+				BestDist = D;
+				Best = Point;
+			}
+		}
+		if (Best)
+		{
+			Enemy->TeleportTo(Best->GetActorLocation() + FVector(0, 0, 60), Enemy->GetActorRotation(), false, false);
+		}
+		Enemy->WakeUp();
+	}
+	Announce(FString::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d  \u00B7  sana do\u011Fru geliyorlar"), Remaining.Num()));
 }
 
 void ACIArenaDirector::Resupply()
@@ -224,18 +300,28 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 	}
 
 	Alive.RemoveAll([this](const TObjectPtr<AActor>& Actor) { return !IsAlive(Actor); });
-	if (Alive.Num() > 0)
+	const TArray<AActor*> Remaining = RemainingEnemies();
+	if (Remaining.Num() > 0)
 	{
+		if (Remaining.Num() != LastRemaining)
+		{
+			LastRemaining = Remaining.Num();
+			LastProgressTime = Now;
+			if (Remaining.Num() <= 3)
+			{
+				Announce(FString::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d"), Remaining.Num()));
+			}
+		}
+		else if (Now - LastProgressTime > 18.0f && Remaining.Num() <= 5)
+		{
+			// Nothing died for a while: someone is stuck or hiding. Bring them back into the fight.
+			LastProgressTime = Now;
+			RescueStragglers(Remaining);
+		}
 		return;
 	}
-	// Minions called in by a boss are not in Alive: check every enemy around the arena.
-	for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It)
-	{
-		if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) <= ArenaRadius)
-		{
-			return;
-		}
-	}
+	LastRemaining = -1;
+	Rescues = 0;
 
 	if (WaveIndex + 1 >= Waves.Num())
 	{

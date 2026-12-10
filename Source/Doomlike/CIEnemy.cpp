@@ -7,6 +7,7 @@
 #include "AIController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/BoxComponent.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -30,6 +31,14 @@ ACIEnemy::ACIEnemy()
 	Sprite->SetGenerateOverlapEvents(false);
 	Sprite->CastShadow = false;
 	Sprite->SetUsingAbsoluteRotation(true);
+
+	ShotBox = CreateDefaultSubobject<UBoxComponent>(TEXT("ShotBox"));
+	ShotBox->SetupAttachment(GetCapsuleComponent());
+	ShotBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ShotBox->SetCanEverAffectNavigation(false);
+	ShotBox->SetUsingAbsoluteRotation(true);
+	ShotBox->SetGenerateOverlapEvents(false);
+	ShotBox->ComponentTags.Add(TEXT("CIHitbox"));
 
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = false;
@@ -67,6 +76,21 @@ void ACIEnemy::ApplyHitbox()
 		}
 	}
 	GetCapsuleComponent()->SetCapsuleSize(Radius, Half);
+
+	if (bUseShotBox && !bDead)
+	{
+		// Seen only by the weapon's object query (Pawn type); ignores every channel, so it never blocks movement.
+		ShotBox->SetCollisionObjectType(ECC_Pawn);
+		ShotBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+		ShotBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		const float Height = FMath::Max(20.0f, ShotBoxTop - ShotBoxBottom);
+		ShotBox->SetBoxExtent(FVector(30.0f, ShotBoxWidth * 0.5f, Height * 0.5f));
+		ShotBox->SetRelativeLocation(FVector(0.0f, 0.0f, -Half + ShotBoxBottom + Height * 0.5f));
+	}
+	else
+	{
+		ShotBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 }
 
 void ACIEnemy::BeginPlay()
@@ -154,6 +178,7 @@ void ACIEnemy::FaceCamera()
 	const FVector ToCamera = PC->PlayerCameraManager->GetCameraLocation() - GetActorLocation();
 	// Paper2D sprites lie in the XZ plane and show their front to +Y.
 	Sprite->SetWorldRotation(FRotator(0.0f, ToCamera.Rotation().Yaw - 90.0f, 0.0f));
+	ShotBox->SetWorldRotation(FRotator(0.0f, ToCamera.Rotation().Yaw, 0.0f));
 }
 
 bool ACIEnemy::CanSee(const APawn* Player) const
@@ -435,6 +460,7 @@ void ACIEnemy::Die()
 	SetState(EState::Dead);
 
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ShotBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
 	if (AController* C = GetController())

@@ -155,3 +155,9 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 - **Vuruş tespiti:** mermi izi artık görünmez tetikleyicilerden (pickup'lar, kapalı portal), uçan ateş toplarından ve cesetlerden geçiyor; ince küre izi sprite kenarını da sayıyor.
 - **Serbest bakış:** fareyle yukarı/aşağı bakılır (±85°), nişan da bakış yönünü izler.
 - Projenin eski `BP_Enemy`'si ve çizimleri silindi (MAP_1'deki 2 kopyası dahil).
+
+## v0.6
+
+- **Dalga takılması düzeltildi:** dalga, arenadaki tüm canlı düşmanları sayar. Dünyanın dışına düşen düşman ölür. 18 sn kimse ölmezse (en fazla 5 kalmışsa) kalanlar sana yakın bir doğma noktasına ışınlanıp saldırıya geçer; 3 denemeden sonra hâlâ bitmezse ölürler. 3 ve daha az düşman kalınca ekranda "KALAN DÜŞMAN: n" yazar.
+- **Büyük düşman hitbox'ı:** Pas Devi, Pas Rahibi ve boss için sprite'la birlikte dönen düz bir vuruş kutusu (`ShotBox`). Kutu çizimin gerçek sınırlarından ölçüldü; hareket kapsülü daralttı, böylece dar yerlerde takılmıyorlar. Küçük düşmanlar değişmedi.
+- **Düşürme oranı düşürüldü:** Kültist %12, Koşucu %10, Pas Rahibi %30, Pas Devi %50 (tek eşya). Asıl cephane kaynağı dalga sonu ikmali.

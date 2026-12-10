@@ -57,6 +57,11 @@ namespace
 		{
 			return true;
 		}
+		if (Comp->ComponentHasTag(TEXT("CIHitbox")))
+		{
+			const ACIEnemy* Owner = Cast<ACIEnemy>(Actor);
+			return !Owner || Owner->IsDead();
+		}
 		if (Comp->GetCollisionResponseToChannel(ECC_WorldDynamic) != ECR_Block)
 		{
 			return true;

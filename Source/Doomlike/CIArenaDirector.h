@@ -82,6 +82,9 @@ private:
 	bool IsAlive(const AActor* Actor) const;
 	void Announce(const FString& Text);
 	void Resupply();
+	/** Remaining enemies of the wave; also kills ones that fell out of the world. */
+	TArray<AActor*> RemainingEnemies();
+	void RescueStragglers(const TArray<AActor*>& Remaining);
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AActor>> Alive;
@@ -101,4 +104,7 @@ private:
 	float WaveStartTime = -1.0f;
 	bool bFinished = false;
 	bool bStarted = false;
+	int32 LastRemaining = -1;
+	float LastProgressTime = 0.0f;
+	int32 Rescues = 0;
 };
