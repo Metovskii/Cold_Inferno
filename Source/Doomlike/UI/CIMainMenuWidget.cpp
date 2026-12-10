@@ -98,7 +98,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 		for (int32 i = 0; i < Scores->Entries.Num(); ++i)
 		{
 			const FCIScoreEntry& E = Scores->Entries[i];
-			const FString Line = FString::Printf(TEXT("%d.  %s   %s   %-6s  \u00D6ld:%d  Gizli:%d/%d"), i + 1, *UCIScores::FormatTime(E.Seconds),
+			const FString Line = FString::Printf(TEXT("%d.  %s   %s   %-6s  Le\u015F:%d  Gizli:%d/%d"), i + 1, *UCIScores::FormatTime(E.Seconds),
 				*FString::ChrN(E.Stars, TEXT('*')).RightPad(3), *UCIGameSettings::DifficultyName(E.Difficulty).ToString(), E.Kills, E.Secrets, E.SecretsTotal);
 			if (UVerticalBoxSlot* LineSlot = BoardBox->AddChildToVerticalBox(MakeText(FText::FromString(Line), 16, i == 0 ? CIColors::Ice() : CIColors::Cyan(), false)))
 			{
