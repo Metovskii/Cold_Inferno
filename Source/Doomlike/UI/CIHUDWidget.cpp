@@ -10,6 +10,8 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
+#include "Components/ProgressBar.h"
+#include "CIBoss.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -70,6 +72,23 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 	MessageText->SetJustification(ETextJustify::Center);
 	Place(Root, MessageText, FVector2D(0.5f, 0.0f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 60.0f));
 
+	PromptText = MakeText(FText::GetEmpty(), 20, CIColors::Cyan());
+	PromptText->SetJustification(ETextJustify::Center);
+	PromptText->SetVisibility(ESlateVisibility::Collapsed);
+	Place(Root, PromptText, FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 40.0f));
+
+	BossNameText = MakeText(FText::GetEmpty(), 24, CIColors::Ice());
+	BossNameText->SetJustification(ETextJustify::Center);
+	BossNameText->SetVisibility(ESlateVisibility::Collapsed);
+	Place(Root, BossNameText, FVector2D(0.5f, 0.0f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 100.0f));
+
+	BossBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass());
+	BossBar->SetFillColorAndOpacity(FLinearColor(0.35f, 0.9f, 1.0f));
+	BossBar->SetVisibility(ESlateVisibility::Collapsed);
+	UCanvasPanelSlot* BarSlot = Place(Root, BossBar, FVector2D(0.5f, 0.0f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 136.0f));
+	BarSlot->SetAutoSize(false);
+	BarSlot->SetSize(FVector2D(640.0f, 18.0f));
+
 	DeathText = MakeText(FText::FromString(TEXT("\u00D6LD\u00DCN")), 72, FLinearColor(0.9f, 0.1f, 0.1f));
 	DeathText->SetJustification(ETextJustify::Center);
 	DeathText->SetVisibility(ESlateVisibility::Collapsed);
@@ -82,6 +101,15 @@ void UCIHUDWidget::ShowMessage(const FText& Message)
 	{
 		MessageText->SetText(Message);
 		MessageTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	}
+}
+
+void UCIHUDWidget::SetPrompt(const FText& Prompt)
+{
+	if (PromptText)
+	{
+		PromptText->SetText(Prompt);
+		PromptText->SetVisibility(Prompt.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 }
 
@@ -162,6 +190,20 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 			WeaponSlot->SetSize(Size);
 			WeaponSlot->SetPosition(FVector2D(BobX, BobY + Lower));
+		}
+	}
+
+	if (BossBar && BossNameText)
+	{
+		const ACIBoss* Boss = ACIBoss::GetActive();
+		const ESlateVisibility Vis = Boss ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+		BossBar->SetVisibility(Vis);
+		BossNameText->SetVisibility(Vis);
+		if (Boss)
+		{
+			BossNameText->SetText(Boss->BossName);
+			BossBar->SetPercent(Boss->GetHealthFraction());
+			BossBar->SetFillColorAndOpacity(Boss->IsEnraged() ? FLinearColor(0.7f, 0.35f, 1.0f) : FLinearColor(0.35f, 0.9f, 1.0f));
 		}
 	}
 

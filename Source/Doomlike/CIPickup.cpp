@@ -139,8 +139,14 @@ void ACIPickup::SetupSprite()
 	SpriteMID = UMaterialInstanceDynamic::Create(Base, this);
 	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Tex);
 
-	const float Height = IsBig(Type) ? 72.0f : 48.0f;
 	const float Aspect = Tex->GetSizeY() > 0 ? float(Tex->GetSizeX()) / float(Tex->GetSizeY()) : 1.0f;
+	float Height = IsBig(Type) ? 72.0f : 48.0f;
+	if (HumFor(Type) || Type == ECIPickupType::Pistol)
+	{
+		// Weapon art is wide: size it by width so a shotgun on the floor is not taller than the player's knee.
+		const float Width = Type == ECIPickupType::Pistol ? 40.0f : 58.0f;
+		Height = Width / FMath::Max(Aspect, 0.1f);
+	}
 	FMaterialSpriteElement Element;
 	Element.Material = SpriteMID;
 	Element.bSizeIsInScreenSpace = false;
@@ -148,6 +154,36 @@ void ACIPickup::SetupSprite()
 	Element.BaseSizeY = Height;
 	Sprite->SetElements({ Element });
 	Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, Height * 0.5f - 30.0f));
+}
+
+ACIPickup* ACIPickup::SpawnDrop(UWorld* World, ECIPickupType InType, const FVector& Location, int32 InAmount)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.bDeferConstruction = true;
+	ACIPickup* Pickup = World->SpawnActor<ACIPickup>(ACIPickup::StaticClass(), Location, FRotator::ZeroRotator, Params);
+	if (Pickup)
+	{
+		Pickup->Type = InType;
+		Pickup->Amount = InAmount;
+		Pickup->FinishSpawning(FTransform(Location));
+	}
+	return Pickup;
+}
+
+ECIPickupType ACIPickup::RandomDropType(int32& OutAmount)
+{
+	const float Roll = FMath::FRand();
+	if (Roll < 0.30f) { OutAmount = 12; return ECIPickupType::Bullets; }
+	if (Roll < 0.55f) { OutAmount = 4; return ECIPickupType::Shells; }
+	if (Roll < 0.68f) { OutAmount = 15; return ECIPickupType::Cells; }
+	if (Roll < 0.88f) { OutAmount = 10; return ECIPickupType::Health; }
+	OutAmount = 15;
+	return ECIPickupType::Armor;
 }
 
 void ACIPickup::Tick(float DeltaSeconds)

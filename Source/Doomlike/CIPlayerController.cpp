@@ -1,5 +1,9 @@
 #include "CIPlayerController.h"
 #include "CIEnemy.h"
+#include "CIPortal.h"
+#include "CIInteractable.h"
+#include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CIAssets.h"
 #include "CIEnemyAudioComponent.h"
 #include "CIGameSettings.h"
@@ -79,12 +83,15 @@ void ACIPlayerController::BuildInput()
 	NextAction = MakeAction(TEXT("CI_NextWeapon"));
 	PrevAction = MakeAction(TEXT("CI_PrevWeapon"));
 	PauseAction = MakeAction(TEXT("CI_Pause"), true);
+	InteractAction = MakeAction(TEXT("CI_Interact"));
 
 	InputContext->MapKey(FireAction, EKeys::LeftMouseButton);
 	InputContext->MapKey(NextAction, EKeys::MouseScrollUp);
 	InputContext->MapKey(PrevAction, EKeys::MouseScrollDown);
 	InputContext->MapKey(PauseAction, EKeys::Escape);
 	InputContext->MapKey(PauseAction, EKeys::P);
+	InputContext->MapKey(InteractAction, EKeys::E);
+	InputContext->MapKey(InteractAction, EKeys::F);
 
 	const FKey SlotKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 	SlotActions.Reset();
@@ -108,6 +115,7 @@ void ACIPlayerController::BuildInput()
 	CIInput->BindAction(NextAction, ETriggerEvent::Started, this, &ACIPlayerController::OnNextWeapon);
 	CIInput->BindAction(PrevAction, ETriggerEvent::Started, this, &ACIPlayerController::OnPrevWeapon);
 	CIInput->BindAction(PauseAction, ETriggerEvent::Started, this, &ACIPlayerController::OnPausePressed);
+	CIInput->BindAction(InteractAction, ETriggerEvent::Started, this, &ACIPlayerController::OnInteract);
 	CIInput->BindAction(SlotActions[0], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot1);
 	CIInput->BindAction(SlotActions[1], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot2);
 	CIInput->BindAction(SlotActions[2], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot3);
@@ -175,7 +183,68 @@ void ACIPlayerController::OnActorSpawned(AActor* Actor)
 void ACIPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	if (GetWorld()->GetTimeSeconds() >= NextFocusCheck)
+	{
+		NextFocusCheck = GetWorld()->GetTimeSeconds() + 0.1f;
+		UpdateFocus();
+	}
 
+}
+
+void ACIPlayerController::UpdateFocus()
+{
+	ACIInteractable* Found = nullptr;
+	if (GetPawn() && PlayerCameraManager && !bDead)
+	{
+		const FVector Start = PlayerCameraManager->GetCameraLocation();
+		const FVector End = Start + PlayerCameraManager->GetCameraRotation().Vector() * 280.0f;
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(CIInteract), false, GetPawn());
+		if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(20.0f), Params))
+		{
+			ACIInteractable* Candidate = Cast<ACIInteractable>(Hit.GetActor());
+			Found = Candidate && Candidate->CanInteract() ? Candidate : nullptr;
+		}
+		if (!Found)
+		{
+			// Forgiving fallback: anything usable close by and roughly in front of the player.
+			const FVector Forward = PlayerCameraManager->GetCameraRotation().Vector().GetSafeNormal2D();
+			float Best = 260.0f;
+			for (TActorIterator<ACIInteractable> It(GetWorld()); It; ++It)
+			{
+				const FVector To = It->GetActorLocation() - GetPawn()->GetActorLocation();
+				const float Dist = To.Size();
+				if (It->CanInteract() && Dist < Best && FVector::DotProduct(To.GetSafeNormal2D(), Forward) > 0.6f)
+				{
+					Best = Dist;
+					Found = *It;
+				}
+			}
+		}
+	}
+	if (Found != Focused.Get() && HUDWidget)
+	{
+		HUDWidget->SetPrompt(Found ? FText::FromString(FString::Printf(TEXT("[E]  %s"), *Found->Prompt.ToString())) : FText::GetEmpty());
+	}
+	Focused = Found;
+}
+
+void ACIPlayerController::OnInteract()
+{
+	if (bDead || IsPaused())
+	{
+		return;
+	}
+	UpdateFocus();
+	if (ACIInteractable* Target = Focused.Get())
+	{
+		Target->Interact(GetPawn());
+		Focused = nullptr;
+		if (HUDWidget)
+		{
+			HUDWidget->SetPrompt(FText::GetEmpty());
+		}
+	}
 }
 
 void ACIPlayerController::UpdateRotation(float DeltaTime)
@@ -348,5 +417,6 @@ void ACIPlayerController::OnPlayerDied()
 
 void ACIPlayerController::RestartAfterDeath()
 {
+	ACIPortal::MarkDeathRestart();
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }

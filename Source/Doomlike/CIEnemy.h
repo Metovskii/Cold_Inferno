@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "CIPickup.h"
 #include "CIEnemy.generated.h"
 
 class UPaperFlipbook;
@@ -55,7 +56,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
 	float BodyScale = 3.5f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	/** Size the capsule from the walk flipbook so shots hit what the player sees. Off = use the two values below. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
+	bool bAutoHitbox = true;
+
+	/** Share of the sprite's width that counts as body (sprites have empty space at the sides). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
+	float HitboxWidthShare = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
+	float HitboxHeightShare = 0.95f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
 	float CollisionRadius = 36.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
@@ -119,11 +131,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
 	float VoicePitch = 1.0f;
 
+	/** Chance (0-1) to drop a small ammo, health or armour pickup on death. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Loot")
+	float DropChance = 0.3f;
+
+	/** Always dropped on death (bosses). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Loot")
+	TArray<ECIPickupType> GuaranteedDrops;
+
 	/** Start chasing at once instead of waiting to see the player (arena waves). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
 	bool bStartAwake = false;
 
 	bool IsDead() const { return bDead; }
+	bool IsAwake() const { return bAwake; }
+	float GetHealthFraction() const { return MaxHealth > 0.0f ? FMath::Clamp(Health / MaxHealth, 0.0f, 1.0f) : 0.0f; }
 
 	FCIEnemyEvent OnDied;
 
@@ -134,7 +156,19 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 
-private:
+protected:
+	/** Called just before an attack starts, so child classes can pick the attack (and its flipbook). */
+	virtual void OnAttackChosen(APawn* Player) {}
+	virtual void PerformAttack(APawn* Player);
+	virtual void Die();
+
+	/** Fires one enemy fireball. */
+	void LaunchFireball(const FVector& From, const FVector& Direction, float Speed, float Damage, float Size = 36.0f, float SplashShare = 0.4f);
+	FVector MuzzleLocation(const FVector& Target) const;
+	FVector PlayerAimPoint(const APawn* Player) const;
+	void ApplyHitbox();
+	void DropLoot();
+
 	enum class EState : uint8 { Chase, Attack, Pain, Dead };
 
 	void SetState(EState NewState);
@@ -142,8 +176,6 @@ private:
 	void FaceCamera();
 	void UpdateSpritePlacement();
 	void ChasePlayer(APawn* Player, float Distance, bool bCanSee);
-	void PerformAttack(APawn* Player);
-	void Die();
 	void PushPlayer(APawn* Player, float UpShare);
 	bool CanSee(const APawn* Player) const;
 	float FlipbookLength(const UPaperFlipbook* Flipbook, float Fallback) const;

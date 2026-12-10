@@ -9,6 +9,7 @@ class UImage;
 class UTextBlock;
 class UTexture2D;
 class UCanvasPanelSlot;
+class UProgressBar;
 
 /** In-game HUD: first-person weapon sprite with bob, crosshair, health, armour, ammo, weapon slots, messages. */
 UCLASS()
@@ -19,6 +20,8 @@ class DOOMLIKE_API UCIHUDWidget : public UCIWidgetBase
 public:
 	void ShowMessage(const FText& Message);
 	void ShowDeath();
+	/** Interaction hint under the crosshair; empty text hides it. */
+	void SetPrompt(const FText& Prompt);
 
 protected:
 	virtual void BuildWidget(UCanvasPanel* Root) override;
@@ -59,6 +62,15 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> ShownWeaponTex;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PromptText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> BossNameText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> BossBar;
 
 private:
 	float BobTime = 0.0f;

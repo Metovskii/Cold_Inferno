@@ -1,4 +1,5 @@
 #include "CIMenuGameMode.h"
+#include "CIPortal.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "UI/CIMainMenuWidget.h"
@@ -17,6 +18,7 @@ ACIMenuGameMode::ACIMenuGameMode()
 void ACIMenuGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	ACIPortal::ClearCheckpoint();
 	ShowMenu(GetWorld()->GetFirstPlayerController());
 }
 

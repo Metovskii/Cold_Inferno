@@ -1,6 +1,7 @@
 #include "CIEnemyAudioComponent.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
+#include "CIPickup.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
@@ -46,6 +47,12 @@ void UCIEnemyAudioComponent::PlayDeath()
 	if (AActor* Owner = GetOwner())
 	{
 		FCIAudio::PlayAt(this, DeathSound, Owner->GetActorLocation(), 1.0f, FMath::FRandRange(0.9f, 1.1f));
+		if (FMath::FRand() < 0.3f && GetWorld() && !GetWorld()->bIsTearingDown)
+		{
+			int32 Amount = 0;
+			const ECIPickupType Type = ACIPickup::RandomDropType(Amount);
+			ACIPickup::SpawnDrop(GetWorld(), Type, Owner->GetActorLocation() - FVector(0.0f, 0.0f, 40.0f), Amount);
+		}
 	}
 }
 

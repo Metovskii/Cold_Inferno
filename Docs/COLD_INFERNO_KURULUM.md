@@ -118,3 +118,30 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 | Pas Devi | Yer sarsma 28, 380 birim alan | Güçlü, havaya fırlatır |
 | Pas Rahibi | 3 × 11 ateş topu | — |
 | Orijinal BP_Enemy | Temas ısırığı 10 / 1,1 sn | Orta |
+
+## v0.4 — Kale giriş salonu ve boss
+
+- **Akış:** Arena 1 (5 dalga) temizlenince sunağın tepesinde portal açılır → **Kalenin Giriş Salonu**'na ışınlar (aynı haritada, X=+20000). Salonda 5 dalga, sonuncusu boss. Boss ölünce çıkış portalı ana menüye götürür.
+- **Checkpoint:** Salona girdikten sonra ölürsen salonun girişinde, sahip olduğun silah ve cephaneyle yeniden başlarsın.
+- **Salon:** 9000 × 3000, 1600 yüksek tavan; 12 sütunlu nef, iki yan galeri (merdivenli), avize ışıkları, sonda 3 basamaklı taht kürsüsü.
+- **Gizli oda:** Batı duvarında duvar gibi görünen taş kapı. Doğu galerisinin ucundaki **rün taşına bakıp E** (veya F) bas → kapı yere kayar. İçinde büyük can, ağır zırh, hücre ve fişek.
+- **Boss — Soğuk Kardinal** (4000 can, `BP_Enemy_Boss`, sınıf `CIBoss`):
+  - Desenler sırayla: nişanlı 5'li yaylım, **boşluklu ateş halkası** (boşluktan geç), **2 kollu sarmal**, yakındaysan **yer çarpması** (750 birim, havaya fırlatır).
+  - **Horde:** 15 sn'de bir 4 Koşucu/Kültist çağırır (en fazla 10).
+  - **%50 altında öfkelenir:** daha hızlı saldırır, çift halka, 3 kollu sarmal, 6'lı çağırma. Can barı mora döner.
+  - Ölünce minyonları da ölür; büyük can, ağır zırh, hücre ve fişek düşürür.
+- **Denge ve hitbox:**
+
+| Düşman | Can | Hasar | Düşürme şansı |
+|---|---|---|---|
+| Kültist | 60 | ateş topu 8 | %30 |
+| Koşucu İblis | 90 | pençe 10 | %25 |
+| Pas Devi | 600 | yer sarsma 30 | %80 |
+| Pas Rahibi | 280 | 3 × 10 | %60 |
+| Orijinal BP_Enemy | tek vuruş | ısırık 10 | %30 |
+| Soğuk Kardinal | 4000 | 7–25 (desene göre) | garantili 4 eşya |
+
+  Hitbox'lar artık sprite'tan otomatik ölçülüyor (`bAutoHitbox`, `HitboxWidthShare`). Dost ateşi yok: düşman mermileri düşmanlara işlemez.
+- **Düşürmeler:** ölen düşman bazen küçük mermi/fişek/hücre, can veya zırh bırakır.
+- **Silah sesleri yeniden tasarlandı:** tabanca (metalik çınlama + sürgü), pompalı (derin patlama, yankı, pompa ve yere düşen kovan), makineli (kısa, mekanizma tıkırtısı), plazma (FM zap + şarj vınlaması), plazma patlaması (buz kırılması). Ayrıca portal, ışınlanma, rün ve boss sesleri (`Tools/ColdInfernoUretici/weapon_fire_sounds.py`).
+- Yerdeki silah görselleri küçültüldü (genişliğe göre ölçekleniyor).

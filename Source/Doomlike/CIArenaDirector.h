@@ -6,6 +6,7 @@
 
 class USoundBase;
 class UTexture2D;
+class ACIPortal;
 
 /**
  * Runs an arena: spawns enemy waves at the spawn points and moves on when every enemy of a wave is dead.
@@ -27,6 +28,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
 	TArray<TObjectPtr<AActor>> SpawnPoints;
 
+	/** Used when SpawnPoints is empty: every actor with this tag becomes a spawn point. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	FName SpawnTag = TEXT("CISpawn");
+
+	/** Bosses appear here instead of at a random spawn point. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	TObjectPtr<AActor> BossSpawnPoint;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
 	float FirstWaveDelay = 4.0f;
 
@@ -36,6 +45,27 @@ public:
 	/** Seconds between two enemies of the same wave appearing. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
 	float SpawnInterval = 0.6f;
+
+	/** Off = waits for StartArena() (a portal calls it when the player arrives). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	bool bAutoStart = true;
+
+	/** Opened when the last wave is cleared. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	TObjectPtr<ACIPortal> PortalToOpen;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	FString FinishMessage = TEXT("ARENA TEM\u0130ZLEND\u0130!");
+
+	/** Enemies within this distance (summoned minions too) must be dead before a wave counts as cleared. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	float ArenaRadius = 7000.0f;
+
+	UFUNCTION(BlueprintCallable, Category = "Arena")
+	void StartArena();
+
+	/** Switch the arena off (the player respawned past it). */
+	void StopArena() { bFinished = true; Queue.Reset(); }
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -65,4 +95,5 @@ private:
 	float NextSpawnTime = 0.0f;
 	float WaveStartTime = -1.0f;
 	bool bFinished = false;
+	bool bStarted = false;
 };

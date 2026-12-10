@@ -1,6 +1,8 @@
 #include "CIArenaDirector.h"
 #include "CIAssets.h"
 #include "CIEnemy.h"
+#include "CIBoss.h"
+#include "CIPortal.h"
 #include "CIGameSettings.h"
 #include "CIPlayerController.h"
 #include "CISpriteActor.h"
@@ -26,7 +28,7 @@ void ACIArenaDirector::BeginPlay()
 	{
 		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		{
-			if (It->ActorHasTag(TEXT("CISpawn")))
+			if (It->ActorHasTag(SpawnTag))
 			{
 				SpawnPoints.Add(*It);
 			}
@@ -34,6 +36,20 @@ void ACIArenaDirector::BeginPlay()
 	}
 	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_PlasmaBurst_"), 6)) { SpawnFrames.Add(Tex); }
 	SpawnSound = CIAssets::Sound(TEXT("S_Plasma_Explode"));
+	WaveStartTime = -1.0f;
+	if (bAutoStart)
+	{
+		StartArena();
+	}
+}
+
+void ACIArenaDirector::StartArena()
+{
+	if (bStarted)
+	{
+		return;
+	}
+	bStarted = true;
 	WaveStartTime = GetWorld()->GetTimeSeconds() + FirstWaveDelay;
 }
 
@@ -81,7 +97,14 @@ void ACIArenaDirector::StartWave(int32 Index)
 		Queue.Swap(i, FMath::RandRange(0, i));
 	}
 	NextSpawnTime = GetWorld()->GetTimeSeconds();
-	Announce(FString::Printf(TEXT("DALGA %d / %d"), Index + 1, Waves.Num()));
+	if (Waves[Index].Contains(TEXT("Boss")))
+	{
+		Announce(TEXT("SO\u011EUK KARD\u0130NAL UYANDI!"));
+	}
+	else
+	{
+		Announce(FString::Printf(TEXT("DALGA %d / %d"), Index + 1, Waves.Num()));
+	}
 }
 
 void ACIArenaDirector::SpawnNext()
@@ -91,7 +114,7 @@ void ACIArenaDirector::SpawnNext()
 		return;
 	}
 	TSubclassOf<AActor> Class = Queue.Pop();
-	AActor* Point = nullptr;
+	AActor* Point = Class && Class->IsChildOf(ACIBoss::StaticClass()) ? BossSpawnPoint.Get() : nullptr;
 	for (int32 Tries = 0; Tries < SpawnPoints.Num() && !Point; ++Tries)
 	{
 		Point = SpawnPoints[NextSpawnPoint % SpawnPoints.Num()];
@@ -151,7 +174,7 @@ bool ACIArenaDirector::IsAlive(const AActor* Actor) const
 void ACIArenaDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (bFinished || Waves.Num() == 0)
+	if (!bStarted || bFinished || Waves.Num() == 0)
 	{
 		return;
 	}
@@ -182,15 +205,27 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	// Minions called in by a boss are not in Alive: check every enemy around the arena.
+	for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) <= ArenaRadius)
+		{
+			return;
+		}
+	}
 
 	if (WaveIndex + 1 >= Waves.Num())
 	{
 		bFinished = true;
-		Announce(TEXT("ARENA TEMİZLENDİ!"));
+		Announce(FinishMessage);
+		if (PortalToOpen)
+		{
+			PortalToOpen->Activate();
+		}
 		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Pickup_Weapon")), 1.0f, 0.7f);
 		return;
 	}
-	Announce(FString::Printf(TEXT("DALGA %d TEMİZLENDİ"), WaveIndex + 1));
+	Announce(FString::Printf(TEXT("DALGA %d TEM\u0130ZLEND\u0130"), WaveIndex + 1));
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Pickup_Armor")), 1.0f, 0.8f);
 	WaveStartTime = Now + TimeBetweenWaves;
 }

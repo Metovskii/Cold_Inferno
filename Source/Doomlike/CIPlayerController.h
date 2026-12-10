@@ -10,6 +10,7 @@ class UInputAction;
 class UInputMappingContext;
 class UCIHUDWidget;
 class UCIPauseMenuWidget;
+class ACIInteractable;
 
 /**
  * Cold Inferno player controller. Set it as the Player Controller Class of BP_DoomlikeGameMode
@@ -55,6 +56,8 @@ private:
 	void OnNextWeapon();
 	void OnPrevWeapon();
 	void OnPausePressed();
+	void OnInteract();
+	void UpdateFocus();
 	void OnSlot1();
 	void OnSlot2();
 	void OnSlot3();
@@ -79,6 +82,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> PauseAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> InteractAction;
+
+	TWeakObjectPtr<ACIInteractable> Focused;
+	float NextFocusCheck = 0.0f;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInputAction>> SlotActions;

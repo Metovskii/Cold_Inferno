@@ -2,6 +2,7 @@
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CIProjectile.h"
+#include "CIPickup.h"
 #include "CISpriteActor.h"
 #include "AIController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -41,12 +42,31 @@ ACIEnemy::ACIEnemy()
 void ACIEnemy::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	GetCapsuleComponent()->SetCapsuleSize(CollisionRadius, CollisionHalfHeight);
 	if (WalkFlipbook && Sprite->GetFlipbook() != WalkFlipbook)
 	{
 		Sprite->SetFlipbook(WalkFlipbook);
 	}
+	ApplyHitbox();
 	UpdateSpritePlacement();
+}
+
+void ACIEnemy::ApplyHitbox()
+{
+	float Radius = CollisionRadius;
+	float Half = CollisionHalfHeight;
+	if (bAutoHitbox && WalkFlipbook)
+	{
+		// Sprites use a bottom-centre pivot: X is the width, Z the height, in sprite pixels.
+		const FBoxSphereBounds Bounds = WalkFlipbook->GetRenderBounds();
+		const float Width = Bounds.BoxExtent.X * 2.0f * BodyScale;
+		const float Height = Bounds.BoxExtent.Z * 2.0f * BodyScale;
+		if (Width > 1.0f && Height > 1.0f)
+		{
+			Radius = FMath::Clamp(Width * HitboxWidthShare * 0.5f, 20.0f, 160.0f);
+			Half = FMath::Max(Radius + 1.0f, (Height + HoverHeight) * 0.5f * HitboxHeightShare);
+		}
+	}
+	GetCapsuleComponent()->SetCapsuleSize(Radius, Half);
 }
 
 void ACIEnemy::BeginPlay()
@@ -54,7 +74,7 @@ void ACIEnemy::BeginPlay()
 	Super::BeginPlay();
 
 	Health = MaxHealth;
-	GetCapsuleComponent()->SetCapsuleSize(CollisionRadius, CollisionHalfHeight);
+	ApplyHitbox();
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 
 	GrowlSound = CIAssets::Sound(TEXT("S_Enemy_Growl"));
@@ -192,6 +212,7 @@ void ACIEnemy::Tick(float DeltaSeconds)
 	case EState::Chase:
 		if (bCachedSight && Distance <= AttackRange && Now >= NextAttackTime)
 		{
+			OnAttackChosen(Player);
 			SetState(EState::Attack);
 			FCIAudio::PlayAt(this, AttackSound, GetActorLocation(), 0.9f, VoicePitch);
 			break;
@@ -279,36 +300,14 @@ void ACIEnemy::PerformAttack(APawn* Player)
 
 	case ECIEnemyAttack::Projectile:
 	{
-		FVector Target = Player->GetActorLocation();
-		if (const AController* C = Player->GetController())
-		{
-			FRotator Unused;
-			C->GetActorEyesViewPoint(Target, Unused);
-			Target.Z -= 25.0f;
-		}
-		const FVector Muzzle = Origin + FVector(0.0f, 0.0f, HoverHeight + GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * 0.4f)
-			+ (Target - Origin).GetSafeNormal2D() * (GetCapsuleComponent()->GetUnscaledCapsuleRadius() + 30.0f);
+		const FVector Target = PlayerAimPoint(Player);
+		const FVector Muzzle = MuzzleLocation(Target);
 		const FVector Aim = (Target - Muzzle).GetSafeNormal();
-
-		FActorSpawnParameters Params;
-		Params.Owner = this;
-		Params.Instigator = this;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-		TArray<UTexture2D*> Fire, Burst;
-		for (UTexture2D* Tex : FireFrames) { Fire.Add(Tex); }
-		for (UTexture2D* Tex : BurstFrames) { Burst.Add(Tex); }
-
 		const int32 Count = FMath::Max(1, ProjectileCount);
 		for (int32 i = 0; i < Count; ++i)
 		{
 			const float Offset = (i - (Count - 1) * 0.5f) * ProjectileSpreadDegrees;
-			const FVector Dir = Aim.RotateAngleAxis(Offset, FVector::UpVector);
-			if (ACIProjectile* Ball = GetWorld()->SpawnActor<ACIProjectile>(ACIProjectile::StaticClass(), Muzzle, Dir.Rotation(), Params))
-			{
-				Ball->SetLook(Fire, Burst, FLinearColor(0.35f, 1.0f, 0.3f), 36.0f);
-				Ball->Launch(Dir, ProjectileSpeed, AttackDamage, AttackDamage * 0.4f, 110.0f);
-			}
+			LaunchFireball(Muzzle, Aim.RotateAngleAxis(Offset, FVector::UpVector), ProjectileSpeed, AttackDamage);
 		}
 		break;
 	}
@@ -333,6 +332,57 @@ void ACIEnemy::PerformAttack(APawn* Player)
 	}
 }
 
+FVector ACIEnemy::PlayerAimPoint(const APawn* Player) const
+{
+	FVector Target = Player->GetActorLocation();
+	if (const AController* C = Player->GetController())
+	{
+		FRotator Unused;
+		C->GetActorEyesViewPoint(Target, Unused);
+		Target.Z -= 25.0f;
+	}
+	return Target;
+}
+
+FVector ACIEnemy::MuzzleLocation(const FVector& Target) const
+{
+	const FVector Origin = GetActorLocation();
+	return Origin + FVector(0.0f, 0.0f, HoverHeight * 0.5f + GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * 0.3f)
+		+ (Target - Origin).GetSafeNormal2D() * (GetCapsuleComponent()->GetUnscaledCapsuleRadius() + 30.0f);
+}
+
+void ACIEnemy::LaunchFireball(const FVector& From, const FVector& Direction, float Speed, float Damage, float Size, float SplashShare)
+{
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.Instigator = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (ACIProjectile* Ball = GetWorld()->SpawnActor<ACIProjectile>(ACIProjectile::StaticClass(), From, Direction.Rotation(), Params))
+	{
+		TArray<UTexture2D*> Fire, Burst;
+		for (UTexture2D* Tex : FireFrames) { Fire.Add(Tex); }
+		for (UTexture2D* Tex : BurstFrames) { Burst.Add(Tex); }
+		Ball->SetLook(Fire, Burst, FLinearColor(0.35f, 1.0f, 0.3f), Size);
+		Ball->Launch(Direction, Speed, Damage, Damage * SplashShare, 110.0f);
+	}
+}
+
+void ACIEnemy::DropLoot()
+{
+	const FVector Feet = GetActorLocation() - FVector(0.0f, 0.0f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - 40.0f);
+	for (int32 i = 0; i < GuaranteedDrops.Num(); ++i)
+	{
+		const float Angle = 2.0f * PI * i / FMath::Max(1, GuaranteedDrops.Num());
+		ACIPickup::SpawnDrop(GetWorld(), GuaranteedDrops[i], Feet + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * 120.0f, 0);
+	}
+	if (FMath::FRand() < DropChance)
+	{
+		int32 Amount = 0;
+		const ECIPickupType Type = ACIPickup::RandomDropType(Amount);
+		ACIPickup::SpawnDrop(GetWorld(), Type, Feet, Amount);
+	}
+}
+
 void ACIEnemy::PushPlayer(APawn* Player, float UpShare)
 {
 	if (Knockback <= 0.0f)
@@ -348,6 +398,11 @@ void ACIEnemy::PushPlayer(APawn* Player, float UpShare)
 
 float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
+	// No friendly fire: enemy fireballs, stomps and boss rings only hurt the player.
+	if (DamageCauser && DamageCauser != this && (Cast<ACIEnemy>(DamageCauser) || Cast<ACIEnemy>(DamageCauser->GetInstigator())))
+	{
+		return 0.0f;
+	}
 	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	if (bDead || Applied <= 0.0f)
 	{
@@ -389,6 +444,7 @@ void ACIEnemy::Die()
 	for (UTexture2D* Tex : IchorFrames) { Ichor.Add(Tex); }
 	ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), Ichor, 0.08f, 90.0f * BodyScale / 3.5f);
 	FCIAudio::PlayAt(this, DeathSound, GetActorLocation(), 1.0f, VoicePitch);
+	DropLoot();
 
 	OnDied.Broadcast(this);
 }

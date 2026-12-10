@@ -42,6 +42,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup")
 	int32 Amount = 0;
 
+	/** Spawns a pickup at runtime (enemy drops). Amount 0 = default for the type. */
+	static ACIPickup* SpawnDrop(UWorld* World, ECIPickupType InType, const FVector& Location, int32 InAmount);
+
+	/** Weighted random drop: mostly ammo, sometimes health or armour. Sets a small amount. */
+	static ECIPickupType RandomDropType(int32& OutAmount);
+
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaSeconds) override;
 
