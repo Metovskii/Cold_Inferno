@@ -234,6 +234,14 @@ void ACIPortal::OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor* Othe
 	bUsed = true;
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Teleport")), 1.0f);
 
+	if (bVictoryPortal)
+	{
+		if (ACIPlayerController* PC = Cast<ACIPlayerController>(Pawn->GetController()))
+		{
+			PC->ShowEndScreen(true);
+		}
+		return;
+	}
 	if (!LevelToOpen.IsEmpty())
 	{
 		UGameplayStatics::OpenLevel(this, FName(*LevelToOpen));

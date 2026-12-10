@@ -36,6 +36,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal")
 	bool bStartActive = false;
 
+	/** Final portal: shows the victory screen. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal")
+	bool bVictoryPortal = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal")
 	FText OpenMessage = FText::FromString(TEXT("Bir portal açıldı!"));
 

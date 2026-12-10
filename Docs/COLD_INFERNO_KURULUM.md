@@ -161,3 +161,10 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 - **Dalga takılması düzeltildi:** dalga, arenadaki tüm canlı düşmanları sayar. Dünyanın dışına düşen düşman ölür. 18 sn kimse ölmezse (en fazla 5 kalmışsa) kalanlar sana yakın bir doğma noktasına ışınlanıp saldırıya geçer; 3 denemeden sonra hâlâ bitmezse ölürler. 3 ve daha az düşman kalınca ekranda "KALAN DÜŞMAN: n" yazar.
 - **Büyük düşman hitbox'ı:** Pas Devi, Pas Rahibi ve boss için sprite'la birlikte dönen düz bir vuruş kutusu (`ShotBox`). Kutu çizimin gerçek sınırlarından ölçüldü; hareket kapsülü daralttı, böylece dar yerlerde takılmıyorlar. Küçük düşmanlar değişmedi.
 - **Düşürme oranı düşürüldü:** Kültist %12, Koşucu %10, Pas Rahibi %30, Pas Devi %50 (tek eşya). Asıl cephane kaynağı dalga sonu ikmali.
+
+## v0.7
+
+- **Zıplama:** Space (zıplama hızı 560, havada kontrol 0.45).
+- **Son ekranlar:** Ölünce "ÖLDÜN" ekranı (Tekrar Başla = son checkpoint, Ana Menüye Dön). Boss'tan sonra çıkış portalına girince "ZAFER!" ekranı (Tekrar Oyna = baştan, Ana Menüye Dön). İkisinde de süre, öldürülen düşman ve ölüm sayısı yazar.
+- **Kale salonu büyütüldü:** 11000 × 3800, tavan 1900; 14 sütun, daha geniş galeriler, 14 doğma noktası.
+- **Gizli oda düzeltmesi:** batı duvarının altın süpürgeliği (60 birim) kapı eşiğinden geçiyordu, karakter üstüne çıkamıyordu; artık kapıda kesiliyor. (`cold_inferno_arena.py` yeniden çalıştırılınca haritaya işlenir.)

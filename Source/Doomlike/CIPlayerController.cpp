@@ -10,6 +10,10 @@
 #include "CIHealthComponent.h"
 #include "CIWeaponComponent.h"
 #include "UI/CIHUDWidget.h"
+#include "UI/CIEndScreenWidget.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/PlatformTime.h"
 #include "UI/CIPauseMenuWidget.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
@@ -31,9 +35,24 @@ ACIPlayerController::ACIPlayerController()
 	PrimaryActorTick.bTickEvenWhenPaused = true;
 }
 
+int32 ACIPlayerController::RunKills = 0;
+int32 ACIPlayerController::RunDeaths = 0;
+double ACIPlayerController::RunStartTime = 0.0;
+bool ACIPlayerController::bDeathReload = false;
+
 void ACIPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	if (IsLocalPlayerController())
+	{
+		if (!bDeathReload)
+		{
+			RunKills = 0;
+			RunDeaths = 0;
+			RunStartTime = FPlatformTime::Seconds();
+		}
+		bDeathReload = false;
+	}
 	if (!IsLocalPlayerController())
 	{
 		return;
@@ -84,6 +103,7 @@ void ACIPlayerController::BuildInput()
 	PrevAction = MakeAction(TEXT("CI_PrevWeapon"));
 	PauseAction = MakeAction(TEXT("CI_Pause"), true);
 	InteractAction = MakeAction(TEXT("CI_Interact"));
+	JumpAction = MakeAction(TEXT("CI_Jump"));
 
 	InputContext->MapKey(FireAction, EKeys::LeftMouseButton);
 	InputContext->MapKey(NextAction, EKeys::MouseScrollUp);
@@ -92,6 +112,7 @@ void ACIPlayerController::BuildInput()
 	InputContext->MapKey(PauseAction, EKeys::P);
 	InputContext->MapKey(InteractAction, EKeys::E);
 	InputContext->MapKey(InteractAction, EKeys::F);
+	InputContext->MapKey(JumpAction, EKeys::SpaceBar);
 
 	const FKey SlotKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 	SlotActions.Reset();
@@ -116,6 +137,8 @@ void ACIPlayerController::BuildInput()
 	CIInput->BindAction(PrevAction, ETriggerEvent::Started, this, &ACIPlayerController::OnPrevWeapon);
 	CIInput->BindAction(PauseAction, ETriggerEvent::Started, this, &ACIPlayerController::OnPausePressed);
 	CIInput->BindAction(InteractAction, ETriggerEvent::Started, this, &ACIPlayerController::OnInteract);
+	CIInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ACIPlayerController::OnJumpStarted);
+	CIInput->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACIPlayerController::OnJumpStopped);
 	CIInput->BindAction(SlotActions[0], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot1);
 	CIInput->BindAction(SlotActions[1], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot2);
 	CIInput->BindAction(SlotActions[2], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot3);
@@ -158,6 +181,13 @@ void ACIPlayerController::OnPossess(APawn* InPawn)
 	{
 		PlayerCameraManager->ViewPitchMin = -85.0f;
 		PlayerCameraManager->ViewPitchMax = 85.0f;
+	}
+
+	if (ACharacter* PlayerChar = Cast<ACharacter>(InPawn))
+	{
+		UCharacterMovementComponent* Move = PlayerChar->GetCharacterMovement();
+		Move->JumpZVelocity = FMath::Max(Move->JumpZVelocity, 560.0f);
+		Move->AirControl = FMath::Max(Move->AirControl, 0.45f);
 	}
 
 	bDead = false;
@@ -238,6 +268,25 @@ void ACIPlayerController::UpdateFocus()
 		HUDWidget->SetPrompt(Found ? FText::FromString(FString::Printf(TEXT("[E]  %s"), *Found->Prompt.ToString())) : FText::GetEmpty());
 	}
 	Focused = Found;
+}
+
+void ACIPlayerController::OnJumpStarted()
+{
+	if (ACharacter* PlayerChar = Cast<ACharacter>(GetPawn()))
+	{
+		if (!bDead && !IsPaused())
+		{
+			PlayerChar->Jump();
+		}
+	}
+}
+
+void ACIPlayerController::OnJumpStopped()
+{
+	if (ACharacter* PlayerChar = Cast<ACharacter>(GetPawn()))
+	{
+		PlayerChar->StopJumping();
+	}
 }
 
 void ACIPlayerController::OnInteract()
@@ -423,11 +472,59 @@ void ACIPlayerController::OnPlayerDied()
 	{
 		HUDWidget->ShowDeath();
 	}
-	GetWorldTimerManager().SetTimer(RestartTimer, this, &ACIPlayerController::RestartAfterDeath, 3.0f, false);
+	GetWorldTimerManager().SetTimer(RestartTimer, FTimerDelegate::CreateUObject(this, &ACIPlayerController::ShowEndScreen, false), 1.6f, false);
 }
 
 void ACIPlayerController::RestartAfterDeath()
 {
+	++RunDeaths;
+	bDeathReload = true;
+	SetPause(false);
 	ACIPortal::MarkDeathRestart();
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+}
+
+void ACIPlayerController::RestartFromBeginning()
+{
+	SetPause(false);
+	ACIPortal::ClearCheckpoint();
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+}
+
+void ACIPlayerController::ShowEndScreen(bool bVictory)
+{
+	if (EndScreen && EndScreen->IsInViewport())
+	{
+		return;
+	}
+	if (PauseWidget && PauseWidget->IsInViewport())
+	{
+		PauseWidget->RemoveFromParent();
+	}
+	if (UCIWeaponComponent* Weapons = GetWeapons())
+	{
+		Weapons->StopFire();
+	}
+	EndScreen = CreateWidget<UCIEndScreenWidget>(this, UCIEndScreenWidget::StaticClass());
+	if (!EndScreen)
+	{
+		RestartAfterDeath();
+		return;
+	}
+	EndScreen->bVictory = bVictory;
+	EndScreen->Kills = RunKills;
+	EndScreen->Deaths = RunDeaths;
+	EndScreen->Seconds = float(FPlatformTime::Seconds() - RunStartTime);
+	EndScreen->AddToViewport(80);
+	if (bVictory)
+	{
+		bDead = true;  // no more pause menu / firing
+		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Rune_Activate")), 1.0f, 0.8f);
+	}
+	SetPause(true);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(EndScreen->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	SetShowMouseCursor(true);
 }

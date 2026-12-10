@@ -3,6 +3,7 @@
 #include "CIGameSettings.h"
 #include "CIProjectile.h"
 #include "CIPickup.h"
+#include "CIPlayerController.h"
 #include "CISpriteActor.h"
 #include "AIController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -475,6 +476,7 @@ void ACIEnemy::Die()
 	ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), Ichor, 0.08f, 90.0f * BodyScale / 3.5f);
 	FCIAudio::PlayAt(this, DeathSound, GetActorLocation(), 1.0f, VoicePitch);
 	DropLoot();
+	ACIPlayerController::NotifyKill();
 
 	OnDied.Broadcast(this);
 }

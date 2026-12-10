@@ -426,9 +426,10 @@ def build_decor():
 
 # ------------------------------------------------------------------ 5b: castle entrance hall (second arena)
 OX = 20000.0          # the hall sits far from the first arena; portals move the player between them
-HL, HW, HH = 4500.0, 1500.0, 1600.0   # half length (x), half width (y), ceiling height
+HL, HW, HH = 5500.0, 1900.0, 1900.0   # half length (x), half width (y), ceiling height
+SX, SY = HL / 4500.0, HW / 1500.0      # the hall was designed at 9000 x 3000; positions scale with it
 GAL_H = 450.0         # side gallery height
-DOOR_X0, DOOR_X1, DOOR_H = 2700.0, 3500.0, 500.0   # secret room opening in the west wall
+DOOR_X0, DOOR_X1, DOOR_H = 3300.0, 4100.0, 500.0   # secret room opening in the west wall
 
 
 def C(x, y, z):
@@ -459,8 +460,11 @@ def castle_geometry():
     B("Duvar_Bati_B", "Geometri/Duvarlar", ((west_b[0] + west_b[1]) / 2, -HW - 100, HH / 2), (west_b[1] - west_b[0], 200, HH), "MI_Env_Wall_Brick")
     B("Duvar_Bati_Lento", "Geometri/Duvarlar", ((DOOR_X0 + DOOR_X1) / 2, -HW - 100, (DOOR_H + HH) / 2),
       (DOOR_X1 - DOOR_X0, 200, HH - DOOR_H), "MI_Env_Wall_Brick")
+    B("Supurgelik_Dogu", "Geometri/Suslemeler", (0, HW - 10, 30), (2 * HL, 20, 60), "MI_Env_Trim_Gold")
+    # the west baseboard stops at the secret door: a 60-unit strip across the threshold is too high to step over
+    for label, x0, x1 in (("A", -HL, DOOR_X0), ("B", DOOR_X1, HL)):
+        B(f"Supurgelik_Bati_{label}", "Geometri/Suslemeler", ((x0 + x1) / 2, -HW + 10, 30), (x1 - x0, 20, 60), "MI_Env_Trim_Gold")
     for side, sy in (("Dogu", 1), ("Bati", -1)):
-        B(f"Supurgelik_{side}", "Geometri/Suslemeler", (0, (HW - 10) * sy, 30), (2 * HL, 20, 60), "MI_Env_Trim_Gold")
         B(f"UstBant_{side}", "Geometri/Suslemeler", (0, (HW - 10) * sy, HH - 80), (2 * HL, 20, 40), "MI_Env_Trim_Gold")
 
     # secret room behind the west wall
@@ -471,55 +475,55 @@ def castle_geometry():
     B("Gizli_Tavan", "Geometri/GizliOda", (rx, -HW - 600, DOOR_H + 50), (1000, 1000, 100), "MI_Env_Ceiling")
 
     # nave columns
-    for x in (-3000, -1800, -600, 600, 1800, 3000):
+    for x in (-3900, -2600, -1300, 0, 1300, 2600, 3900):
         for sy in (-1, 1):
-            B(f"Sutun_{x}_{sy}", "Geometri/Sutunlar", (x, 900 * sy, HH / 2), (280, 280, HH), "MI_Env_Wall_Rune")
-            B(f"SutunKaide_{x}_{sy}", "Geometri/Sutunlar", (x, 900 * sy, 40), (360, 360, 80), "MI_Env_Trim_Gold")
-            B(f"SutunBaslik_{x}_{sy}", "Geometri/Sutunlar", (x, 900 * sy, HH - 60), (360, 360, 60), "MI_Env_Trim_Gold")
+            B(f"Sutun_{x}_{sy}", "Geometri/Sutunlar", (x, 1150 * sy, HH / 2), (320, 320, HH), "MI_Env_Wall_Rune")
+            B(f"SutunKaide_{x}_{sy}", "Geometri/Sutunlar", (x, 1150 * sy, 40), (400, 400, 80), "MI_Env_Trim_Gold")
+            B(f"SutunBaslik_{x}_{sy}", "Geometri/Sutunlar", (x, 1150 * sy, HH - 60), (400, 400, 60), "MI_Env_Trim_Gold")
 
     # side galleries with stairs at the entrance end
-    gx0, gx1 = -3600.0, 2400.0
+    gx0, gx1 = -4500.0, 3000.0
     for side, sy in (("Dogu", 1), ("Bati", -1)):
-        y = (HW - 200) * sy
-        B(f"Galeri_{side}", "Geometri/Galeriler", ((gx0 + gx1) / 2, y, GAL_H / 2), (gx1 - gx0, 400, GAL_H), "MI_Env_Wall_Panel")
-        B(f"GaleriZemin_{side}", "Geometri/Galeriler", ((gx0 + gx1) / 2, y, GAL_H + 5), (gx1 - gx0, 400, 10), "MI_Env_Floor_Grate")
-        B(f"GaleriKenar_{side}", "Geometri/Galeriler", ((gx0 + gx1) / 2, (HW - 400) * sy, GAL_H + 40), (gx1 - gx0, 20, 80), "MI_Env_Trim_Gold")
+        y = (HW - 250) * sy
+        B(f"Galeri_{side}", "Geometri/Galeriler", ((gx0 + gx1) / 2, y, GAL_H / 2), (gx1 - gx0, 500, GAL_H), "MI_Env_Wall_Panel")
+        B(f"GaleriZemin_{side}", "Geometri/Galeriler", ((gx0 + gx1) / 2, y, GAL_H + 5), (gx1 - gx0, 500, 10), "MI_Env_Floor_Grate")
+        B(f"GaleriKenar_{side}", "Geometri/Galeriler", ((gx0 + gx1) / 2, (HW - 450) * sy, GAL_H + 40), (gx1 - gx0, 20, 80), "MI_Env_Trim_Gold")
         a = ramp_xy(f"Merdiven_{side}", C(gx0 - 750, y, 0), C(gx0, y, GAL_H + 10), 380, "MI_Env_Floor_Grate")
         a.set_folder_path("Arena2/Geometri/Galeriler")
 
     # throne dais at the north end
-    for i, (x, sx, sy) in enumerate([(3900, 1200, 2600), (4100, 800, 2200), (4300, 400, 1600)]):
+    for i, (x, sx, sy) in enumerate([(HL - 700, 1400, 3200), (HL - 450, 900, 2600), (HL - 200, 400, 1900)]):
         B(f"Kursu_{i + 1}", "Geometri/Kursu", (x, 0, 20 + 40 * i), (sx, sy, 40), ["MI_Env_Floor_Grate", "MI_Env_Wall_Panel", "MI_Env_Trim_Gold"][i])
-    B("Taht_Panosu", "Geometri/Kursu", (HL - 20, 0, 750), (40, 1400, 1100), "MI_Env_Wall_Panel")
-    B("Taht_Cerceve", "Geometri/Kursu", (HL - 30, 0, 1330), (40, 1500, 60), "MI_Env_Trim_Gold")
+    B("Taht_Panosu", "Geometri/Kursu", (HL - 20, 0, 850), (40, 1600, 1300), "MI_Env_Wall_Panel")
+    B("Taht_Cerceve", "Geometri/Kursu", (HL - 30, 0, 1530), (40, 1700, 60), "MI_Env_Trim_Gold")
 
 
 def castle_lights():
-    for i, x in enumerate((-3600, -2100, -600, 900, 2400, 3800)):
-        light(f"Avize_Isigi_{i + 1}", C(x, 0, 1250), (0.55, 0.9, 1.0), 12000, 2600).set_folder_path("Arena2/Isiklar")
-        decor("T_Crystal", 1, 140, 0, C(x, 0, 1330), stand=False, folder="Arena2/Dekor")
+    for i, x in enumerate((-4500, -2700, -900, 900, 2700, 4500)):
+        light(f"Avize_Isigi_{i + 1}", C(x, 0, 1500), (0.55, 0.9, 1.0), 14000, 3000).set_folder_path("Arena2/Isiklar")
+        decor("T_Crystal", 1, 150, 0, C(x, 0, 1600), stand=False, folder="Arena2/Dekor")
     for sy in (-1, 1):
-        for x in (-2400, 0, 2000):
-            light(f"Galeri_Isigi_{x}_{sy}", C(x, (HW - 250) * sy, 900), (0.45, 0.4, 1.0), 5000, 1600).set_folder_path("Arena2/Isiklar")
-    light("Taht_Isigi", C(4100, 0, 700), (0.6, 0.3, 1.0), 14000, 2400).set_folder_path("Arena2/Isiklar")
+        for x in (-3000, 0, 2500):
+            light(f"Galeri_Isigi_{x}_{sy}", C(x, (HW - 300) * sy, 1000), (0.45, 0.4, 1.0), 5000, 1600).set_folder_path("Arena2/Isiklar")
+    light("Taht_Isigi", C(HL - 450, 0, 800), (0.6, 0.3, 1.0), 14000, 2400).set_folder_path("Arena2/Isiklar")
     light("Gizli_Oda_Isigi", C((DOOR_X0 + DOOR_X1) / 2, -HW - 600, 380), (1.0, 0.75, 0.35), 7000, 900).set_folder_path("Arena2/Isiklar")
-    light("Giris_Isigi", C(-4000, 0, 700), (0.6, 0.85, 1.0), 6000, 1800).set_folder_path("Arena2/Isiklar")
+    light("Giris_Isigi", C(-HL + 500, 0, 800), (0.6, 0.85, 1.0), 6000, 1800).set_folder_path("Arena2/Isiklar")
 
 
 def castle_decor():
-    for x in (-2400, -1200, 0, 1200, 2400):
+    for x in (-3250, -1950, -650, 650, 1950, 3250):
         for sy in (-1, 1):
-            decor("T_Brazier_", 3, 150, 4000, C(x, 520 * sy, 0), folder="Arena2/Dekor")
+            decor("T_Brazier_", 3, 150, 4000, C(x, 620 * sy, 0), folder="Arena2/Dekor")
     for sy in (-1, 1):
-        for x in (-2400, -1200, 0, 1200):
-            decor("T_Banner", 1, 260, 0, C(x, (HW - 30) * sy, GAL_H + 120), folder="Arena2/Dekor")
+        for x in (-3250, -1950, -650, 650, 1950):
+            decor("T_Banner", 1, 280, 0, C(x, (HW - 30) * sy, GAL_H + 120), folder="Arena2/Dekor")
     for y in (-500, 500):
         decor("T_Banner", 1, 320, 0, C(HL - 60, y, 180), folder="Arena2/Dekor")
     for y in (-900, 900):
-        decor("T_Crystal", 1, 160, 3000, C(4300, y, 120), folder="Arena2/Dekor")
+        decor("T_Crystal", 1, 160, 3000, C(HL - 200, y * 1.2, 120), folder="Arena2/Dekor")
     # a hint: bones piled against the hidden door
-    decor("T_Skulls", 1, 80, 0, C(3100, -HW + 120, 0), folder="Arena2/Dekor")
-    decor("T_Candles_", 2, 60, 900, C(2800, -HW + 120, 0), folder="Arena2/Dekor")
+    decor("T_Skulls", 1, 80, 0, C((DOOR_X0 + DOOR_X1) / 2, -HW + 120, 0), folder="Arena2/Dekor")
+    decor("T_Candles_", 2, 60, 900, C(DOOR_X0 + 100, -HW + 120, 0), folder="Arena2/Dekor")
     # inside the secret room
     rx = (DOOR_X0 + DOOR_X1) / 2
     for x in (DOOR_X0 + 120, DOOR_X1 - 120):
@@ -532,8 +536,8 @@ def castle_gameplay(classes, director1):
         p = ACT.spawn_actor_from_class(classes[name], unreal.Vector(*C(*loc)), unreal.Rotator())
         place(p, f"Pickup_{name}", "Pickuplar").set_folder_path("Arena2/Pickuplar")
 
-    for name, loc in [("Shells", (-3800, 600, 40)), ("Bullets", (-3800, -600, 40)), ("Belt", (-3800, 0, 40)), ("Health", (0, HW - 200, GAL_H + 45)),
-                      ("Armor", (0, -(HW - 200), GAL_H + 45)), ("Cells", (-1800, HW - 200, GAL_H + 45)), ("Health", (2600, 0, 40))]:
+    for name, loc in [("Shells", (-4700, 700, 40)), ("Bullets", (-4700, -700, 40)), ("Belt", (-4700, 0, 40)), ("Health", (0, HW - 250, GAL_H + 45)),
+                      ("Armor", (0, -(HW - 250), GAL_H + 45)), ("Cells", (-2200, HW - 250, GAL_H + 45)), ("Health", (3200, 0, 40))]:
         pk(name, loc)
     rx = (DOOR_X0 + DOOR_X1) / 2
     for name, loc in [("BigHealth", (rx - 220, -HW - 500, 40)), ("BigArmor", (rx + 220, -HW - 500, 40)),
@@ -546,25 +550,26 @@ def castle_gameplay(classes, director1):
     door.get_editor_property("mesh").set_material(0, mi("MI_Env_Wall_Brick"))
     door.set_editor_property("open_offset", unreal.Vector(0, 0, -(DOOR_H + 20)))
     place(door, "Gizli_Kapi", "Oynanis").set_folder_path("Arena2/Oynanis")
-    rune = ACT.spawn_actor_from_class(unreal.CISwitch, unreal.Vector(*C(2200, HW - 200, GAL_H + 60)), unreal.Rotator())
+    rune = ACT.spawn_actor_from_class(unreal.CISwitch, unreal.Vector(*C(2800.0, HW - 250, GAL_H + 60)), unreal.Rotator())
     rune.set_editor_property("doors", [door])
     place(rune, "Run_Tasi", "Oynanis").set_folder_path("Arena2/Oynanis")
 
-    arrive = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*C(-3900, 0, 120)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    arrive = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*C(-HL + 600, 0, 120)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
     place(arrive, "Varis_Noktasi", "Oynanis").set_folder_path("Arena2/Oynanis")
-    boss_point = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*C(4150, 0, 450)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
+    boss_point = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*C(HL - 400, 0, 450)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
     place(boss_point, "Boss_Dogma", "Oynanis").set_folder_path("Arena2/Oynanis")
 
-    spawns = [(-2800, HW - 200, GAL_H + 120), (-2800, -(HW - 200), GAL_H + 120), (0, HW - 200, GAL_H + 120),
-              (0, -(HW - 200), GAL_H + 120), (1800, HW - 200, GAL_H + 120), (1800, -(HW - 200), GAL_H + 120),
-              (2600, 0, 150), (-500, 0, 150), (1000, 550, 150), (1000, -550, 150), (3300, 1150, 150), (3300, -1150, 150)]
+    spawns = [(-3400, HW - 250, GAL_H + 120), (-3400, -(HW - 250), GAL_H + 120), (0, HW - 250, GAL_H + 120),
+              (0, -(HW - 250), GAL_H + 120), (2300, HW - 250, GAL_H + 120), (2300, -(HW - 250), GAL_H + 120),
+              (3200, 0, 150), (-600, 0, 150), (1300, 650, 150), (1300, -650, 150), (4100, 1400, 150), (4100, -1400, 150),
+              (-2000, 650, 150), (-2000, -650, 150)]
     for i, loc in enumerate(spawns):
         tp = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*C(*loc)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
         tp.set_editor_property("tags", [unreal.Name("CISpawn2")])
         place(tp, f"Dogma2_{i + 1}", "Oynanis").set_folder_path("Arena2/Oynanis/Dogma")
 
-    final_portal = ACT.spawn_actor_from_class(unreal.CIPortal, unreal.Vector(*C(4200, 0, 160)), unreal.Rotator())
-    final_portal.set_editor_property("level_to_open", "/Game/ColdInferno/Maps/MAP_MainMenu")
+    final_portal = ACT.spawn_actor_from_class(unreal.CIPortal, unreal.Vector(*C(HL - 450, 0, 160)), unreal.Rotator())
+    final_portal.set_editor_property("victory_portal", True)
     final_portal.set_editor_property("open_message", unreal.Text("Kale fethedildi! Portaldan ayrıl."))
     place(final_portal, "Portal_Cikis", "Oynanis").set_folder_path("Arena2/Oynanis")
 
@@ -584,7 +589,7 @@ def castle_gameplay(classes, director1):
     director2.set_editor_property("boss_spawn_point", boss_point)
     director2.set_editor_property("portal_to_open", final_portal)
     director2.set_editor_property("finish_message", "KALE FETHEDİLDİ!")
-    director2.set_editor_property("arena_radius", 6500.0)
+    director2.set_editor_property("arena_radius", 8000.0)
     place(director2, "Arena2_Yonetici", "Oynanis").set_folder_path("Arena2/Oynanis")
 
     # portal on top of the first arena's altar: opens when arena 1 is cleared, leads into the hall
@@ -596,7 +601,7 @@ def castle_gameplay(classes, director1):
     director1.set_editor_property("portal_to_open", portal)
 
     nav = ACT.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(*C(0, -400, 800)), unreal.Rotator())
-    nav.set_actor_scale3d(unreal.Vector(48.0, 30.0, 9.0))
+    nav.set_actor_scale3d(unreal.Vector(58.0, 36.0, 11.0))
     place(nav, "Nav_Sinirlari_2", "Oynanis").set_folder_path("Arena2/Oynanis")
 
 

@@ -11,6 +11,7 @@ class UInputMappingContext;
 class UCIHUDWidget;
 class UCIPauseMenuWidget;
 class ACIInteractable;
+class UCIEndScreenWidget;
 
 /**
  * Cold Inferno player controller. Set it as the Player Controller Class of BP_DoomlikeGameMode
@@ -34,6 +35,14 @@ public:
 	void GoToMainMenu();
 	void QuitToDesktop();
 	void ShowMessage(const FText& Message);
+	/** Victory or death screen with restart / main menu buttons. */
+	void ShowEndScreen(bool bVictory);
+	/** Back to the last checkpoint (or the start) after dying. */
+	void RestartAfterDeath();
+	/** New run from the first arena. */
+	void RestartFromBeginning();
+	/** Counts a kill for the end screen. */
+	static void NotifyKill() { ++RunKills; }
 	void ApplyUserSettings();
 
 protected:
@@ -48,7 +57,6 @@ private:
 	void AttachEnemyAudio(AActor* Actor);
 	void OnActorSpawned(AActor* Actor);
 	void OnPlayerDied();
-	void RestartAfterDeath();
 	class UCIWeaponComponent* GetWeapons() const;
 
 	void OnFireStarted();
@@ -57,6 +65,8 @@ private:
 	void OnPrevWeapon();
 	void OnPausePressed();
 	void OnInteract();
+	void OnJumpStarted();
+	void OnJumpStopped();
 	void UpdateFocus();
 	void OnSlot1();
 	void OnSlot2();
@@ -85,6 +95,18 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCIEndScreenWidget> EndScreen;
+
+	/** Run statistics; they survive the level reload after a death. */
+	static int32 RunKills;
+	static int32 RunDeaths;
+	static double RunStartTime;
+	static bool bDeathReload;
 
 	TWeakObjectPtr<ACIInteractable> Focused;
 	float NextFocusCheck = 0.0f;
