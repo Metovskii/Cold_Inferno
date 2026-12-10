@@ -18,7 +18,7 @@ public:
 	ACIBoss();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss")
-	FText BossName = FText::FromString(TEXT("SOĞUK KARDİNAL"));
+	FText BossName = FText::FromString(TEXT("SO\u011EUK KARD\u0130NAL"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Flipbooks")
 	TObjectPtr<UPaperFlipbook> RingFlipbook;

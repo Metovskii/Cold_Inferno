@@ -22,6 +22,10 @@ public:
 	void ShowDeath();
 	/** Interaction hint under the crosshair; empty text hides it. */
 	void SetPrompt(const FText& Prompt);
+	void SetKeys(bool bRed, bool bBlue);
+	void ShowHitMarker(bool bKill);
+	/** RelativeYaw: 0 = attacker ahead, 90 = right, -90 = left, 180 = behind. */
+	void ShowDamageDirection(float RelativeYaw);
 
 protected:
 	virtual void BuildWidget(UCanvasPanel* Root) override;
@@ -72,7 +76,23 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UProgressBar> BossBar;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> RedKeyIcon;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> BlueKeyIcon;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> HitMarker;
+
+	/** Front, right, back, left. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> DamageEdges;
+
 private:
 	float BobTime = 0.0f;
 	float MessageTime = -100.0f;
+	float HitMarkerTime = -100.0f;
+	bool bHitMarkerKill = false;
+	float EdgeTimes[4] = { -100.0f, -100.0f, -100.0f, -100.0f };
 };

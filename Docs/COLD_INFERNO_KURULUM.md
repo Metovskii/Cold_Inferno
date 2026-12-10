@@ -168,3 +168,17 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 - **Son ekranlar:** Ölünce "ÖLDÜN" ekranı (Tekrar Başla = son checkpoint, Ana Menüye Dön). Boss'tan sonra çıkış portalına girince "ZAFER!" ekranı (Tekrar Oyna = baştan, Ana Menüye Dön). İkisinde de süre, öldürülen düşman ve ölüm sayısı yazar.
 - **Kale salonu büyütüldü:** 11000 × 3800, tavan 1900; 14 sütun, daha geniş galeriler, 14 doğma noktası.
 - **Gizli oda düzeltmesi:** batı duvarının altın süpürgeliği (60 birim) kapı eşiğinden geçiyordu, karakter üstüne çıkamıyordu; artık kapıda kesiliyor. (`cold_inferno_arena.py` yeniden çalıştırılınca haritaya işlenir.)
+
+## v0.8 — İç Kule, zorluk, rekorlar
+
+- **Zorluk** (ana menü): Kolay / Normal / Kabus. Hasar ×0.6/1/1.5, düşman canı ×0.8/1/1.25, ikmal ×1.5/1/0.7. `CISettings` slotuna kaydedilir.
+- **En iyi 5 süre** ana menünün sağında (`CIScores` slotu). Zafer ekranı: gizli alan sayısı, zorluk, 3 yıldız (tüm gizli alanlar / hiç ölmeden / 20 dk altı), sıra.
+- **Gizli alanlar (6)**: Buzlu Çukur'da KD köşe duvarındaki çatlak ve batı balkonundaki sandık→raf zıplaması; Kale'de rün taşıyla açılan oda ve doğu galerideki sancağın arkasındaki oyuk; Kule'de 2. kat güney duvar çatlağı (sancak arkası) ve 3. kattaki sandık→raf.
+- **Kriyo topu (5)**: Hücre kullanır, 2.5 sn dondurur. Donmuş düşman +%50 hasar alır, ölünce parçalanır. Kale gizli odasında ve Kule'nin 2. katında.
+- **Geri bildirim**: ekran sarsıntısı, isabet işareti, öldürme sesi, hasar yönü kenarları.
+- **Anahtarlar**: mavi (Kule 2. kat) mavi kapıyı, kırmızı (3. kat) zirve rampasını açar. Kapıya **E** ile.
+- **Patlayan buz kristalleri** (turuncu çekirdek): vurunca 380 birim yarıçapta 140 hasar; düşmanları da vurur.
+- **Yarasa**: uçan, hızlı, zayıf sürü düşmanı. Boss da çağırır.
+- **Pas Devi** ölünce 5 küçük can iksiri saçar.
+- **İç Kule (Arena 3)**: Kale salonunun son dalgasından sonra açılan portal. 4 kat, duvar boyu rampalar, ortada boşluk; her kat rampanın tepesinde başlar. Zirvede Soğuk Kardinal; yenince zafer portalı.
+- Haritayı yeniden kurmak: `py ".../Scripts/Unreal/cold_inferno_arena.py"`.

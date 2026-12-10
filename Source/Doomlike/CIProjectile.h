@@ -24,6 +24,9 @@ public:
 	void Launch(const FVector& Direction, float Speed, float InDirectDamage, float InSplashDamage, float InSplashRadius);
 
 	/** Swaps the plasma look for another one (enemy fireballs). Call right after spawning. */
+	/** Seconds a directly hit enemy is frozen (cryo cannon). */
+	float FreezeSeconds = 0.0f;
+
 	void SetLook(const TArray<UTexture2D*>& InFrames, const TArray<UTexture2D*>& InBurstFrames, FLinearColor InColor, float InSize);
 
 	virtual void Tick(float DeltaSeconds) override;

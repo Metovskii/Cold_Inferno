@@ -57,7 +57,7 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 	Place(Root, WeaponNameText, FVector2D(1.0f, 1.0f), FVector2D(1.0f, 1.0f), FVector2D(-32.0f, -76.0f));
 
 	UHorizontalBox* Slots = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	for (int32 i = 0; i < 4; ++i)
+	for (int32 i = 0; i < 5; ++i)
 	{
 		UTextBlock* SlotText = MakeText(FText::AsNumber(i + 1), 22, CIColors::Dim());
 		if (UHorizontalBoxSlot* BoxSlot = Slots->AddChildToHorizontalBox(SlotText))
@@ -71,6 +71,42 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 	MessageText = MakeText(FText::GetEmpty(), 22, CIColors::Ice());
 	MessageText->SetJustification(ETextJustify::Center);
 	Place(Root, MessageText, FVector2D(0.5f, 0.0f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 60.0f));
+
+	// Damage direction: four soft red strips at the screen edges.
+	for (int32 i = 0; i < 4; ++i)
+	{
+		UBorder* Edge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Edge->SetBrushColor(FLinearColor(0.9f, 0.05f, 0.05f, 0.0f));
+		Edge->SetVisibility(ESlateVisibility::HitTestInvisible);
+		UCanvasPanelSlot* EdgeSlot = Root->AddChildToCanvas(Edge);
+		const bool bHorizontal = i == 0 || i == 2;
+		EdgeSlot->SetAnchors(i == 0 ? FAnchors(0.25f, 0.0f, 0.75f, 0.0f) : i == 2 ? FAnchors(0.25f, 1.0f, 0.75f, 1.0f)
+			: i == 1 ? FAnchors(1.0f, 0.25f, 1.0f, 0.75f) : FAnchors(0.0f, 0.25f, 0.0f, 0.75f));
+		EdgeSlot->SetAlignment(i == 0 ? FVector2D(0.5f, 0.0f) : i == 2 ? FVector2D(0.5f, 1.0f) : i == 1 ? FVector2D(1.0f, 0.5f) : FVector2D(0.0f, 0.5f));
+		EdgeSlot->SetOffsets(bHorizontal ? FMargin(0.0f, 0.0f, 0.0f, 26.0f) : FMargin(0.0f, 0.0f, 26.0f, 0.0f));
+		DamageEdges.Add(Edge);
+	}
+
+	HitMarker = MakeText(FText::FromString(TEXT("\u00D7")), 40, FLinearColor::White);
+	HitMarker->SetJustification(ETextJustify::Center);
+	HitMarker->SetRenderOpacity(0.0f);
+	Place(Root, HitMarker, FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D(0.0f, -2.0f));
+
+	auto KeyIcon = [this, Root](const TCHAR* Tex, float X) -> UImage*
+	{
+		UImage* Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+		if (UTexture2D* T = CIAssets::Texture(TEXT("Pickups"), Tex))
+		{
+			Icon->SetBrushFromTexture(T, false);
+		}
+		Icon->SetVisibility(ESlateVisibility::Collapsed);
+		UCanvasPanelSlot* IconSlot = Place(Root, Icon, FVector2D(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(X, -78.0f));
+		IconSlot->SetAutoSize(false);
+		IconSlot->SetSize(FVector2D(48.0f, 48.0f));
+		return Icon;
+	};
+	RedKeyIcon = KeyIcon(TEXT("T_Pickup_KeyRed"), 32.0f);
+	BlueKeyIcon = KeyIcon(TEXT("T_Pickup_KeyBlue"), 88.0f);
 
 	PromptText = MakeText(FText::GetEmpty(), 20, CIColors::Cyan());
 	PromptText->SetJustification(ETextJustify::Center);
@@ -111,6 +147,28 @@ void UCIHUDWidget::SetPrompt(const FText& Prompt)
 		PromptText->SetText(Prompt);
 		PromptText->SetVisibility(Prompt.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
+}
+
+void UCIHUDWidget::SetKeys(bool bRed, bool bBlue)
+{
+	if (RedKeyIcon) { RedKeyIcon->SetVisibility(bRed ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed); }
+	if (BlueKeyIcon) { BlueKeyIcon->SetVisibility(bBlue ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed); }
+}
+
+void UCIHUDWidget::ShowHitMarker(bool bKill)
+{
+	HitMarkerTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	bHitMarkerKill = bKill;
+}
+
+void UCIHUDWidget::ShowDamageDirection(float RelativeYaw)
+{
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	const float A = FMath::Abs(RelativeYaw);
+	if (A <= 60.0f) { EdgeTimes[0] = Now; }
+	if (A >= 120.0f) { EdgeTimes[2] = Now; }
+	if (RelativeYaw > 30.0f && RelativeYaw < 150.0f) { EdgeTimes[1] = Now; }
+	if (RelativeYaw < -30.0f && RelativeYaw > -150.0f) { EdgeTimes[3] = Now; }
 }
 
 void UCIHUDWidget::ShowDeath()
@@ -205,6 +263,20 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			BossBar->SetPercent(Boss->GetHealthFraction());
 			BossBar->SetFillColorAndOpacity(Boss->IsEnraged() ? FLinearColor(0.7f, 0.35f, 1.0f) : FLinearColor(0.35f, 0.9f, 1.0f));
 		}
+	}
+
+	for (int32 i = 0; i < DamageEdges.Num(); ++i)
+	{
+		const float Alpha = FMath::Clamp(0.75f - (Now - EdgeTimes[i]) * 1.2f, 0.0f, 0.75f);
+		DamageEdges[i]->SetBrushColor(FLinearColor(0.9f, 0.05f, 0.05f, Alpha));
+	}
+	if (HitMarker)
+	{
+		const float Age = Now - HitMarkerTime;
+		const float Life = bHitMarkerKill ? 0.35f : 0.15f;
+		HitMarker->SetRenderOpacity(Age < Life ? 1.0f - Age / Life : 0.0f);
+		HitMarker->SetColorAndOpacity(FSlateColor(bHitMarkerKill ? FLinearColor(1.0f, 0.25f, 0.2f) : FLinearColor::White));
+		HitMarker->SetRenderScale(FVector2D(bHitMarkerKill ? 1.5f : 1.0f));
 	}
 
 	const float MessageAge = Now - MessageTime;

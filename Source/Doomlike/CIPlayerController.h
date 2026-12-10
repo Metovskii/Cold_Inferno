@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "CIPickup.h"
 #include "CIPlayerController.generated.h"
 
 class UAudioComponent;
@@ -43,6 +44,24 @@ public:
 	void RestartFromBeginning();
 	/** Counts a kill for the end screen. */
 	static void NotifyKill() { ++RunKills; }
+
+	// --- keys (red / blue doors in the tower)
+	bool GiveKey(ECIKey Key);
+	bool HasKey(ECIKey Key) const { return Key == ECIKey::None || (Key == ECIKey::Red && bRedKey) || (Key == ECIKey::Blue && bBlueKey); }
+
+	// --- secrets
+	void FoundSecret(FName Id);
+	static bool IsSecretFound(FName Id) { return FoundSecrets.Contains(Id); }
+
+	// --- feedback
+	/** Camera shake, 0..~1.5. */
+	void AddShake(float Amount);
+	/** Shakes the local player's camera if they are within Radius of Location (falls off with distance). */
+	static void ShakeAt(const UObject* WorldContext, const FVector& Location, float Strength, float Radius);
+	/** Hit marker (and kill sound) for the player's shots. */
+	static void ConfirmHit(const UObject* WorldContext, bool bKill);
+	/** Red edge flash pointing at whatever hurt the player. */
+	void OnPlayerDamaged(const FVector& FromLocation, float Amount);
 	void ApplyUserSettings();
 
 protected:
@@ -107,6 +126,13 @@ private:
 	static int32 RunDeaths;
 	static double RunStartTime;
 	static bool bDeathReload;
+	static TSet<FName> FoundSecrets;
+
+	bool bRedKey = false;
+	bool bBlueKey = false;
+	int32 SecretsTotal = 0;
+	float ShakeAmount = 0.0f;
+	float ShakeTime = 0.0f;
 
 	TWeakObjectPtr<ACIInteractable> Focused;
 	float NextFocusCheck = 0.0f;

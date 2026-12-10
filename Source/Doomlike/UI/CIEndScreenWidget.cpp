@@ -8,6 +8,12 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "CIAssets.h"
+#include "CIGameSettings.h"
+#include "Engine/Texture2D.h"
 
 void UCIEndScreenWidget::NativeOnInitialized()
 {
@@ -37,23 +43,57 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 		}
 	};
 
-	const FText Title = FText::FromString(bVictory ? TEXT("ZAFER!") : TEXT("ÖLDÜN"));
+	const FText Title = FText::FromString(bVictory ? TEXT("ZAFER!") : TEXT("\u00D6LD\u00DCN"));
 	const FText Sub = FText::FromString(bVictory
-		? TEXT("Soğuk Kardinal yok edildi. Kale senin.")
-		: TEXT("Buz cehennemi bir kurban daha aldı..."));
+		? TEXT("So\u011Fuk Kardinal yok edildi. Kale senin.")
+		: TEXT("Buz cehennemi bir kurban daha ald\u0131..."));
 	AddCentered(MakeText(Title, 72, bVictory ? CIColors::Gold() : FLinearColor(0.95f, 0.15f, 0.15f)), 6.0f);
 	AddCentered(MakeText(Sub, 22, CIColors::Ice(), false), 26.0f);
 
 	const int32 Minutes = FMath::FloorToInt(Seconds / 60.0f);
 	const int32 Secs = FMath::FloorToInt(Seconds) % 60;
-	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("Süre  %02d:%02d"), Minutes, Secs)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("Öldürülen düşman  %d"), Kills)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("Ölüm  %d"), Deaths)), 24, CIColors::Cyan(), false), 30.0f);
+	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("S\u00FCre  %02d:%02d"), Minutes, Secs)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("\u00D6ld\u00FCr\u00FClen d\u00FC\u015Fman  %d"), Kills)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("\u00D6l\u00FCm  %d"), Deaths)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("Gizli alan  %d / %d"), Secrets, SecretsTotal)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::Format(FText::FromString(TEXT("Zorluk  {0}")), UCIGameSettings::DifficultyName(Difficulty)), 24, CIColors::Cyan(), false), 18.0f);
+
+	if (bVictory)
+	{
+		// Three stars, each with what it was for.
+		UHorizontalBox* Stars = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		struct FStarItem { bool bOn; const TCHAR* Label; };
+		const FStarItem Items[] = {
+			{ bStarSecrets, TEXT("T\u00FCm gizli alanlar") }, { bStarNoDeath, TEXT("Hi\u00E7 \u00F6lmeden") }, { bStarTime, TEXT("20 dk alt\u0131") } };
+		for (const FStarItem& Item : Items)
+		{
+			UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+			UImage* Star = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+			if (UTexture2D* T = CIAssets::Texture(TEXT("UI"), Item.bOn ? TEXT("T_Star_On") : TEXT("T_Star_Off")))
+			{
+				Star->SetBrushFromTexture(T, false);
+				Star->SetDesiredSizeOverride(FVector2D(64.0f, 64.0f));
+			}
+			if (UVerticalBoxSlot* S1 = Column->AddChildToVerticalBox(Star)) { S1->SetHorizontalAlignment(HAlign_Center); }
+			if (UVerticalBoxSlot* S2 = Column->AddChildToVerticalBox(MakeText(FText::FromString(Item.Label), 16, Item.bOn ? CIColors::Gold() : CIColors::Dim(), false)))
+			{
+				S2->SetHorizontalAlignment(HAlign_Center);
+			}
+			if (UHorizontalBoxSlot* HS = Stars->AddChildToHorizontalBox(Column)) { HS->SetPadding(FMargin(18.0f, 0.0f)); }
+		}
+		AddCentered(Stars, 14.0f);
+		const FString RankText = Rank == 1 ? FString(TEXT("YEN\u0130 REKOR!")) : Rank > 0 ? FString::Printf(TEXT("En iyi s\u00FCrelerde %d. s\u0131ra"), Rank) : FString(TEXT("En iyi 5'e giremedi"));
+		AddCentered(MakeText(FText::FromString(RankText), 26, Rank == 1 ? CIColors::Gold() : CIColors::Ice()), 26.0f);
+	}
+	else
+	{
+		AddCentered(MakeText(FText::GetEmpty(), 8, CIColors::Dim(), false), 12.0f);
+	}
 
 	UButton* Restart = nullptr;
 	UButton* MainMenu = nullptr;
-	AddCentered(MakeButton(FText::FromString(bVictory ? TEXT("TEKRAR OYNA") : TEXT("TEKRAR BAŞLA")), Restart), 12.0f);
-	AddCentered(MakeButton(FText::FromString(TEXT("ANA MENÜYE DÖN")), MainMenu), 0.0f);
+	AddCentered(MakeButton(FText::FromString(bVictory ? TEXT("TEKRAR OYNA") : TEXT("TEKRAR BA\u015ELA")), Restart), 12.0f);
+	AddCentered(MakeButton(FText::FromString(TEXT("ANA MEN\u00DCYE D\u00D6N")), MainMenu), 0.0f);
 	Restart->OnClicked.AddDynamic(this, &UCIEndScreenWidget::OnRestartClicked);
 	MainMenu->OnClicked.AddDynamic(this, &UCIEndScreenWidget::OnMainMenuClicked);
 }

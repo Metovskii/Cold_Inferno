@@ -1,6 +1,7 @@
 #include "CIWeaponComponent.h"
 #include "CIEnemy.h"
 #include "CIPickup.h"
+#include "CIPlayerController.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CIProjectile.h"
@@ -136,8 +137,22 @@ UCIWeaponComponent::UCIWeaponComponent()
 	Plasma.ProjectileSpeed = 2600.0f;
 	Plasma.Kick = 0.6f;
 
-	Weapons = { Pistol, Shotgun, MachineGun, Plasma };
-	Owned = { true, false, false, false };
+	FCIWeaponDef Cryo = MakeWeapon(TEXT("Cryo"), TEXT("Kriyo Topu"), ECIFireType::Projectile, ECIAmmoType::Cells, 60.0f, 1.0f, 3, 0.09f, TEXT("S_Cryo_Fire"));
+	Cryo.AmmoPerShot = 5;
+	Cryo.SplashDamage = 25.0f;
+	Cryo.SplashRadius = 200.0f;
+	Cryo.ProjectileSpeed = 3400.0f;
+	Cryo.FreezeSeconds = 2.5f;
+	Cryo.Kick = 1.0f;
+	Cryo.Shake = 0.6f;
+
+	Pistol.Shake = 0.08f;
+	Shotgun.Shake = 0.55f;
+	MachineGun.Shake = 0.12f;
+	Plasma.Shake = 0.25f;
+
+	Weapons = { Pistol, Shotgun, MachineGun, Plasma, Cryo };
+	Owned = { true, false, false, false, false };
 	Ammo = { 0, 60, 0, 0, 0 };
 	MaxAmmo = { 0, 150, 50, 120, 300 };
 }
@@ -243,7 +258,7 @@ bool UCIWeaponComponent::HasAmmoFor(int32 Index) const
 
 int32 UCIWeaponComponent::BestWeaponWithAmmo() const
 {
-	for (const int32 I : { WMachineGun, WShotgun, WPlasma, WPistol })
+	for (const int32 I : { WMachineGun, WShotgun, WPlasma, WCryo, WPistol })
 	{
 		if (IsOwned(I) && HasAmmoFor(I))
 		{
@@ -396,6 +411,13 @@ void UCIWeaponComponent::Fire()
 		break;
 	}
 
+	if (W.Shake > 0.0f)
+	{
+		if (ACIPlayerController* PC = Cast<ACIPlayerController>(Controller))
+		{
+			PC->AddShake(W.Shake);
+		}
+	}
 	if (W.Kick > 0.0f)
 	{
 		FRotator Rot = Controller->GetControlRotation();
@@ -462,7 +484,13 @@ void UCIWeaponComponent::FireHitscan(const FCIWeaponDef& W, const FVector& Start
 	{
 		if (IsValid(Pair.Key))
 		{
+			const ACIEnemy* Enemy = Cast<ACIEnemy>(Pair.Key);
+			const bool bWasAlive = Enemy && !Enemy->IsDead();
 			UGameplayStatics::ApplyPointDamage(Pair.Key, Pair.Value, Aim.Vector(), HitByActor[Pair.Key], Controller, GetOwner(), UDamageType::StaticClass());
+			if (bWasAlive)
+			{
+				ACIPlayerController::ConfirmHit(this, Enemy->IsDead());
+			}
 		}
 	}
 }
@@ -497,6 +525,12 @@ void UCIWeaponComponent::FireProjectile(const FCIWeaponDef& W, const FVector& St
 	const FVector SpawnLocation = Start + Aim.Vector() * 60.0f + FVector(0.0f, 0.0f, -12.0f);
 	if (ACIProjectile* Projectile = GetWorld()->SpawnActor<ACIProjectile>(ACIProjectile::StaticClass(), SpawnLocation, Aim, SpawnParams))
 	{
+		if (W.FreezeSeconds > 0.0f)
+		{
+			Projectile->SetLook(CIAssets::Frames(TEXT("FX"), TEXT("T_IceSpear_"), 4), CIAssets::Frames(TEXT("FX"), TEXT("T_IceBurst_"), 6),
+				FLinearColor(0.55f, 0.9f, 1.0f), 44.0f);
+			Projectile->FreezeSeconds = W.FreezeSeconds;
+		}
 		Projectile->Launch(Aim.Vector(), W.ProjectileSpeed, W.Damage, W.SplashDamage, W.SplashRadius);
 	}
 }

@@ -25,7 +25,18 @@ enum class ECIPickupType : uint8
 	Plasma,
 	Pistol,
 	/** Machine gun belt. */
-	Belt
+	Belt,
+	Cryo,
+	KeyRed,
+	KeyBlue
+};
+
+UENUM(BlueprintType)
+enum class ECIKey : uint8
+{
+	None,
+	Red,
+	Blue
 };
 
 /** Floating, bobbing pickup. Walk into it to collect. Works with the components ACIPlayerController adds. */

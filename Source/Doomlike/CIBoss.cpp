@@ -291,7 +291,7 @@ void ACIBoss::Enrage()
 	AttackCooldown *= 0.6f;
 	WalkSpeed *= 1.3f;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
-	Say(FString::Printf(TEXT("%s ÖFKELENDİ!"), *BossName.ToString()));
+	Say(FString::Printf(TEXT("%s \u00D6FKELEND\u0130!"), *BossName.ToString()));
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Boss_Roar")), 1.0f, 1.15f);
 	NextSummon = 0.0f;  // next attack is a summon
 }
@@ -317,7 +317,7 @@ void ACIBoss::Die()
 	GetWorldTimerManager().ClearAllTimersForObject(this);
 	Super::Die();
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Boss_Death")), 1.0f, 1.0f);
-	Say(FString::Printf(TEXT("%s YOK EDİLDİ!"), *BossName.ToString()));
+	Say(FString::Printf(TEXT("%s YOK ED\u0130LD\u0130!"), *BossName.ToString()));
 	for (const TWeakObjectPtr<AActor>& M : Minions)
 	{
 		if (ACIEnemy* Minion = Cast<ACIEnemy>(M.Get()))

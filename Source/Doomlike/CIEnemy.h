@@ -163,6 +163,36 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Loot")
 	TArray<ECIPickupType> GuaranteedDrops;
 
+	/** Flies (ice bat): ignores the nav mesh, keeps above the player's head and dives in to bite. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Flying")
+	bool bFlyer = false;
+
+	/** Height above the player's feet a flyer circles at. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Flying")
+	float FlyHeight = 220.0f;
+
+	/** Small health pickups scattered on death (Pas Devi). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Loot")
+	int32 HealthBurst = 0;
+
+	/** Multiplies how long the cryo cannon freezes this enemy (bosses resist). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
+	float FreezeResistance = 1.0f;
+
+	/** Optional per-type voice (otherwise the shared enemy sounds). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Sound")
+	TObjectPtr<USoundBase> GrowlOverride;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Sound")
+	TObjectPtr<USoundBase> AttackOverride;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Sound")
+	TObjectPtr<USoundBase> DeathOverride;
+
+	/** Encased in ice: no moving or attacking, and every hit does 50% more damage. */
+	void Freeze(float Seconds);
+	bool IsFrozen() const;
+
 	/** Start chasing at once instead of waiting to see the player (arena waves). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
 	bool bStartAwake = false;
@@ -228,6 +258,8 @@ protected:
 	TArray<TObjectPtr<UTexture2D>> IchorFrames;
 
 	EState State = EState::Chase;
+	float FrozenUntil = 0.0f;
+	bool bFrozenVisual = false;
 	float Health = 60.0f;
 	float StateTime = 0.0f;
 	float NextAttackTime = 0.0f;

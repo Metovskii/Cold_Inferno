@@ -84,6 +84,14 @@ struct FCIWeaponDef
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
 	float Kick = 0.0f;
 
+	/** Camera shake when firing. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
+	float Shake = 0.0f;
+
+	/** Projectile weapons: seconds the target is frozen (cryo cannon). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
+	float FreezeSeconds = 0.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
 	FString FireSound;
 
@@ -123,6 +131,7 @@ public:
 	static constexpr int32 WShotgun = 1;
 	static constexpr int32 WMachineGun = 2;
 	static constexpr int32 WPlasma = 3;
+	static constexpr int32 WCryo = 4;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapons")
 	TArray<FCIWeaponDef> Weapons;

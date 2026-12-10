@@ -1,4 +1,6 @@
 #include "CIHealthComponent.h"
+#include "CIPlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "Engine/World.h"
@@ -45,6 +47,12 @@ void UCIHealthComponent::HandleDamage(AActor* DamagedActor, float Damage, const 
 	if (Damage <= 0.0f || IsDead())
 	{
 		return;
+	}
+	Damage *= UCIGameSettings::Get()->DamageScale();
+	if (ACIPlayerController* PC = Cast<ACIPlayerController>(Cast<APawn>(GetOwner()) ? Cast<APawn>(GetOwner())->GetController() : nullptr))
+	{
+		const AActor* Source = DamageCauser && DamageCauser->GetInstigator() ? DamageCauser->GetInstigator() : DamageCauser;
+		PC->OnPlayerDamaged(Source ? Source->GetActorLocation() : FVector::ZeroVector, Damage);
 	}
 
 	const float Soaked = FMath::Min(Armor, Damage * ArmorAbsorb);

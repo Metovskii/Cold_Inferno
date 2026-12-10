@@ -41,7 +41,7 @@ public:
 	bool bVictoryPortal = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal")
-	FText OpenMessage = FText::FromString(TEXT("Bir portal açıldı!"));
+	FText OpenMessage = FText::FromString(TEXT("Bir portal a\u00E7\u0131ld\u0131!"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal")
 	FText ArrivalMessage;

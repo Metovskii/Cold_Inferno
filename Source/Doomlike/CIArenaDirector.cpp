@@ -76,7 +76,8 @@ TArray<AActor*> ACIArenaDirector::RemainingEnemies()
 	}
 	for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), Center) <= ArenaRadius)
+		if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), Center) <= ArenaRadius
+			&& FMath::Abs(It->GetActorLocation().Z - Center.Z) <= ArenaHalfHeight)
 		{
 			Out.AddUnique(*It);
 		}
@@ -153,7 +154,8 @@ void ACIArenaDirector::Resupply()
 		const float A = 2.0f * PI * i / FMath::Max(1, ResupplyPerWave);
 		int32 Amount = 0;
 		const ECIPickupType Type = ACIPickup::RandomDropType(this, Amount);
-		ACIPickup::SpawnDrop(GetWorld(), Type, Floor + FVector(FMath::Cos(A) * 260.0f, FMath::Sin(A) * 260.0f, 40.0f), Amount * 2);
+		ACIPickup::SpawnDrop(GetWorld(), Type, Floor + FVector(FMath::Cos(A) * 260.0f, FMath::Sin(A) * 260.0f, 40.0f),
+			FMath::Max(1, FMath::RoundToInt(Amount * 2 * UCIGameSettings::Get()->SupplyScale())));
 	}
 	TArray<UTexture2D*> Frames;
 	for (UTexture2D* Tex : SpawnFrames) { Frames.Add(Tex); }

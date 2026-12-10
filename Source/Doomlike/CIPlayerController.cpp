@@ -2,6 +2,8 @@
 #include "CIEnemy.h"
 #include "CIPortal.h"
 #include "CIInteractable.h"
+#include "CIScores.h"
+#include "CIEnemy.h"
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CIAssets.h"
@@ -39,6 +41,7 @@ int32 ACIPlayerController::RunKills = 0;
 int32 ACIPlayerController::RunDeaths = 0;
 double ACIPlayerController::RunStartTime = 0.0;
 bool ACIPlayerController::bDeathReload = false;
+TSet<FName> ACIPlayerController::FoundSecrets;
 
 void ACIPlayerController::BeginPlay()
 {
@@ -50,8 +53,14 @@ void ACIPlayerController::BeginPlay()
 			RunKills = 0;
 			RunDeaths = 0;
 			RunStartTime = FPlatformTime::Seconds();
+			FoundSecrets.Reset();
 		}
 		bDeathReload = false;
+		SecretsTotal = 0;
+		for (TActorIterator<ACISecretArea> It(GetWorld()); It; ++It)
+		{
+			++SecretsTotal;
+		}
 	}
 	if (!IsLocalPlayerController())
 	{
@@ -224,12 +233,104 @@ void ACIPlayerController::OnActorSpawned(AActor* Actor)
 void ACIPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+
+	// Camera shake: a decaying random wobble added on top of the view (aim is not affected).
+	if (APawn* MyPawn = GetPawn())
+	{
+		if (UCameraComponent* Camera = MyPawn->FindComponentByClass<UCameraComponent>())
+		{
+			Camera->ClearAdditiveOffset();
+			if (ShakeAmount > 0.01f)
+			{
+				ShakeTime += DeltaTime;
+				const float A = ShakeAmount;
+				const FRotator Wobble(FMath::Sin(ShakeTime * 61.0f) * 1.6f * A, FMath::Sin(ShakeTime * 47.0f + 1.3f) * 1.2f * A, FMath::Sin(ShakeTime * 53.0f + 2.1f) * 0.8f * A);
+				const FVector Offset(0.0f, FMath::Sin(ShakeTime * 71.0f) * 2.0f * A, FMath::Sin(ShakeTime * 67.0f + 0.7f) * 2.5f * A);
+				Camera->AddAdditiveOffset(FTransform(Wobble, Offset), 0.0f);
+				ShakeAmount = FMath::FInterpTo(ShakeAmount, 0.0f, DeltaTime, 6.0f);
+			}
+		}
+	}
+	if (HUDWidget)
+	{
+		HUDWidget->SetKeys(bRedKey, bBlueKey);
+	}
 	if (GetWorld()->GetTimeSeconds() >= NextFocusCheck)
 	{
 		NextFocusCheck = GetWorld()->GetTimeSeconds() + 0.1f;
 		UpdateFocus();
 	}
 
+}
+
+bool ACIPlayerController::GiveKey(ECIKey Key)
+{
+	bool& Slot = Key == ECIKey::Red ? bRedKey : bBlueKey;
+	if (Key == ECIKey::None || Slot)
+	{
+		return false;
+	}
+	Slot = true;
+	return true;
+}
+
+void ACIPlayerController::FoundSecret(FName Id)
+{
+	if (FoundSecrets.Contains(Id))
+	{
+		return;
+	}
+	FoundSecrets.Add(Id);
+	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Secret_Found")), 1.0f, 1.0f);
+	ShowMessage(FText::FromString(FString::Printf(TEXT("G\u0130ZL\u0130 ALAN BULUNDU!  %d / %d"), FoundSecrets.Num(), FMath::Max(SecretsTotal, FoundSecrets.Num()))));
+}
+
+void ACIPlayerController::AddShake(float Amount)
+{
+	ShakeAmount = FMath::Clamp(ShakeAmount + Amount, 0.0f, 1.8f);
+}
+
+void ACIPlayerController::ShakeAt(const UObject* WorldContext, const FVector& Location, float Strength, float Radius)
+{
+	ACIPlayerController* PC = WorldContext ? Cast<ACIPlayerController>(UGameplayStatics::GetPlayerController(WorldContext, 0)) : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn || Radius <= 0.0f)
+	{
+		return;
+	}
+	const float D = FVector::Dist(Pawn->GetActorLocation(), Location);
+	if (D < Radius)
+	{
+		PC->AddShake(Strength * (1.0f - D / Radius));
+	}
+}
+
+void ACIPlayerController::ConfirmHit(const UObject* WorldContext, bool bKill)
+{
+	ACIPlayerController* PC = WorldContext ? Cast<ACIPlayerController>(UGameplayStatics::GetPlayerController(WorldContext, 0)) : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+	if (PC->HUDWidget)
+	{
+		PC->HUDWidget->ShowHitMarker(bKill);
+	}
+	FCIAudio::Play2D(PC, CIAssets::Sound(bKill ? TEXT("S_Kill_Confirm") : TEXT("S_Hit_Confirm")), bKill ? 0.8f : 0.45f, FMath::FRandRange(0.97f, 1.03f));
+}
+
+void ACIPlayerController::OnPlayerDamaged(const FVector& FromLocation, float Amount)
+{
+	AddShake(FMath::Clamp(Amount / 30.0f, 0.15f, 1.0f));
+	const APawn* MyPawn = GetPawn();
+	if (!HUDWidget || !MyPawn || FromLocation.IsNearlyZero())
+	{
+		return;
+	}
+	// Angle of the attacker relative to where the player looks: 0 = ahead, 90 = right.
+	const FVector To = (FromLocation - MyPawn->GetActorLocation()).GetSafeNormal2D();
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X)) - GetControlRotation().Yaw;
+	HUDWidget->ShowDamageDirection(FRotator::NormalizeAxis(Yaw));
 }
 
 void ACIPlayerController::UpdateFocus()
@@ -515,11 +616,30 @@ void ACIPlayerController::ShowEndScreen(bool bVictory)
 	EndScreen->Kills = RunKills;
 	EndScreen->Deaths = RunDeaths;
 	EndScreen->Seconds = float(FPlatformTime::Seconds() - RunStartTime);
+	EndScreen->Secrets = FoundSecrets.Num();
+	EndScreen->SecretsTotal = SecretsTotal;
+	EndScreen->Difficulty = UCIGameSettings::Get()->Difficulty;
+	if (bVictory)
+	{
+		// Stars: all secrets, no deaths, under 20 minutes.
+		EndScreen->bStarSecrets = SecretsTotal > 0 && FoundSecrets.Num() >= SecretsTotal;
+		EndScreen->bStarNoDeath = RunDeaths == 0;
+		EndScreen->bStarTime = EndScreen->Seconds < 20.0f * 60.0f;
+		FCIScoreEntry Entry;
+		Entry.Seconds = EndScreen->Seconds;
+		Entry.Kills = RunKills;
+		Entry.Deaths = RunDeaths;
+		Entry.Secrets = FoundSecrets.Num();
+		Entry.SecretsTotal = SecretsTotal;
+		Entry.Stars = int32(EndScreen->bStarSecrets) + int32(EndScreen->bStarNoDeath) + int32(EndScreen->bStarTime);
+		Entry.Difficulty = EndScreen->Difficulty;
+		EndScreen->Rank = UCIScores::Submit(Entry);
+	}
 	EndScreen->AddToViewport(80);
 	if (bVictory)
 	{
 		bDead = true;  // no more pause menu / firing
-		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Rune_Activate")), 1.0f, 0.8f);
+		FCIAudio::Play2D(this, CIAssets::Sound(EndScreen->Rank == 1 ? TEXT("S_New_Record") : TEXT("S_Rune_Activate")), 1.0f, 0.9f);
 	}
 	SetPause(true);
 	FInputModeUIOnly Mode;

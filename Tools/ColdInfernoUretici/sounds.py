@@ -143,4 +143,6 @@ if __name__ == "__main__":
     weapon_sounds.build()
     import weapon_fire_sounds
     weapon_fire_sounds.build()
+    import sounds_v8
+    sounds_v8.build()
     print(sorted(os.listdir(OUT)))

@@ -61,6 +61,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
 	float ArenaRadius = 7000.0f;
 
+	/** Only enemies within this height of the director count (tower floors stack on top of each other). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	float ArenaHalfHeight = 100000.0f;
+
 	/** Ammo pickups dropped near the director after each cleared wave. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
 	int32 ResupplyPerWave = 4;

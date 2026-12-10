@@ -24,11 +24,19 @@ protected:
 	UFUNCTION() void OnNewGameClicked();
 	UFUNCTION() void OnSettingsClicked();
 	UFUNCTION() void OnQuitClicked();
+	UFUNCTION() void OnDifficultyClicked();
 
 	void OnSettingsClosed();
+	void RefreshDifficulty();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> Buttons;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UTextBlock> DifficultyLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UTextBlock> DifficultyHint;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCISettingsWidget> Settings;

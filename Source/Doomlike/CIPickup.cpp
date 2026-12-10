@@ -31,6 +31,9 @@ namespace
 		case ECIPickupType::Plasma: return TEXT("T_Pickup_Plasma");
 		case ECIPickupType::Pistol: return TEXT("T_Pickup_Pistol");
 		case ECIPickupType::Belt: return TEXT("T_Pickup_Belt");
+		case ECIPickupType::Cryo: return TEXT("T_Pickup_Cryo");
+		case ECIPickupType::KeyRed: return TEXT("T_Pickup_KeyRed");
+		case ECIPickupType::KeyBlue: return TEXT("T_Pickup_KeyBlue");
 		}
 		return TEXT("T_Pickup_Health");
 	}
@@ -47,6 +50,9 @@ namespace
 		case ECIPickupType::MachineGun: return TEXT("S_Pickup_MachineGun");
 		case ECIPickupType::Plasma: return TEXT("S_Pickup_Plasma");
 		case ECIPickupType::Pistol: return TEXT("S_Pickup_Pistol");
+		case ECIPickupType::Cryo: return TEXT("S_Pickup_Cryo");
+		case ECIPickupType::KeyRed:
+		case ECIPickupType::KeyBlue: return TEXT("S_Key_Pickup");
 		default: return TEXT("S_Pickup_Ammo");
 		}
 	}
@@ -59,6 +65,7 @@ namespace
 		case ECIPickupType::Shotgun: return TEXT("S_Hum_Shotgun");
 		case ECIPickupType::MachineGun: return TEXT("S_Hum_MachineGun");
 		case ECIPickupType::Plasma: return TEXT("S_Hum_Plasma");
+		case ECIPickupType::Cryo: return TEXT("S_Hum_Cryo");
 		default: return nullptr;
 		}
 	}
@@ -141,7 +148,11 @@ void ACIPickup::SetupSprite()
 	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Tex);
 
 	const float Aspect = Tex->GetSizeY() > 0 ? float(Tex->GetSizeX()) / float(Tex->GetSizeY()) : 1.0f;
-	float Height = IsBig(Type) ? 72.0f : 48.0f;
+	float Height = IsBig(Type) ? 72.0f : (Type == ECIPickupType::Health && Amount > 0 && Amount <= 10 ? 30.0f : 48.0f);
+	if (Type == ECIPickupType::KeyRed || Type == ECIPickupType::KeyBlue)
+	{
+		Height = 44.0f;
+	}
 	if (HumFor(Type) || Type == ECIPickupType::Pistol)
 	{
 		// Weapon art is wide: size it by width so a shotgun on the floor is not taller than the player's knee.
@@ -263,6 +274,17 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 	case ECIPickupType::Belt:
 		OutMessage = FText::FromString(TEXT("Makineli \u015Feridi al\u0131nd\u0131"));
 		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Belt, AmountOr(60));
+	case ECIPickupType::Cryo:
+		OutMessage = FText::FromString(TEXT("Kriyo topu al\u0131nd\u0131! (5)  Dondur ve parampar\u00E7a et."));
+		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WCryo, AmountOr(40));
+	case ECIPickupType::KeyRed:
+	case ECIPickupType::KeyBlue:
+	{
+		ACIPlayerController* PC = Cast<ACIPlayerController>(Pawn->GetController());
+		const bool bRed = Type == ECIPickupType::KeyRed;
+		OutMessage = FText::FromString(bRed ? TEXT("K\u0131rm\u0131z\u0131 anahtar al\u0131nd\u0131!") : TEXT("Mavi anahtar al\u0131nd\u0131!"));
+		return PC && PC->GiveKey(bRed ? ECIKey::Red : ECIKey::Blue);
+	}
 	}
 	return false;
 }

@@ -63,3 +63,13 @@ void FCIAudio::PlayAt(const UObject* WorldContext, USoundBase* Sound, const FVec
 			Volume * UCIGameSettings::Get()->SfxMultiplier(), Pitch, 0.0f, Attenuation());
 	}
 }
+
+FText UCIGameSettings::DifficultyName(int32 Level)
+{
+	switch (FMath::Clamp(Level, 0, 2))
+	{
+	case 0: return FText::FromString(TEXT("KOLAY"));
+	case 2: return FText::FromString(TEXT("KABUS"));
+	default: return FText::FromString(TEXT("NORMAL"));
+	}
+}

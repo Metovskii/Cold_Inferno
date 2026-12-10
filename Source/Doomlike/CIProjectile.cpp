@@ -2,6 +2,8 @@
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CISpriteActor.h"
+#include "CIEnemy.h"
+#include "CIPlayerController.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
@@ -150,9 +152,20 @@ void ACIProjectile::Explode(const FVector& Location, AActor* DirectTarget)
 	bExploded = true;
 
 	AController* InstigatorController = GetInstigatorController();
+	ACIEnemy* HitEnemy = Cast<ACIEnemy>(DirectTarget);
+	const bool bPlayerShot = InstigatorController && InstigatorController->IsPlayerController();
+	if (HitEnemy && FreezeSeconds > 0.0f)
+	{
+		HitEnemy->Freeze(FreezeSeconds);  // freeze first, so this hit already gets the shatter bonus
+	}
 	if (IsValid(DirectTarget) && DirectDamage > 0.0f)
 	{
+		const bool bWasAlive = HitEnemy && !HitEnemy->IsDead();
 		UGameplayStatics::ApplyDamage(DirectTarget, DirectDamage, InstigatorController, this, UDamageType::StaticClass());
+		if (bPlayerShot && bWasAlive)
+		{
+			ACIPlayerController::ConfirmHit(this, HitEnemy->IsDead());
+		}
 	}
 	if (SplashDamage > 0.0f && SplashRadius > 0.0f)
 	{
@@ -177,6 +190,7 @@ void ACIProjectile::Explode(const FVector& Location, AActor* DirectTarget)
 	// Pull the burst back along the flight path so a hit on the player does not fill the camera.
 	const FVector FXLocation = Location - Movement->Velocity.GetSafeNormal() * 70.0f;
 	ACISpriteActor::SpawnFX(GetWorld(), FXLocation, Burst, 0.06f, BurstSize, BurstColor, 12000.0f);
-	FCIAudio::PlayAt(this, ExplodeSound, Location);
+	FCIAudio::PlayAt(this, FreezeSeconds > 0.0f ? CIAssets::Sound(TEXT("S_Ice_Shatter")) : ExplodeSound.Get(), Location);
+	ACIPlayerController::ShakeAt(this, Location, bPlayerShot ? 0.25f : 0.35f, 700.0f);
 	Destroy();
 }

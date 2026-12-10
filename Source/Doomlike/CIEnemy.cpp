@@ -98,6 +98,7 @@ void ACIEnemy::BeginPlay()
 {
 	Super::BeginPlay();
 
+	MaxHealth *= UCIGameSettings::Get()->EnemyHealthScale();
 	Health = MaxHealth;
 	ApplyHitbox();
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
@@ -109,6 +110,18 @@ void ACIEnemy::BeginPlay()
 	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_EnemyFire_"), 4)) { FireFrames.Add(Tex); }
 	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_EnemyBurst_"), 6)) { BurstFrames.Add(Tex); }
 	for (UTexture2D* Tex : CIAssets::Frames(TEXT("FX"), TEXT("T_Ichor_"), 3)) { IchorFrames.Add(Tex); }
+	if (GrowlOverride) { GrowlSound = GrowlOverride; }
+	if (AttackOverride) { AttackSound = AttackOverride; }
+	if (DeathOverride) { DeathSound = DeathOverride; }
+
+	if (bFlyer)
+	{
+		UCharacterMovementComponent* Move = GetCharacterMovement();
+		Move->SetMovementMode(MOVE_Flying);
+		Move->MaxFlySpeed = WalkSpeed;
+		Move->BrakingDecelerationFlying = 1200.0f;
+		Move->GravityScale = 0.0f;
+	}
 
 	BobTime = FMath::FRandRange(0.0f, 6.0f);
 	NextGrowl = GetWorld()->GetTimeSeconds() + FMath::FRandRange(3.0f, 8.0f);
@@ -208,6 +221,19 @@ void ACIEnemy::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (IsFrozen())
+	{
+		return;
+	}
+	if (bFrozenVisual)
+	{
+		// Thaw.
+		bFrozenVisual = false;
+		Sprite->SetSpriteColor(FLinearColor::White);
+		Sprite->Play();
+		SetState(EState::Chase);
+	}
+
 	StateTime += DeltaSeconds;
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!Player)
@@ -252,6 +278,11 @@ void ACIEnemy::Tick(float DeltaSeconds)
 		break;
 
 	case EState::Attack:
+		if (bFlyer && !bAttackLanded)
+		{
+			// Dive at the player's face.
+			AddMovementInput((PlayerAimPoint(Player) - GetActorLocation()).GetSafeNormal(), 1.0f);
+		}
 		if (!bAttackLanded && StateTime >= AttackWindup)
 		{
 			bAttackLanded = true;
@@ -280,6 +311,16 @@ void ACIEnemy::ChasePlayer(APawn* Player, float Distance, bool bCanSee)
 {
 	AAIController* AI = Cast<AAIController>(GetController());
 	const FVector ToPlayer = (Player->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+
+	if (bFlyer)
+	{
+		// Circle above the player's head; the swarm spreads out because each bat has its own phase.
+		const FVector Side = FVector::CrossProduct(ToPlayer, FVector::UpVector);
+		const FVector Target = Player->GetActorLocation() + FVector(0.0f, 0.0f, FlyHeight + FMath::Sin(BobTime * 1.7f) * 60.0f)
+			+ Side * FMath::Sin(BobTime * 0.9f) * 260.0f - ToPlayer * 180.0f;
+		AddMovementInput((Target - GetActorLocation()).GetSafeNormal(), 1.0f);
+		return;
+	}
 
 	if (bCanSee)
 	{
@@ -349,6 +390,7 @@ void ACIEnemy::PerformAttack(APawn* Player)
 		{
 			PushPlayer(Player, 0.6f);
 		}
+		ACIPlayerController::ShakeAt(this, Feet, 1.0f, StompRadius * 3.0f);
 		TArray<UTexture2D*> Burst;
 		for (UTexture2D* Tex : BurstFrames) { Burst.Add(Tex); }
 		ACISpriteActor::SpawnFX(GetWorld(), Feet + FVector(0.0f, 0.0f, 40.0f), Burst, 0.07f, StompRadius * 0.9f, FLinearColor(1.0f, 0.5f, 0.15f), 15000.0f);
@@ -401,9 +443,10 @@ void ACIEnemy::DropLoot()
 		const float Angle = 2.0f * PI * i / FMath::Max(1, GuaranteedDrops.Num());
 		ACIPickup::SpawnDrop(GetWorld(), GuaranteedDrops[i], Feet + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * 120.0f, 0);
 	}
+	const float Chance = DropChance * UCIGameSettings::Get()->SupplyScale();
 	for (int32 Roll = 0; Roll < FMath::Max(1, DropRolls); ++Roll)
 	{
-		if (FMath::FRand() < DropChance)
+		if (FMath::FRand() < Chance)
 		{
 			int32 Amount = 0;
 			const ECIPickupType Type = ACIPickup::RandomDropType(this, Amount);
@@ -426,12 +469,36 @@ void ACIEnemy::PushPlayer(APawn* Player, float UpShare)
 	}
 }
 
+bool ACIEnemy::IsFrozen() const
+{
+	return !bDead && GetWorld() && GetWorld()->GetTimeSeconds() < FrozenUntil;
+}
+
+void ACIEnemy::Freeze(float Seconds)
+{
+	if (bDead || Seconds <= 0.0f)
+	{
+		return;
+	}
+	FrozenUntil = FMath::Max(FrozenUntil, GetWorld()->GetTimeSeconds() + Seconds * FreezeResistance);
+	bFrozenVisual = true;
+	GetCharacterMovement()->StopMovementImmediately();
+	if (AController* C = GetController()) { C->StopMovement(); }
+	Sprite->Stop();
+	Sprite->SetSpriteColor(FLinearColor(0.55f, 0.85f, 1.4f));
+	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Cryo_Hit")), GetActorLocation(), 1.0f, 1.0f);
+}
+
 float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	// No friendly fire: enemy fireballs, stomps and boss rings only hurt the player.
 	if (DamageCauser && DamageCauser != this && (Cast<ACIEnemy>(DamageCauser) || Cast<ACIEnemy>(DamageCauser->GetInstigator())))
 	{
 		return 0.0f;
+	}
+	if (IsFrozen())
+	{
+		DamageAmount *= 1.5f;  // shatter bonus
 	}
 	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	if (bDead || Applied <= 0.0f)
@@ -447,7 +514,7 @@ float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
 		return Applied;
 	}
 
-	if (State != EState::Pain && FMath::FRand() < PainChance)
+	if (!IsFrozen() && State != EState::Pain && FMath::FRand() < PainChance)
 	{
 		SetState(EState::Pain);
 		FCIAudio::PlayAt(this, PainSound, GetActorLocation(), 0.9f, VoicePitch * FMath::FRandRange(0.95f, 1.08f));
@@ -457,13 +524,28 @@ float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
 
 void ACIEnemy::Die()
 {
+	const bool bShatter = IsFrozen();
 	bDead = true;
+	Sprite->SetSpriteColor(FLinearColor::White);
+	Sprite->Play();
 	SetState(EState::Dead);
 
-	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShotBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	GetCharacterMovement()->StopMovementImmediately();
-	GetCharacterMovement()->DisableMovement();
+	if (bFlyer)
+	{
+		// Bats drop to the floor: keep colliding with the level only.
+		UCapsuleComponent* Capsule = GetCapsuleComponent();
+		Capsule->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Capsule->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+		GetCharacterMovement()->GravityScale = 1.5f;
+		GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	}
+	else
+	{
+		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		GetCharacterMovement()->StopMovementImmediately();
+		GetCharacterMovement()->DisableMovement();
+	}
 	if (AController* C = GetController())
 	{
 		C->StopMovement();
@@ -471,11 +553,30 @@ void ACIEnemy::Die()
 		C->Destroy();
 	}
 
-	TArray<UTexture2D*> Ichor;
-	for (UTexture2D* Tex : IchorFrames) { Ichor.Add(Tex); }
-	ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), Ichor, 0.08f, 90.0f * BodyScale / 3.5f);
+	if (bShatter)
+	{
+		ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), CIAssets::Frames(TEXT("FX"), TEXT("T_IceBurst_"), 6), 0.06f, 70.0f * BodyScale, FLinearColor(0.5f, 0.9f, 1.0f), 9000.0f);
+		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Ice_Shatter")), GetActorLocation(), 1.0f, 1.0f);
+	}
+	else
+	{
+		TArray<UTexture2D*> Ichor;
+		for (UTexture2D* Tex : IchorFrames) { Ichor.Add(Tex); }
+		ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), Ichor, 0.08f, 90.0f * BodyScale / 3.5f);
+	}
 	FCIAudio::PlayAt(this, DeathSound, GetActorLocation(), 1.0f, VoicePitch);
 	DropLoot();
+	if (HealthBurst > 0)
+	{
+		// Health pinata: a ring of small potions as a reward for felling a big one.
+		const FVector Feet = GetActorLocation() - FVector(0.0f, 0.0f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - 40.0f);
+		for (int32 i = 0; i < HealthBurst; ++i)
+		{
+			const float A = 2.0f * PI * i / HealthBurst + FMath::FRandRange(-0.2f, 0.2f);
+			ACIPickup::SpawnDrop(GetWorld(), ECIPickupType::Health, Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * FMath::FRandRange(110.0f, 190.0f), 5);
+		}
+		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Health_Burst")), Feet, 1.0f, 1.0f);
+	}
 	ACIPlayerController::NotifyKill();
 
 	OnDied.Broadcast(this);

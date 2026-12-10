@@ -118,14 +118,22 @@ ENEMIES = {
                        voice_pitch=0.85, pain_chance=0.3, drop_chance=0.3, drop_rolls=1,
                        auto_hitbox=False, collision_radius=45.0, collision_half_height=125.0,
                        use_shot_box=True, shot_box_width=125.0, shot_box_bottom=45.0, shot_box_top=265.0)),
+    "Yarasa": ("T_Bat_Sheet", (32, 24),
+               {"Walk": (0, 4, 12, 1), "Attack": (1, 2, 10, 1), "Pain": (2, 1, 4, 1), "Death": (3, 4, 10, 1)},
+               dict(max_health=30.0, walk_speed=650.0, attack_type=A.MELEE, attack_range=170.0, attack_damage=6.0, knockback=120.0,
+                    attack_cooldown=1.0, attack_windup=0.2, body_scale=3.0, hitbox_width_share=0.8, flyer=True, fly_height=220.0,
+                    voice_pitch=1.0, pain_chance=0.8, drop_chance=0.04,
+                    sounds=("S_Bat_Screech", "S_Bat_Attack", "S_Bat_Death"))),
 }
+ENEMIES["PasDevi"][3]["health_burst"] = 5
 P = unreal.CIPickupType
 BOSS = ("T_Boss_Sheet", (64, 96),
         {"Walk": (0, 4, 6, 1), "Attack": (1, 3, 7, 1), "Ring": (2, 3, 7, 1), "Slam": (3, 3, 6, 1),
          "Summon": (4, 2, 4, 1), "Pain": (5, 1, 4, 1), "Death": (6, 5, 6, 2)},
         dict(max_health=3200.0, max_minions=8, body_scale=5.0, hover_height=70.0, auto_hitbox=False, collision_radius=75.0, collision_half_height=250.0,
              use_shot_box=True, shot_box_width=220.0, shot_box_bottom=80.0, shot_box_top=545.0,
-             guaranteed_drops=[P.BIG_HEALTH, P.BIG_ARMOR, P.CELLS, P.SHELLS]))
+             guaranteed_drops=[P.BIG_HEALTH, P.BIG_ARMOR, P.CELLS, P.SHELLS],
+             freeze_resistance=0.3, minion_types=["Kosucu", "Yarasa", "Yarasa", "Kultist"]))
 
 
 def make_blueprint(name, folder, parent):
@@ -156,6 +164,12 @@ def build_enemies():
         for anim, (row, frames, fps, hold) in anims.items():
             books[anim] = unreal.CIEditorTools.make_flipbook_from_sheet(sheet, folder, f"{name}_{anim}", w, h, row, frames, float(fps), hold)
         values = dict(stats)
+        sounds = values.pop("sounds", None)
+        if sounds:
+            for key, snd in zip(("growl_override", "attack_override", "death_override"), sounds):
+                asset = EAL.load_asset(f"{ROOT}/Audio/{snd}")
+                if asset:
+                    values[key] = asset
         values.update(walk_flipbook=books["Walk"], attack_flipbook=books["Attack"],
                       pain_flipbook=books["Pain"], death_flipbook=books["Death"])
         set_defaults(make_blueprint(f"BP_Enemy_{name}", ENEMY_DIR, unreal.CIEnemy), values)
@@ -181,6 +195,7 @@ PICKUPS = {
     "Shotgun": "SHOTGUN", "MachineGun": "MACHINE_GUN", "Plasma": "PLASMA", "Pistol": "PISTOL",
     "Health": "HEALTH", "BigHealth": "BIG_HEALTH", "Armor": "ARMOR", "BigArmor": "BIG_ARMOR",
     "Bullets": "BULLETS", "Shells": "SHELLS", "Cells": "CELLS", "Belt": "BELT",
+    "Cryo": "CRYO", "KeyRed": "KEY_RED", "KeyBlue": "KEY_BLUE",
 }
 
 
@@ -259,6 +274,43 @@ def pickup(classes, name, loc):
     place(p, f"Pickup_{name}", "Pickuplar")
 
 
+def crystal(label, loc, folder):
+    c = ACT.spawn_actor_from_class(unreal.CIExplosiveCrystal, unreal.Vector(*loc), unreal.Rotator())
+    c.set_actor_label(label)
+    c.set_folder_path(folder)
+    return c
+
+
+def secret(label, loc, scale, folder):
+    v = ACT.spawn_actor_from_class(unreal.CISecretArea, unreal.Vector(*loc), unreal.Rotator())
+    v.set_actor_scale3d(unreal.Vector(*scale))
+    v.set_actor_label(label)
+    v.set_folder_path(folder)
+    return v
+
+
+def slab_with_holes(label, folder, x0, x1, y0, y1, z_top, thick, holes, material, offset=(0.0, 0.0)):
+    """Floor slab over [x0,x1]x[y0,y1] (top at z_top) minus rectangular holes (hx0, hx1, hy0, hy1)."""
+    xs = sorted({x0, x1, *[min(max(v, x0), x1) for h in holes for v in h[:2]]})
+    ys = sorted({y0, y1, *[min(max(v, y0), y1) for h in holes for v in h[2:]]})
+    n = 0
+    for j in range(len(ys) - 1):
+        cy = (ys[j] + ys[j + 1]) / 2
+        run = None
+        for i in range(len(xs) - 1):
+            cx = (xs[i] + xs[i + 1]) / 2
+            solid = not any(h[0] < cx < h[1] and h[2] < cy < h[3] for h in holes)
+            if solid and run is None:
+                run = xs[i]
+            if (not solid or i == len(xs) - 2) and run is not None:
+                end = xs[i + 1] if solid else xs[i]
+                n += 1
+                a = box(f"{label}_{n}", "x", (offset[0] + (run + end) / 2, offset[1] + cy, z_top - thick / 2),
+                        (end - run, ys[j + 1] - ys[j], thick), material)
+                a.set_folder_path(folder)
+                run = None
+
+
 WALL_H = 1100.0
 HALF = 4000.0      # inner face of the outer walls (8000 x 8000 arena)
 CUT = 7100.0       # corner cut line |x| + |y| = CUT
@@ -292,8 +344,17 @@ def build_geometry():
         box(f"Supurgelik_{label}", "Geometri/Suslemeler", (c[0], c[1], 30), (s[0], s[1], 60), "MI_Env_Trim_Gold")
         box(f"UstBant_{label}", "Geometri/Suslemeler", (c[0], c[1], WALL_H - 60), (s[0], s[1], 40), "MI_Env_Trim_Gold")
     k = CUT / 2 + 100
-    for label, sx, sy, yaw in [("KD", 1, 1, 135), ("KB", 1, -1, 45), ("GD", -1, 1, 45), ("GB", -1, -1, 135)]:
+    for label, sx, sy, yaw in [("KB", 1, -1, 45), ("GD", -1, 1, 45), ("GB", -1, -1, 135)]:
         box(f"Kose_{label}", "Geometri/Duvarlar", (k * sx, k * sy, WALL_H / 2), (1500, 300, WALL_H), "MI_Env_Wall_Rune", yaw=yaw)
+    # NE corner wall is split: a narrow crack in the middle leads into the hidden nook behind it
+    d = 0.7071
+    for i, t in enumerate((-430, 430)):
+        box(f"Kose_KD_{i + 1}", "Geometri/Duvarlar", (k - t * d, k + t * d, WALL_H / 2), (640, 300, WALL_H), "MI_Env_Wall_Rune", yaw=135)
+    box("Kose_KD_Lento", "Geometri/Duvarlar", (k, k, (300 + WALL_H) / 2), (230, 300, WALL_H - 300), "MI_Env_Wall_Rune", yaw=135)
+    # a crate on the west balcony and a high shelf above it: reachable only by jumping
+    box("Gizli_Sandik", "Geometri/Gizli", (2100, -(HALF - 300), LEDGE_H + 10 + 65), (160, 160, 130), "MI_Env_Wall_Panel")
+    box("Gizli_Raf", "Geometri/Gizli", (2560, -(HALF - 200), LEDGE_H + 10 + 260 - 20), (720, 400, 40), "MI_Env_Floor_Grate")
+    box("Gizli_Raf_Kenar", "Geometri/Gizli", (2560, -(HALF - 395), LEDGE_H + 10 + 260 + 10), (720, 10, 20), "MI_Env_Trim_Gold")
 
     # centre ziggurat: five 40-unit steps
     for i, (size, mat) in enumerate([(2600, "MI_Env_Floor_Grate"), (2000, "MI_Env_Wall_Panel"), (1400, "MI_Env_Floor_Grate"),
@@ -400,6 +461,19 @@ def build_gameplay(classes):
     nav = ACT.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 400), unreal.Rotator())
     nav.set_actor_scale3d(unreal.Vector(42.0, 42.0, 6.0))
     place(nav, "Nav_Sinirlari", "Oynanis")
+
+    # secrets of the first arena
+    nook = 3830
+    pickup(classes, "Shells", (nook, nook, 40))
+    pickup(classes, "Armor", (nook - 120, nook + 60, 40))
+    secret("Gizli_Alan_Kose", (nook - 60, nook - 60, 120), (1.4, 1.4, 1.0), "Arena/Oynanis/Gizli")
+    light("Gizli_Kose_Isigi", (nook - 80, nook - 80, 300), (1.0, 0.75, 0.35), 3000, 600)
+    shelf_z = LEDGE_H + 10 + 260
+    pickup(classes, "BigHealth", (2700, -(HALF - 200), shelf_z + 40))
+    pickup(classes, "Cells", (2450, -(HALF - 200), shelf_z + 40))
+    secret("Gizli_Alan_Raf", (2560, -(HALF - 200), shelf_z + 100), (2.2, 1.2, 0.8), "Arena/Oynanis/Gizli")
+    for i, loc in enumerate([(1800, 1600, 60), (-1600, -1700, 60), (2600, -1800, 60), (-1000, 2300, 60), (HALF - 400, 1300, LEDGE_H + 70)]):
+        crystal(f"Patlayan_Kristal_{i + 1}", loc, "Arena/Oynanis/Kristaller")
     return director
 
 
@@ -453,7 +527,17 @@ def castle_geometry():
     B("Buyuk_Kapi_Cerceve", "Geometri/Suslemeler", (-HL + 15, 0, 1130), (30, 1200, 60), "MI_Env_Trim_Gold")
     B("Duvar_Taht", "Geometri/Duvarlar", (HL + 100, 0, HH / 2), (200, 2 * HW + 400, HH), "MI_Env_Wall_Rune")
     # long walls; the west one has the hidden opening of the secret room
-    B("Duvar_Dogu", "Geometri/Duvarlar", (0, HW + 100, HH / 2), (2 * HL + 400, 200, HH), "MI_Env_Wall_Brick")
+    # east wall with a hidden alcove at gallery level, behind the banner at x = -650
+    ax0, ax1, az0, az1 = -850.0, -450.0, GAL_H + 10, GAL_H + 410
+    B("Duvar_Dogu_A", "Geometri/Duvarlar", ((-HL - 200 + ax0) / 2, HW + 100, HH / 2), (ax0 + HL + 200, 200, HH), "MI_Env_Wall_Brick")
+    B("Duvar_Dogu_B", "Geometri/Duvarlar", ((ax1 + HL + 200) / 2, HW + 100, HH / 2), (HL + 200 - ax1, 200, HH), "MI_Env_Wall_Brick")
+    B("Duvar_Dogu_Alt", "Geometri/Duvarlar", ((ax0 + ax1) / 2, HW + 100, az0 / 2), (ax1 - ax0, 200, az0), "MI_Env_Wall_Brick")
+    B("Duvar_Dogu_Ust", "Geometri/Duvarlar", ((ax0 + ax1) / 2, HW + 100, (az1 + HH) / 2), (ax1 - ax0, 200, HH - az1), "MI_Env_Wall_Brick")
+    B("Oyuk_Zemin", "Geometri/Oyuk", (-650, HW + 550, az0 - 20), (900, 700, 40), "MI_Env_Floor_Grate")
+    B("Oyuk_Tavan", "Geometri/Oyuk", (-650, HW + 550, az1 + 60), (900, 700, 40), "MI_Env_Ceiling")
+    B("Oyuk_Arka", "Geometri/Oyuk", (-650, HW + 950, (az0 + az1) / 2 + 20), (900, 100, 480), "MI_Env_Wall_Rune")
+    for i, x in enumerate((-1150, -150)):
+        B(f"Oyuk_Yan_{i + 1}", "Geometri/Oyuk", (x, HW + 550, (az0 + az1) / 2 + 20), (100, 700, 480), "MI_Env_Wall_Panel")
     west_a = (-HL - 200, DOOR_X0)
     west_b = (DOOR_X1, HL + 200)
     B("Duvar_Bati_A", "Geometri/Duvarlar", ((west_a[0] + west_a[1]) / 2, -HW - 100, HH / 2), (west_a[1] - west_a[0], 200, HH), "MI_Env_Wall_Brick")
@@ -508,6 +592,7 @@ def castle_lights():
     light("Taht_Isigi", C(HL - 450, 0, 800), (0.6, 0.3, 1.0), 14000, 2400).set_folder_path("Arena2/Isiklar")
     light("Gizli_Oda_Isigi", C((DOOR_X0 + DOOR_X1) / 2, -HW - 600, 380), (1.0, 0.75, 0.35), 7000, 900).set_folder_path("Arena2/Isiklar")
     light("Giris_Isigi", C(-HL + 500, 0, 800), (0.6, 0.85, 1.0), 6000, 1800).set_folder_path("Arena2/Isiklar")
+    light("Oyuk_Isigi", C(-650, HW + 600, GAL_H + 250), (1.0, 0.75, 0.35), 3500, 600).set_folder_path("Arena2/Isiklar")
 
 
 def castle_decor():
@@ -541,8 +626,13 @@ def castle_gameplay(classes, director1):
         pk(name, loc)
     rx = (DOOR_X0 + DOOR_X1) / 2
     for name, loc in [("BigHealth", (rx - 220, -HW - 500, 40)), ("BigArmor", (rx + 220, -HW - 500, 40)),
-                      ("Cells", (rx - 220, -HW - 850, 40)), ("Shells", (rx + 220, -HW - 850, 40))]:
+                      ("Cells", (rx - 220, -HW - 850, 40)), ("Shells", (rx + 220, -HW - 850, 40)), ("Cryo", (rx, -HW - 700, 40)),
+                      ("BigArmor", (-850, HW + 600, GAL_H + 55)), ("Cells", (-450, HW + 600, GAL_H + 55))]:
         pk(name, loc)
+    secret("Gizli_Alan_Oda", C(rx, -HW - 650, 200), (3.0, 3.0, 1.5), "Arena2/Oynanis/Gizli")
+    secret("Gizli_Alan_Oyuk", C(-650, HW + 600, GAL_H + 150), (2.5, 1.8, 1.0), "Arena2/Oynanis/Gizli")
+    for i, loc in enumerate([(-2600, 400, 60), (1950, -400, 60), (3900, 600, 60), (-900, -300, 60), (-3400, HW - 250, GAL_H + 70)]):
+        crystal(f"Patlayan_Kristal_{i + 1}", C(*loc), "Arena2/Oynanis/Kristaller")
 
     # secret door (looks like the wall) and the rune stone that opens it, up on the east gallery
     door = ACT.spawn_actor_from_class(unreal.CIDoor, unreal.Vector(*C(rx, -HW - 100, DOOR_H / 2)), unreal.Rotator())
@@ -568,9 +658,12 @@ def castle_gameplay(classes, director1):
         tp.set_editor_property("tags", [unreal.Name("CISpawn2")])
         place(tp, f"Dogma2_{i + 1}", "Oynanis").set_folder_path("Arena2/Oynanis/Dogma")
 
+    tower_arrive, tower_director = build_tower(classes)
     final_portal = ACT.spawn_actor_from_class(unreal.CIPortal, unreal.Vector(*C(HL - 450, 0, 160)), unreal.Rotator())
-    final_portal.set_editor_property("victory_portal", True)
-    final_portal.set_editor_property("open_message", unreal.Text("Kale fethedildi! Portaldan ayrıl."))
+    final_portal.set_editor_property("destination", tower_arrive)
+    final_portal.set_editor_property("director_to_start", tower_director)
+    final_portal.set_editor_property("open_message", unreal.Text("Salon temizlendi! Portal İç Kule'ye açıldı."))
+    final_portal.set_editor_property("arrival_message", unreal.Text("İÇ KULE  ·  Zirvede Soğuk Kardinal bekliyor"))
     place(final_portal, "Portal_Cikis", "Oynanis").set_folder_path("Arena2/Oynanis")
 
     E = ORIGINAL_ENEMY
@@ -580,15 +673,14 @@ def castle_gameplay(classes, director1):
         "PasRahibi:2, Kosucu:5, Kultist:3",
         "PasDevi:2, Kultist:5, Kosucu:4",
         "PasRahibi:2, PasDevi:1, Kosucu:6, Kultist:4",
-        "Boss:1, Kosucu:3, Kultist:2",
+        "PasDevi:2, PasRahibi:2, Kosucu:4",
     ])
     director2.set_editor_property("auto_start", False)
     director2.set_editor_property("first_wave_delay", 6.0)
     director2.set_editor_property("spawn_interval", 0.4)
     director2.set_editor_property("spawn_tag", unreal.Name("CISpawn2"))
-    director2.set_editor_property("boss_spawn_point", boss_point)
     director2.set_editor_property("portal_to_open", final_portal)
-    director2.set_editor_property("finish_message", "KALE FETHEDİLDİ!")
+    director2.set_editor_property("finish_message", "KALE SALONU TEMİZLENDİ! Tahtın önündeki portala gir.")
     director2.set_editor_property("arena_radius", 8000.0)
     place(director2, "Arena2_Yonetici", "Oynanis").set_folder_path("Arena2/Oynanis")
 
@@ -603,6 +695,200 @@ def castle_gameplay(classes, director1):
     nav = ACT.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(*C(0, -400, 800)), unreal.Rotator())
     nav.set_actor_scale3d(unreal.Vector(58.0, 36.0, 11.0))
     place(nav, "Nav_Sinirlari_2", "Oynanis").set_folder_path("Arena2/Oynanis")
+
+
+# ------------------------------------------------------------------ 5c: inner tower (third arena)
+OX2 = 40000.0         # the tower sits beyond the castle
+TS = 2200.0           # inner half size of the tower
+FLOOR_Z = (0.0, 900.0, 1800.0, 2700.0)
+TOWER_H = 4000.0
+ATRIUM = 700.0
+RAMP_W = 500.0
+TF = "Arena3"
+
+
+def T(x, y, z):
+    return (OX2 + x, y, z)
+
+
+def tbox(label, folder, c, size, material, yaw=0.0, pitch=0.0):
+    a = box(label, folder, T(*c), size, material, yaw, pitch)
+    a.set_folder_path(f"{TF}/{folder}")
+    return a
+
+
+def tramp(label, start, end):
+    a = ramp_xy(label, T(*start), T(*end), RAMP_W - 20, "MI_Env_Floor_Grate")
+    a.set_folder_path(f"{TF}/Geometri/Rampalar")
+    return a
+
+
+def tower_geometry():
+    B = tbox
+    B("Zemin", "Geometri", (0, 0, -50), (2 * TS + 400, 2 * TS + 400, 100), "MI_Env_Floor_Tile")
+    B("Tavan", "Geometri", (0, 0, TOWER_H + 50), (2 * TS + 400, 2 * TS + 400, 100), "MI_Env_Ceiling")
+    span = 2 * TS + 400
+    B("Duvar_Kuzey", "Geometri/Duvarlar", (TS + 100, 0, TOWER_H / 2), (200, span, TOWER_H), "MI_Env_Wall_Rune")
+    B("Duvar_Dogu", "Geometri/Duvarlar", (0, TS + 100, TOWER_H / 2), (span, 200, TOWER_H), "MI_Env_Wall_Brick")
+    B("Duvar_Bati", "Geometri/Duvarlar", (0, -TS - 100, TOWER_H / 2), (span, 200, TOWER_H), "MI_Env_Wall_Brick")
+    # south wall has a crack on floor 1 that leads to a hidden pocket
+    f1 = FLOOR_Z[1]
+    B("Duvar_Guney_A", "Geometri/Duvarlar", (-TS - 100, (-TS - 200 - 200) / 2, TOWER_H / 2), (200, TS, TOWER_H), "MI_Env_Wall_Brick")
+    B("Duvar_Guney_B", "Geometri/Duvarlar", (-TS - 100, (200 + TS + 200) / 2, TOWER_H / 2), (200, TS, TOWER_H), "MI_Env_Wall_Brick")
+    B("Duvar_Guney_Alt", "Geometri/Duvarlar", (-TS - 100, 0, f1 / 2), (200, 400, f1), "MI_Env_Wall_Brick")
+    B("Duvar_Guney_Ust", "Geometri/Duvarlar", (-TS - 100, 0, (f1 + 400 + TOWER_H) / 2), (200, 400, TOWER_H - f1 - 400), "MI_Env_Wall_Brick")
+    B("Cep_Zemin", "Geometri/Cep", (-TS - 650, 0, f1 - 20), (900, 900, 40), "MI_Env_Floor_Grate")
+    B("Cep_Tavan", "Geometri/Cep", (-TS - 650, 0, f1 + 470), (900, 900, 40), "MI_Env_Ceiling")
+    B("Cep_Arka", "Geometri/Cep", (-TS - 1150, 0, f1 + 225), (100, 900, 490), "MI_Env_Wall_Rune")
+    for i, y in enumerate((-500, 500)):
+        B(f"Cep_Yan_{i + 1}", "Geometri/Cep", (-TS - 650, y, f1 + 225), (900, 100, 490), "MI_Env_Wall_Panel")
+
+    # three ramps climb the walls; every floor above has a hole where its ramp comes up
+    e = TS - RAMP_W
+    ramps = [  # (start, end, hole in the floor above)
+        ((-1200, -TS + 250, FLOOR_Z[0]), (1200, -TS + 250, FLOOR_Z[1]), (-1300, 1200, -TS, -e)),
+        ((TS - 250, -1200, FLOOR_Z[1]), (TS - 250, 1200, FLOOR_Z[2]), (e, TS, -1300, 1200)),
+        ((1200, TS - 250, FLOOR_Z[2]), (-1200, TS - 250, FLOOR_Z[3]), (-1200, 1300, e, TS)),
+    ]
+    for i, (a, b, _) in enumerate(ramps):
+        tramp(f"Rampa_{i + 1}", a, b)
+    atrium = (-ATRIUM, ATRIUM, -ATRIUM, ATRIUM)
+    for k in (1, 2, 3):
+        holes = [ramps[k - 1][2]] + ([atrium] if k < 3 else [])
+        slab_with_holes(f"Kat{k}_Zemin", f"{TF}/Geometri/Kat{k}", -TS, TS, -TS, TS, FLOOR_Z[k], 40, holes,
+                        "MI_Env_Floor_Grate" if k < 3 else "MI_Env_Floor_Tile", offset=(OX2, 0.0))
+        # gold rail around the atrium and the ramp hole edges facing the room
+        if k < 3:
+            for label, c, s in [("K", (ATRIUM, 0), (20, 2 * ATRIUM)), ("G", (-ATRIUM, 0), (20, 2 * ATRIUM)),
+                                ("D", (0, ATRIUM), (2 * ATRIUM, 20)), ("B", (0, -ATRIUM), (2 * ATRIUM, 20))]:
+                B(f"Kat{k}_Korkuluk_{label}", f"Geometri/Kat{k}", (c[0], c[1], FLOOR_Z[k] + 50), (s[0], s[1], 100), "MI_Env_Trim_Gold")
+    # the locked ramps run in a corridor so they can only be entered through their door
+    B("Koridor_Mavi", "Geometri/Kat1", (e - 10, 0, (FLOOR_Z[1] + FLOOR_Z[2]) / 2), (20, 2640, FLOOR_Z[2] - FLOOR_Z[1]), "MI_Env_Wall_Panel")
+    B("Koridor_Kirmizi", "Geometri/Kat2", (0, e - 10, (FLOOR_Z[2] + FLOOR_Z[3]) / 2), (2640, 20, FLOOR_Z[3] - FLOOR_Z[2]), "MI_Env_Wall_Panel")
+    # floor 2 jump secret: crate in the south-west corner, shelf above it
+    f2 = FLOOR_Z[2]
+    B("Gizli_Sandik", "Geometri/Kat2", (-TS + 500, -TS + 500, f2 + 65), (160, 160, 130), "MI_Env_Wall_Panel")
+    B("Gizli_Raf", "Geometri/Kat2", (-TS + 200, -TS + 950, f2 + 240), (400, 700, 40), "MI_Env_Floor_Grate")
+    # boss dais on the top floor
+    for i, (sz, mat) in enumerate([(1600, "MI_Env_Wall_Panel"), (1000, "MI_Env_Trim_Gold")]):
+        B(f"Zirve_Basamak_{i + 1}", "Geometri/Kat3", (200, -200, FLOOR_Z[3] + 20 + 40 * i), (sz, sz, 40), mat)
+
+
+def tower_lights_decor():
+    for k, z in enumerate(FLOOR_Z):
+        for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            light(f"Kat{k}_Isik_{sx}_{sy}", T(1500 * sx, 1500 * sy, z + 650), (0.45, 0.85, 1.0) if k < 3 else (0.7, 0.3, 1.0),
+                  6000, 1800).set_folder_path(f"{TF}/Isiklar")
+            decor("T_Brazier_", 3, 140, 2500, T(1900 * sx, 1900 * sy, z), folder=f"{TF}/Dekor")
+        decor("T_Banner", 1, 260, 0, T(TS - 30, -900, z + 120), folder=f"{TF}/Dekor")
+    light("Atrium_Isigi", T(0, 0, 2400), (0.3, 1.0, 0.9), 16000, 3000).set_folder_path(f"{TF}/Isiklar")
+    decor("T_Crystal", 1, 220, 0, T(0, 0, 2600), stand=False, folder=f"{TF}/Dekor")
+    # the banner on floor 1 hides the crack in the south wall
+    decor("T_Banner", 1, 300, 0, T(-TS + 30, 0, FLOOR_Z[1] + 10), folder=f"{TF}/Dekor")
+    light("Cep_Isigi", T(-TS - 650, 0, FLOOR_Z[1] + 300), (1.0, 0.75, 0.35), 3000, 600).set_folder_path(f"{TF}/Isiklar")
+    light("Zirve_Isigi", T(200, -200, FLOOR_Z[3] + 900), (0.7, 0.25, 1.0), 14000, 2600).set_folder_path(f"{TF}/Isiklar")
+
+
+def build_tower(classes):
+    """Four floors joined by wall ramps; blue and red doors lock the upper ramps. Returns (arrival point, first director)."""
+    tower_geometry()
+    tower_lights_decor()
+    folder = f"{TF}/Oynanis"
+
+    def pk(name, loc):
+        p = ACT.spawn_actor_from_class(classes[name], unreal.Vector(*T(*loc)), unreal.Rotator())
+        place(p, f"Pickup_{name}", "Pickuplar").set_folder_path(f"{TF}/Pickuplar")
+
+    f = FLOOR_Z
+    for name, loc in [("Shells", (-1500, 1500, 40)), ("Bullets", (1500, 1500, 40)), ("Health", (-1500, -1200, 40)),
+                      ("Cryo", (1500, 1000, f[1] + 40)), ("KeyBlue", (-1800, 1800, f[1] + 44)), ("Armor", (1500, -1000, f[1] + 40)),
+                      ("Cells", (-1500, -1500, f[1] + 40)), ("Belt", (1500, 1600, f[1] + 40)),
+                      ("KeyRed", (1600, -1800, f[2] + 44)), ("Health", (-1500, 1500, f[2] + 40)), ("Shells", (1000, -1000, f[2] + 40)),
+                      ("Cells", (-1200, 1500, f[3] + 40)), ("BigHealth", (1800, 1800, f[3] + 40)), ("BigArmor", (-1800, -1800, f[3] + 40)),
+                      ("Shells", (1800, -1800, f[3] + 40))]:
+        pk(name, loc)
+    # secrets
+    pk("BigArmor", (-TS - 650, -250, f[1] + 40))
+    pk("Cells", (-TS - 650, 250, f[1] + 40))
+    secret("Gizli_Alan_Cep", T(-TS - 650, 0, f[1] + 200), (2.6, 2.6, 1.2), f"{folder}/Gizli")
+    pk("BigHealth", (-TS + 200, -TS + 950, f[2] + 290))
+    pk("Belt", (-TS + 200, -TS + 1150, f[2] + 290))
+    secret("Gizli_Alan_Raf", T(-TS + 200, -TS + 950, f[2] + 340), (1.2, 2.2, 0.8), f"{folder}/Gizli")
+    for i, loc in enumerate([(1500, -1500, 60), (-1200, 1100, 60), (1000, 1700, f[1] + 60), (-1700, -400, f[2] + 60),
+                             (1400, 400, f[2] + 60), (1500, -1500, f[3] + 60), (-1500, -1500, f[3] + 60), (-1500, 1000, f[3] + 60)]):
+        crystal(f"Patlayan_Kristal_{i + 1}", T(*loc), f"{folder}/Kristaller")
+
+    # locked doors at the foot of the corridor ramps
+    def door(label, center, size, key):
+        d = ACT.spawn_actor_from_class(unreal.CIDoor, unreal.Vector(*T(*center)), unreal.Rotator())
+        d.set_actor_scale3d(unreal.Vector(size[0] / 100.0, size[1] / 100.0, size[2] / 100.0))
+        d.get_editor_property("mesh").set_material(0, mi("MI_Env_Door_Red"))
+        d.set_editor_property("required_key", key)
+        d.set_editor_property("open_offset", unreal.Vector(0, 0, size[2] + 20))
+        d.set_editor_property("prompt", unreal.Text("Kapıyı aç"))
+        place(d, label, "Oynanis").set_folder_path(folder)
+        return d
+    e = TS - RAMP_W
+    door("Kapi_Mavi", ((e + TS) / 2, -1320, f[1] + 230), (RAMP_W - 20, 40, 460), unreal.CIKey.BLUE)
+    door("Kapi_Kirmizi", (1320, (e + TS) / 2, f[2] + 230), (40, RAMP_W - 20, 460), unreal.CIKey.RED)
+    light("Mavi_Kapi_Isigi", T(e - 150, -1500, f[1] + 400), (0.2, 0.4, 1.0), 5000, 900).set_folder_path(f"{TF}/Isiklar")
+    light("Kirmizi_Kapi_Isigi", T(1500, e - 150, f[2] + 400), (1.0, 0.15, 0.1), 5000, 900).set_folder_path(f"{TF}/Isiklar")
+
+    arrive = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*T(-1600, 1200, 120)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=-45.0))
+    place(arrive, "Kule_Varis", "Oynanis").set_folder_path(folder)
+    boss_point = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*T(400, -400, f[3] + 450)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
+    place(boss_point, "Kule_Boss_Dogma", "Oynanis").set_folder_path(folder)
+    victory = ACT.spawn_actor_from_class(unreal.CIPortal, unreal.Vector(*T(200, -200, f[3] + 220)), unreal.Rotator())
+    victory.set_editor_property("victory_portal", True)
+    victory.set_editor_property("open_message", unreal.Text("Kale fethedildi! Portaldan ayrıl."))
+    place(victory, "Portal_Zafer", "Oynanis").set_folder_path(folder)
+
+    waves = [
+        ["Kultist:4, Yarasa:5", "Kosucu:4, Yarasa:6, PasRahibi:1"],
+        ["Yarasa:6, Kultist:4", "PasDevi:1, Yarasa:6, Kosucu:3"],
+        ["PasRahibi:2, Yarasa:8", "PasDevi:2, Kultist:4, Yarasa:4"],
+        ["Boss:1, Yarasa:6, Kosucu:2"],
+    ]
+    names = ["KULE ÇEVRESİ TEMİZ! Rampadan yukarı.", "İKİNCİ KAT TEMİZ! Mavi kapıyı aç.",
+             "ÜÇÜNCÜ KAT TEMİZ! Kırmızı kapı zirveye çıkıyor.", "SOĞUK KARDİNAL DÜŞTÜ! KALE FETHEDİLDİ!"]
+    spots = [(1500, 1500), (1500, -1300), (-1500, 1500), (-1500, -1300), (0, 1500), (1500, 0), (-1500, 0), (0, -1400), (1000, 1000), (-1000, -1000)]
+    directors = []
+    for k in range(4):
+        tag = f"CISpawnT{k}"
+        for i, (x, y) in enumerate(spots):
+            if k == 3 and abs(x) < 900 and abs(y) < 900:
+                continue
+            tp = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*T(x, y, f[k] + 120)), unreal.Rotator())
+            tp.set_editor_property("tags", [unreal.Name(tag)])
+            place(tp, f"Kule_Dogma_{k}_{i + 1}", "Oynanis").set_folder_path(f"{folder}/Dogma")
+        d = ACT.spawn_actor_from_class(unreal.CIArenaDirector, unreal.Vector(*T(1500, 1500, f[k] + 300)), unreal.Rotator())
+        d.set_editor_property("waves", waves[k])
+        d.set_editor_property("auto_start", False)
+        d.set_editor_property("first_wave_delay", 4.0 if k else 6.0)
+        d.set_editor_property("spawn_interval", 0.4)
+        d.set_editor_property("spawn_tag", unreal.Name(tag))
+        d.set_editor_property("arena_radius", 3400.0)
+        d.set_editor_property("arena_half_height", 450.0)
+        d.set_editor_property("finish_message", names[k])
+        if k == 3:
+            d.set_editor_property("boss_spawn_point", boss_point)
+            d.set_editor_property("portal_to_open", victory)
+        place(d, f"Kule_Yonetici_{k}", "Oynanis").set_folder_path(folder)
+        directors.append(d)
+    # each upper floor wakes up when the player steps off the ramp onto it
+    for k, (loc, msg) in enumerate([((1600, -TS + 250, f[1] + 150), "İKİNCİ KAT"),
+                                     ((TS - 250, 1600, f[2] + 150), "ÜÇÜNCÜ KAT"),
+                                     ((-1600, TS - 250, f[3] + 150), "ZIRVE  ·  SOĞUK KARDİNAL")], start=1):
+        t = ACT.spawn_actor_from_class(unreal.CIArenaTrigger, unreal.Vector(*T(*loc)), unreal.Rotator())
+        t.set_editor_property("director", directors[k])
+        t.set_editor_property("enter_message", unreal.Text(msg))
+        place(t, f"Kat_Tetik_{k}", "Oynanis").set_folder_path(folder)
+
+    nav = ACT.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(*T(0, 0, 2000)), unreal.Rotator())
+    nav.set_actor_scale3d(unreal.Vector(25.0, 25.0, 22.0))
+    place(nav, "Nav_Sinirlari_3", "Oynanis").set_folder_path(folder)
+    log("İç Kule (Arena 3) kuruldu")
+    return arrive, directors[0]
 
 
 def build_castle(classes, director1):
@@ -681,11 +967,8 @@ def main():
     with unreal.ScopedSlowTask(5, "Cold Inferno arena") as task:
         task.make_dialog(True)
         task.enter_progress_frame(1, "Dokular")
-        import_sprites("Enemies")
-        import_sprites("FX", "T_Enemy")
-        import_sprites("FX", "T_Portal")
-        import_sprites("Decor", "T_Rune")
-        import_sprites("Pickups", "T_Pickup_Belt")
+        for folder in ("Enemies", "FX", "Decor", "Pickups", "Weapons", "UI"):
+            import_sprites(folder)
         import_audio()
         task.enter_progress_frame(1, "Dusmanlar")
         build_enemies()
