@@ -149,6 +149,17 @@ void ACIPlayerController::OnPossess(APawn* InPawn)
 	Health->OnDeath.RemoveAll(this);
 	Health->OnDeath.AddUObject(this, &ACIPlayerController::OnPlayerDied);
 
+	// Free look: the camera follows the full control rotation, so the player can look up and down.
+	if (UCameraComponent* Camera = InPawn->FindComponentByClass<UCameraComponent>())
+	{
+		Camera->bUsePawnControlRotation = true;
+	}
+	if (PlayerCameraManager)
+	{
+		PlayerCameraManager->ViewPitchMin = -85.0f;
+		PlayerCameraManager->ViewPitchMax = 85.0f;
+	}
+
 	bDead = false;
 	ApplyUserSettings();
 }

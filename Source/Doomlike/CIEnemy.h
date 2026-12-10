@@ -62,7 +62,7 @@ public:
 
 	/** Share of the sprite's width that counts as body (sprites have empty space at the sides). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
-	float HitboxWidthShare = 0.6f;
+	float HitboxWidthShare = 0.7f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hitbox")
 	float HitboxHeightShare = 0.95f;
@@ -133,7 +133,11 @@ public:
 
 	/** Chance (0-1) to drop a small ammo, health or armour pickup on death. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Loot")
-	float DropChance = 0.3f;
+	float DropChance = 0.6f;
+
+	/** How many times DropChance is rolled on death (big enemies drop more). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Loot")
+	int32 DropRolls = 1;
 
 	/** Always dropped on death (bosses). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Loot")

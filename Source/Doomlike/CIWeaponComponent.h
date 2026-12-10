@@ -13,7 +13,9 @@ enum class ECIAmmoType : uint8
 	None,
 	Bullets,
 	Shells,
-	Cells
+	Cells,
+	/** Machine gun belt, separate from the pistol's bullets. */
+	Belt
 };
 
 UENUM(BlueprintType)
@@ -151,6 +153,7 @@ public:
 	int32 GetCurrentIndex() const { return Current; }
 	const FCIWeaponDef* GetCurrentDef() const { return Weapons.IsValidIndex(Current) ? &Weapons[Current] : nullptr; }
 	int32 GetAmmo(ECIAmmoType Type) const;
+	int32 GetMaxAmmo(ECIAmmoType Type) const { const int32 I = static_cast<int32>(Type); return MaxAmmo.IsValidIndex(I) ? MaxAmmo[I] : 0; }
 	bool IsOwned(int32 Index) const { return Owned.IsValidIndex(Index) && Owned[Index]; }
 	float GetLastCombatTime() const { return LastCombatTime; }
 

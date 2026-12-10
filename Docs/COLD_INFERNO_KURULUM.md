@@ -145,3 +145,13 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 - **Düşürmeler:** ölen düşman bazen küçük mermi/fişek/hücre, can veya zırh bırakır.
 - **Silah sesleri yeniden tasarlandı:** tabanca (metalik çınlama + sürgü), pompalı (derin patlama, yankı, pompa ve yere düşen kovan), makineli (kısa, mekanizma tıkırtısı), plazma (FM zap + şarj vınlaması), plazma patlaması (buz kırılması). Ayrıca portal, ışınlanma, rün ve boss sesleri (`Tools/ColdInfernoUretici/weapon_fire_sounds.py`).
 - Yerdeki silah görselleri küçültüldü (genişliğe göre ölçekleniyor).
+
+## v0.5 — Cephane ve denge
+
+- **Makineli şeridi** ayrı cephane: tabanca `Mermi` (en fazla 150), makineli `Şerit` (en fazla 300). Yeni pickup `BP_Pickup_Belt`.
+- **Daha çok düşme:** Kültist %70, Koşucu %65, Pas Rahibi 2 zar (%100), Pas Devi 3 zar (%100). Düşenlerin %90'ı cephane; en az kalan cephane türü daha sık çıkar.
+- **Dalga arası ikmal:** her temizlenen dalgadan sonra arenanın ortasına 4 cephane kutusu (normalin 2 katı) iner.
+- **Arena 1:** 5. dalga silindi, 4 dalga. Salon dalgaları hafifletildi; boss 3200 can, en fazla 8 minyon.
+- **Vuruş tespiti:** mermi izi artık görünmez tetikleyicilerden (pickup'lar, kapalı portal), uçan ateş toplarından ve cesetlerden geçiyor; ince küre izi sprite kenarını da sayıyor.
+- **Serbest bakış:** fareyle yukarı/aşağı bakılır (±85°), nişan da bakış yönünü izler.
+- Projenin eski `BP_Enemy`'si ve çizimleri silindi (MAP_1'deki 2 kopyası dahil).

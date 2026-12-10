@@ -61,6 +61,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
 	float ArenaRadius = 7000.0f;
 
+	/** Ammo pickups dropped near the director after each cleared wave. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	int32 ResupplyPerWave = 4;
+
 	UFUNCTION(BlueprintCallable, Category = "Arena")
 	void StartArena();
 
@@ -77,6 +81,7 @@ private:
 	void SpawnNext();
 	bool IsAlive(const AActor* Actor) const;
 	void Announce(const FString& Text);
+	void Resupply();
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AActor>> Alive;

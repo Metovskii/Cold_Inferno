@@ -97,29 +97,29 @@ ENEMIES = {
                 {"Walk": (0, 4, 6, 1), "Attack": (1, 3, 7, 1), "Pain": (2, 1, 4, 1), "Death": (3, 4, 8, 1)},
                 dict(max_health=60.0, walk_speed=290.0, attack_type=A.PROJECTILE, attack_range=2400.0, keep_distance=700.0,
                      attack_damage=8.0, attack_cooldown=2.2, attack_windup=0.35, projectile_speed=1000.0, projectile_count=1,
-                     body_scale=3.6, hitbox_width_share=0.55, voice_pitch=1.15, pain_chance=0.7, drop_chance=0.3)),
+                     body_scale=3.6, hitbox_width_share=0.7, voice_pitch=1.15, pain_chance=0.7, drop_chance=0.7)),
     "Kosucu": ("T_Kosucu_Sheet", (32, 48),
                {"Walk": (0, 4, 10, 1), "Attack": (1, 3, 10, 1), "Pain": (2, 1, 4, 1), "Death": (3, 4, 8, 1)},
                dict(max_health=90.0, walk_speed=540.0, attack_type=A.MELEE, attack_range=150.0, attack_damage=10.0, knockback=250.0,
-                    attack_cooldown=1.1, attack_windup=0.3, body_scale=3.4, hitbox_width_share=0.5,
-                    voice_pitch=1.3, pain_chance=0.5, drop_chance=0.25)),
+                    attack_cooldown=1.1, attack_windup=0.3, body_scale=3.4, hitbox_width_share=0.65,
+                    voice_pitch=1.3, pain_chance=0.5, drop_chance=0.65)),
     "PasDevi": ("T_PasDevi_Sheet", (48, 64),
                 {"Walk": (0, 4, 5, 1), "Attack": (1, 3, 6, 1), "Pain": (2, 1, 4, 1), "Death": (3, 4, 7, 1)},
                 dict(max_health=600.0, walk_speed=240.0, attack_type=A.STOMP, attack_range=300.0, stomp_radius=420.0,
                      attack_damage=30.0, knockback=900.0, attack_cooldown=2.4, attack_windup=0.45, body_scale=4.6,
-                     hitbox_width_share=0.65, voice_pitch=0.6, pain_chance=0.12, drop_chance=0.8)),
+                     hitbox_width_share=0.75, voice_pitch=0.6, pain_chance=0.12, drop_chance=1.0, drop_rolls=3)),
     "PasRahibi": ("T_PasRahibi_Sheet", (48, 64),
                   {"Walk": (0, 4, 6, 1), "Attack": (2, 2, 5, 1), "Pain": (3, 1, 4, 1), "Death": (4, 4, 8, 1)},
                   dict(max_health=280.0, walk_speed=310.0, attack_type=A.PROJECTILE, attack_range=2800.0, keep_distance=900.0,
                        attack_damage=10.0, attack_cooldown=2.3, attack_windup=0.35, projectile_speed=1150.0,
                        projectile_count=3, projectile_spread_degrees=10.0, body_scale=3.8, hover_height=40.0,
-                       hitbox_width_share=0.5, voice_pitch=0.85, pain_chance=0.3, drop_chance=0.6)),
+                       hitbox_width_share=0.65, voice_pitch=0.85, pain_chance=0.3, drop_chance=1.0, drop_rolls=2)),
 }
 P = unreal.CIPickupType
 BOSS = ("T_Boss_Sheet", (64, 96),
         {"Walk": (0, 4, 6, 1), "Attack": (1, 3, 7, 1), "Ring": (2, 3, 7, 1), "Slam": (3, 3, 6, 1),
          "Summon": (4, 2, 4, 1), "Pain": (5, 1, 4, 1), "Death": (6, 5, 6, 2)},
-        dict(max_health=4000.0, body_scale=5.0, hover_height=70.0, hitbox_width_share=0.45,
+        dict(max_health=3200.0, max_minions=8, body_scale=5.0, hover_height=70.0, hitbox_width_share=0.55,
              guaranteed_drops=[P.BIG_HEALTH, P.BIG_ARMOR, P.CELLS, P.SHELLS]))
 
 
@@ -175,7 +175,7 @@ def build_enemies():
 PICKUPS = {
     "Shotgun": "SHOTGUN", "MachineGun": "MACHINE_GUN", "Plasma": "PLASMA", "Pistol": "PISTOL",
     "Health": "HEALTH", "BigHealth": "BIG_HEALTH", "Armor": "ARMOR", "BigArmor": "BIG_ARMOR",
-    "Bullets": "BULLETS", "Shells": "SHELLS", "Cells": "CELLS",
+    "Bullets": "BULLETS", "Shells": "SHELLS", "Cells": "CELLS", "Belt": "BELT",
 }
 
 
@@ -361,7 +361,7 @@ def build_gameplay(classes):
     # fewer pickups: every one is worth fighting for
     for name, loc in [
         ("Shotgun", (-2900, 0, 40)), ("Shells", (-1700, -2500, 40)),
-        ("MachineGun", (1600, HALF - 400, LZ)), ("Bullets", (-1200, HALF - 400, LZ)), ("Bullets", (1600, -2400, 40)),
+        ("MachineGun", (1600, HALF - 400, LZ)), ("Belt", (-1200, HALF - 400, LZ)), ("Bullets", (1600, -2400, 40)),
         ("Plasma", (0, 0, 240)), ("Cells", (400, 2500, 40)),
         ("BigArmor", (HALF - 400, 0, LZ)), ("Armor", (1600, -(HALF - 400), LZ)),
         ("BigHealth", (-1200, -(HALF - 400), LZ)),
@@ -383,10 +383,9 @@ def build_gameplay(classes):
     director = ACT.spawn_actor_from_class(unreal.CIArenaDirector, unreal.Vector(0, 0, 300), unreal.Rotator())
     director.set_editor_property("waves", [
         "Kultist:5, Kosucu:3",
-        f"PasRahibi:2, Kultist:5, Kosucu:5, {E}:4",
-        f"PasDevi:1, Kosucu:6, Kultist:5, {E}:4",
-        "PasDevi:2, PasRahibi:2, Kosucu:6, Kultist:4",
-        f"PasDevi:2, PasRahibi:3, Kosucu:8, Kultist:6, {E}:4",
+        "PasRahibi:2, Kultist:5, Kosucu:4",
+        "PasDevi:1, PasRahibi:1, Kosucu:5, Kultist:4",
+        "PasDevi:2, PasRahibi:2, Kosucu:5, Kultist:4",
     ])
     director.set_editor_property("finish_message", "ARENA TEM\u0130ZLEND\u0130! Sunaktaki portala gir.")
     director.set_editor_property("first_wave_delay", 7.0)
@@ -528,7 +527,7 @@ def castle_gameplay(classes, director1):
         p = ACT.spawn_actor_from_class(classes[name], unreal.Vector(*C(*loc)), unreal.Rotator())
         place(p, f"Pickup_{name}", "Pickuplar").set_folder_path("Arena2/Pickuplar")
 
-    for name, loc in [("Shells", (-3800, 600, 40)), ("Bullets", (-3800, -600, 40)), ("Health", (0, HW - 200, GAL_H + 45)),
+    for name, loc in [("Shells", (-3800, 600, 40)), ("Bullets", (-3800, -600, 40)), ("Belt", (-3800, 0, 40)), ("Health", (0, HW - 200, GAL_H + 45)),
                       ("Armor", (0, -(HW - 200), GAL_H + 45)), ("Cells", (-1800, HW - 200, GAL_H + 45)), ("Health", (2600, 0, 40))]:
         pk(name, loc)
     rx = (DOOR_X0 + DOOR_X1) / 2
@@ -567,11 +566,11 @@ def castle_gameplay(classes, director1):
     E = ORIGINAL_ENEMY
     director2 = ACT.spawn_actor_from_class(unreal.CIArenaDirector, unreal.Vector(*C(0, 0, 300)), unreal.Rotator())
     director2.set_editor_property("waves", [
-        "Kultist:6, Kosucu:4",
-        f"PasRahibi:2, Kosucu:6, {E}:6",
-        "PasDevi:2, Kultist:6, Kosucu:6",
-        "PasRahibi:3, PasDevi:2, Kosucu:8, Kultist:6",
-        "Boss:1, Kosucu:4, Kultist:4",
+        "Kultist:5, Kosucu:4",
+        "PasRahibi:2, Kosucu:5, Kultist:3",
+        "PasDevi:2, Kultist:5, Kosucu:4",
+        "PasRahibi:2, PasDevi:1, Kosucu:6, Kultist:4",
+        "Boss:1, Kosucu:3, Kultist:2",
     ])
     director2.set_editor_property("auto_start", False)
     director2.set_editor_property("first_wave_delay", 6.0)
@@ -625,6 +624,40 @@ def build_arena(classes):
     log("MAP_Arena (Buzlu Cukur) kuruldu")
 
 
+# ------------------------------------------------------------------ 5c: remove the project's original enemy
+OLD_ENEMY_ASSETS = ["/Game/Doomlike/FlipBooks/MeleeMove", "/Game/Doomlike/FlipBooks/MeleeDeathh", "/Game/Doomlike/FlipBooks/DeadBody"]
+
+
+def remove_original_enemy():
+    if not EAL.does_asset_exist(ORIGINAL_ENEMY):
+        return
+    bp = EAL.load_asset(ORIGINAL_ENEMY)
+    cls = bp.generated_class() if bp else None
+    for level in ("/Game/Doomlike/Levels/MAP_1", ARENA_MAP):
+        if not EAL.does_asset_exist(level):
+            continue
+        LES.load_level(level)
+        removed = 0
+        for a in ACT.get_all_level_actors():
+            if cls and a.get_class() == cls:
+                ACT.destroy_actor(a)
+                removed += 1
+        if removed:
+            LES.save_current_level()
+        log(f"{level}: {removed} eski dusman silindi")
+    EAL.delete_asset(ORIGINAL_ENEMY)
+    for path in OLD_ENEMY_ASSETS:
+        if EAL.does_asset_exist(path) and not EAL.find_package_referencers_for_asset(path, False):
+            EAL.delete_asset(path)
+    if EAL.does_directory_exist("/Game/Doomlike/Textures/Enemies"):
+        folder = "/Game/Doomlike/Textures/Enemies"
+        still_used = [a for a in EAL.list_assets(folder, True, False)
+                      if any(not str(r).startswith(folder) for r in EAL.find_package_referencers_for_asset(a.split(".")[0], False))]
+        if not still_used:
+            EAL.delete_directory("/Game/Doomlike/Textures/Enemies")
+    log("BP_Enemy ve cizimleri silindi")
+
+
 # ------------------------------------------------------------------ 6: music
 def remove_music():
     for name in ("M_Menu_Loop", "M_Ambient_Loop", "M_Combat_Loop"):
@@ -642,12 +675,14 @@ def main():
         import_sprites("FX", "T_Enemy")
         import_sprites("FX", "T_Portal")
         import_sprites("Decor", "T_Rune")
+        import_sprites("Pickups", "T_Pickup_Belt")
         import_audio()
         task.enter_progress_frame(1, "Dusmanlar")
         build_enemies()
         task.enter_progress_frame(1, "Pickuplar")
         classes = build_pickups()
         task.enter_progress_frame(1, "Arena")
+        remove_original_enemy()
         build_arena(classes)
         task.enter_progress_frame(1, "Temizlik")
         remove_music()

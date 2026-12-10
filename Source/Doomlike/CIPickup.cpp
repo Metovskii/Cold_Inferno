@@ -30,6 +30,7 @@ namespace
 		case ECIPickupType::MachineGun: return TEXT("T_Pickup_MachineGun");
 		case ECIPickupType::Plasma: return TEXT("T_Pickup_Plasma");
 		case ECIPickupType::Pistol: return TEXT("T_Pickup_Pistol");
+		case ECIPickupType::Belt: return TEXT("T_Pickup_Belt");
 		}
 		return TEXT("T_Pickup_Health");
 	}
@@ -175,15 +176,39 @@ ACIPickup* ACIPickup::SpawnDrop(UWorld* World, ECIPickupType InType, const FVect
 	return Pickup;
 }
 
-ECIPickupType ACIPickup::RandomDropType(int32& OutAmount)
+ECIPickupType ACIPickup::RandomDropType(const UObject* WorldContext, int32& OutAmount)
 {
+	// 90% ammo, 6% health, 4% armour.
 	const float Roll = FMath::FRand();
-	if (Roll < 0.30f) { OutAmount = 12; return ECIPickupType::Bullets; }
-	if (Roll < 0.55f) { OutAmount = 4; return ECIPickupType::Shells; }
-	if (Roll < 0.68f) { OutAmount = 15; return ECIPickupType::Cells; }
-	if (Roll < 0.88f) { OutAmount = 10; return ECIPickupType::Health; }
-	OutAmount = 15;
-	return ECIPickupType::Armor;
+	if (Roll >= 0.96f) { OutAmount = 15; return ECIPickupType::Armor; }
+	if (Roll >= 0.90f) { OutAmount = 15; return ECIPickupType::Health; }
+
+	// Weight each ammo type by how empty it is, counting only ammo for weapons the player owns.
+	float WBullets = 1.0f, WShells = 0.0f, WCells = 0.0f, WBelt = 0.0f;
+	const APawn* Player = WorldContext ? UGameplayStatics::GetPlayerPawn(WorldContext, 0) : nullptr;
+	if (const UCIWeaponComponent* Weapons = Player ? Player->FindComponentByClass<UCIWeaponComponent>() : nullptr)
+	{
+		auto Need = [Weapons](ECIAmmoType T)
+		{
+			const int32 Max = FMath::Max(1, Weapons->GetMaxAmmo(T));
+			return 0.2f + 1.8f * (1.0f - FMath::Clamp(float(Weapons->GetAmmo(T)) / Max, 0.0f, 1.0f));
+		};
+		WBullets = Need(ECIAmmoType::Bullets) * 0.7f;
+		WShells = Weapons->IsOwned(UCIWeaponComponent::WShotgun) ? Need(ECIAmmoType::Shells) : 0.0f;
+		WBelt = Weapons->IsOwned(UCIWeaponComponent::WMachineGun) ? Need(ECIAmmoType::Belt) : 0.0f;
+		WCells = Weapons->IsOwned(UCIWeaponComponent::WPlasma) ? Need(ECIAmmoType::Cells) * 0.7f : 0.0f;
+	}
+	else
+	{
+		WShells = 0.8f;
+		WCells = 0.3f;
+	}
+	float Pick = FMath::FRand() * (WBullets + WShells + WBelt + WCells);
+	if ((Pick -= WBullets) < 0.0f) { OutAmount = 20; return ECIPickupType::Bullets; }
+	if ((Pick -= WShells) < 0.0f) { OutAmount = 6; return ECIPickupType::Shells; }
+	if ((Pick -= WBelt) < 0.0f) { OutAmount = 35; return ECIPickupType::Belt; }
+	OutAmount = 25;
+	return ECIPickupType::Cells;
 }
 
 void ACIPickup::Tick(float DeltaSeconds)
@@ -216,7 +241,7 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Health && Health->AddArmor(AmountOr(100), 200.0f);
 	case ECIPickupType::Bullets:
 		OutMessage = FText::FromString(TEXT("Mermi kutusu al\u0131nd\u0131"));
-		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Bullets, AmountOr(20));
+		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Bullets, AmountOr(25));
 	case ECIPickupType::Shells:
 		OutMessage = FText::FromString(TEXT("Fi\u015Fek kutusu al\u0131nd\u0131"));
 		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Shells, AmountOr(8));
@@ -228,13 +253,16 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WShotgun, AmountOr(8));
 	case ECIPickupType::MachineGun:
 		OutMessage = FText::FromString(TEXT("Makineli al\u0131nd\u0131!"));
-		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WMachineGun, AmountOr(40));
+		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WMachineGun, AmountOr(80));
 	case ECIPickupType::Plasma:
 		OutMessage = FText::FromString(TEXT("Plazma topu al\u0131nd\u0131!"));
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPlasma, AmountOr(40));
 	case ECIPickupType::Pistol:
 		OutMessage = FText::FromString(TEXT("Tabanca al\u0131nd\u0131"));
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPistol, AmountOr(12));
+	case ECIPickupType::Belt:
+		OutMessage = FText::FromString(TEXT("Makineli \u015Feridi al\u0131nd\u0131"));
+		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Belt, AmountOr(60));
 	}
 	return false;
 }

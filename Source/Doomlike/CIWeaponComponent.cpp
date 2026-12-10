@@ -1,7 +1,12 @@
 #include "CIWeaponComponent.h"
+#include "CIEnemy.h"
+#include "CIPickup.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CIProjectile.h"
+#include "PaperFlipbook.h"
+#include "PaperFlipbookComponent.h"
+#include "GameFramework/Character.h"
 #include "CISpriteActor.h"
 #include "CollisionQueryParams.h"
 #include "Engine/Texture2D.h"
@@ -41,6 +46,61 @@ namespace
 		Obj.AddObjectTypesToQuery(ECC_Destructible);
 		return Obj;
 	}
+
+	/** True for things a bullet should pass through: overlap-only triggers (pickups, inactive portals),
+	 *  projectiles in flight and dead enemies' leftovers. Object-type traces report all of these as hits. */
+	bool IgnoredByShots(const FHitResult& Hit)
+	{
+		const UPrimitiveComponent* Comp = Hit.GetComponent();
+		const AActor* Actor = Hit.GetActor();
+		if (!Comp || Hit.bStartPenetrating)
+		{
+			return true;
+		}
+		if (Comp->GetCollisionResponseToChannel(ECC_WorldDynamic) != ECR_Block)
+		{
+			return true;
+		}
+		if (Actor && (Actor->IsA<ACIProjectile>() || Actor->IsA<ACIPickup>()))
+		{
+			return true;
+		}
+		if (const ACIEnemy* Enemy = Cast<ACIEnemy>(Actor))
+		{
+			return Enemy->IsDead();
+		}
+		// The project's original enemy Blueprint keeps its capsule after switching to its death flipbook.
+		if (Actor && Actor->IsA<ACharacter>())
+		{
+			if (UPaperFlipbookComponent* Flipbook = const_cast<AActor*>(Actor)->FindComponentByClass<UPaperFlipbookComponent>())
+			{
+				const FString Name = GetNameSafe(Flipbook->GetFlipbook());
+				if (Name.Contains(TEXT("Death")) || Name.Contains(TEXT("Dead")))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** First real hit along a shot. A small sphere makes shots at sprite edges count. */
+	bool TraceShot(UWorld* World, const FVector& Start, const FVector& End, float Radius, const FCollisionObjectQueryParams& Objects,
+		const FCollisionQueryParams& Params, FHitResult& OutHit)
+	{
+		TArray<FHitResult> Hits;
+		World->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, Objects, FCollisionShape::MakeSphere(Radius), Params);
+		Hits.Sort([](const FHitResult& A, const FHitResult& B) { return A.Distance < B.Distance; });
+		for (const FHitResult& Hit : Hits)
+		{
+			if (!IgnoredByShots(Hit))
+			{
+				OutHit = Hit;
+				return true;
+			}
+		}
+		return false;
+	}
 }
 
 UCIWeaponComponent::UCIWeaponComponent()
@@ -60,7 +120,7 @@ UCIWeaponComponent::UCIWeaponComponent()
 	Shotgun.ExtraSound = TEXT("S_Shotgun_Pump");  // break-action reload click
 	Shotgun.ExtraSoundDelay = 0.45f;
 
-	FCIWeaponDef MachineGun = MakeWeapon(TEXT("MachineGun"), TEXT("Makineli"), ECIFireType::Hitscan, ECIAmmoType::Bullets, 9.0f, 0.085f, 2, 0.04f, TEXT("S_MachineGun_Fire"));
+	FCIWeaponDef MachineGun = MakeWeapon(TEXT("MachineGun"), TEXT("Makineli"), ECIFireType::Hitscan, ECIAmmoType::Belt, 9.0f, 0.085f, 2, 0.04f, TEXT("S_MachineGun_Fire"));
 	MachineGun.SpreadDegrees = 2.2f;
 	MachineGun.Range = 5000.0f;
 	MachineGun.Kick = 0.25f;
@@ -73,8 +133,8 @@ UCIWeaponComponent::UCIWeaponComponent()
 
 	Weapons = { Pistol, Shotgun, MachineGun, Plasma };
 	Owned = { true, false, false, false };
-	Ammo = { 0, 50, 0, 0 };
-	MaxAmmo = { 0, 200, 50, 120 };
+	Ammo = { 0, 60, 0, 0, 0 };
+	MaxAmmo = { 0, 150, 50, 120, 300 };
 }
 
 void UCIWeaponComponent::BeginPlay()
@@ -379,7 +439,7 @@ void UCIWeaponComponent::FireHitscan(const FCIWeaponDef& W, const FVector& Start
 	{
 		const FVector Dir = FMath::VRandCone(Aim.Vector(), FMath::DegreesToRadians(W.SpreadDegrees));
 		FHitResult Hit;
-		if (GetWorld()->LineTraceSingleByObjectType(Hit, Start, Start + Dir * W.Range, Objects, Params))
+		if (TraceShot(GetWorld(), Start, Start + Dir * W.Range, W.Pellets > 1 ? 6.0f : 10.0f, Objects, Params, Hit))
 		{
 			AActor* HitActor = Hit.GetActor();
 			SpawnImpact(Hit, IsFlesh(HitActor), !bSoundPlayed);

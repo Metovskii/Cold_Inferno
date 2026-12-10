@@ -196,7 +196,7 @@ void ACIPortal::TeleportPlayer(APawn* Pawn, bool bFromCheckpoint)
 		if (const UCIWeaponComponent* Weapons = Pawn->FindComponentByClass<UCIWeaponComponent>())
 		{
 			for (int32 i = 0; i < 4; ++i) { SavedOwned.Add(Weapons->IsOwned(i)); }
-			for (int32 t = 0; t <= static_cast<int32>(ECIAmmoType::Cells); ++t) { SavedAmmo.Add(Weapons->GetAmmo(static_cast<ECIAmmoType>(t))); }
+			for (int32 t = 0; t <= static_cast<int32>(ECIAmmoType::Belt); ++t) { SavedAmmo.Add(Weapons->GetAmmo(static_cast<ECIAmmoType>(t))); }
 		}
 	}
 	const FVector Arrive = Destination->GetActorLocation();

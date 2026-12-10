@@ -3,6 +3,7 @@
 #include "CIEnemy.h"
 #include "CIBoss.h"
 #include "CIPortal.h"
+#include "CIPickup.h"
 #include "CIGameSettings.h"
 #include "CIPlayerController.h"
 #include "CISpriteActor.h"
@@ -59,6 +60,28 @@ void ACIArenaDirector::Announce(const FString& Text)
 	{
 		PC->ShowMessage(FText::FromString(Text));
 	}
+}
+
+void ACIArenaDirector::Resupply()
+{
+	// Find the floor under the director, then drop the pickups in a ring around that point.
+	FVector Floor = GetActorLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CIResupply), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Floor, Floor - FVector(0, 0, 3000), ECC_WorldStatic, Params))
+	{
+		Floor = Hit.ImpactPoint;
+	}
+	for (int32 i = 0; i < ResupplyPerWave; ++i)
+	{
+		const float A = 2.0f * PI * i / FMath::Max(1, ResupplyPerWave);
+		int32 Amount = 0;
+		const ECIPickupType Type = ACIPickup::RandomDropType(this, Amount);
+		ACIPickup::SpawnDrop(GetWorld(), Type, Floor + FVector(FMath::Cos(A) * 260.0f, FMath::Sin(A) * 260.0f, 40.0f), Amount * 2);
+	}
+	TArray<UTexture2D*> Frames;
+	for (UTexture2D* Tex : SpawnFrames) { Frames.Add(Tex); }
+	ACISpriteActor::SpawnFX(GetWorld(), Floor + FVector(0, 0, 80), Frames, 0.07f, 260.0f, FLinearColor(1.0f, 0.75f, 0.35f), 12000.0f);
 }
 
 void ACIArenaDirector::StartWave(int32 Index)
@@ -225,7 +248,8 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Pickup_Weapon")), 1.0f, 0.7f);
 		return;
 	}
-	Announce(FString::Printf(TEXT("DALGA %d TEM\u0130ZLEND\u0130"), WaveIndex + 1));
+	Announce(FString::Printf(TEXT("DALGA %d TEM\u0130ZLEND\u0130  \u00B7  \u0130kmal geldi"), WaveIndex + 1));
+	Resupply();
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Pickup_Armor")), 1.0f, 0.8f);
 	WaveStartTime = Now + TimeBetweenWaves;
 }

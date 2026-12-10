@@ -23,7 +23,9 @@ enum class ECIPickupType : uint8
 	Shotgun,
 	MachineGun,
 	Plasma,
-	Pistol
+	Pistol,
+	/** Machine gun belt. */
+	Belt
 };
 
 /** Floating, bobbing pickup. Walk into it to collect. Works with the components ACIPlayerController adds. */
@@ -45,8 +47,8 @@ public:
 	/** Spawns a pickup at runtime (enemy drops). Amount 0 = default for the type. */
 	static ACIPickup* SpawnDrop(UWorld* World, ECIPickupType InType, const FVector& Location, int32 InAmount);
 
-	/** Weighted random drop: mostly ammo, sometimes health or armour. Sets a small amount. */
-	static ECIPickupType RandomDropType(int32& OutAmount);
+	/** Random drop, mostly ammo and biased toward the ammo the player is short of. Sets a small amount. */
+	static ECIPickupType RandomDropType(const UObject* WorldContext, int32& OutAmount);
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaSeconds) override;

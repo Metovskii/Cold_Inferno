@@ -375,11 +375,15 @@ void ACIEnemy::DropLoot()
 		const float Angle = 2.0f * PI * i / FMath::Max(1, GuaranteedDrops.Num());
 		ACIPickup::SpawnDrop(GetWorld(), GuaranteedDrops[i], Feet + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * 120.0f, 0);
 	}
-	if (FMath::FRand() < DropChance)
+	for (int32 Roll = 0; Roll < FMath::Max(1, DropRolls); ++Roll)
 	{
-		int32 Amount = 0;
-		const ECIPickupType Type = ACIPickup::RandomDropType(Amount);
-		ACIPickup::SpawnDrop(GetWorld(), Type, Feet, Amount);
+		if (FMath::FRand() < DropChance)
+		{
+			int32 Amount = 0;
+			const ECIPickupType Type = ACIPickup::RandomDropType(this, Amount);
+			const FVector Offset = Roll == 0 ? FVector::ZeroVector : FVector(FMath::FRandRange(-90.0f, 90.0f), FMath::FRandRange(-90.0f, 90.0f), 0.0f);
+			ACIPickup::SpawnDrop(GetWorld(), Type, Feet + Offset, Amount);
+		}
 	}
 }
 
