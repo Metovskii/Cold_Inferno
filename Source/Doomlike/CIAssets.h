@@ -17,6 +17,8 @@ namespace CIAssets
 	inline FName SpriteParam() { return FName(TEXT("Tex")); }
 
 	DOOMLIKE_API UTexture2D* Texture(const TCHAR* Folder, const FString& Name);
+	/** Pixel size of a texture, also right while the editor is still compiling it (GetSizeX is a placeholder then). */
+	DOOMLIKE_API FVector2D TexSize(const UTexture2D* Texture);
 	DOOMLIKE_API TArray<UTexture2D*> Frames(const TCHAR* Folder, const FString& Prefix, int32 Count);
 	DOOMLIKE_API USoundBase* Sound(const FString& Name);
 	DOOMLIKE_API UMaterialInterface* SpriteMaterial();

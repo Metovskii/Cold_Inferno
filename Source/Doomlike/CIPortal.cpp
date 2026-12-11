@@ -235,6 +235,31 @@ void ACIPortal::OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor* Othe
 	bUsed = true;
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Teleport")), 1.0f);
 
+	ACIPlayerController* PC = Cast<ACIPlayerController>(Pawn->GetController());
+	if (PC && EndsChapter())
+	{
+		// Chapter review first; the portal does its job when the player continues.
+		TWeakObjectPtr<ACIPortal> Self(this);
+		TWeakObjectPtr<APawn> Who(Pawn);
+		PC->CompleteChapter(bVictoryPortal || !LevelToOpen.IsEmpty(), [Self, Who]()
+		{
+			if (Self.IsValid() && Who.IsValid())
+			{
+				Self->FinishUse(Who.Get());
+			}
+		});
+		return;
+	}
+	FinishUse(Pawn);
+}
+
+bool ACIPortal::EndsChapter() const
+{
+	return bVictoryPortal || !LevelToOpen.IsEmpty() || ActorHasTag(TEXT("CIChapter2")) || ActorHasTag(TEXT("CIChapter3"));
+}
+
+void ACIPortal::FinishUse(APawn* Pawn)
+{
 	if (bVictoryPortal)
 	{
 		if (ACIPlayerController* PC = Cast<ACIPlayerController>(Pawn->GetController()))

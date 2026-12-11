@@ -16,6 +16,16 @@ UCIScores* UCIScores::Load()
 	return Cast<UCIScores>(UGameplayStatics::CreateSaveGameObject(UCIScores::StaticClass()));
 }
 
+void UCIScores::Remove(int32 Rank)
+{
+	UCIScores* Scores = Load();
+	if (Scores && Scores->Entries.IsValidIndex(Rank - 1))
+	{
+		Scores->Entries.RemoveAt(Rank - 1);
+		UGameplayStatics::SaveGameToSlot(Scores, Slot, 0);
+	}
+}
+
 int32 UCIScores::Submit(const FCIScoreEntry& InEntry)
 {
 	UCIScores* Scores = Load();

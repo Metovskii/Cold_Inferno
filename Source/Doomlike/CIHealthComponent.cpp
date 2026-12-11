@@ -1,4 +1,5 @@
 #include "CIHealthComponent.h"
+#include "CIRun.h"
 #include "CIAbilityComponent.h"
 #include "CIPlayerController.h"
 #include "GameFramework/Pawn.h"
@@ -66,6 +67,10 @@ void UCIHealthComponent::HandleDamage(AActor* DamagedActor, float Damage, const 
 	const float Soaked = FMath::Min(Armor, Damage * ArmorAbsorb);
 	Armor -= Soaked;
 	Health = FMath::Max(0.0f, Health - (Damage - Soaked));
+	if (const APawn* OwnerPawn = Cast<APawn>(GetOwner()); OwnerPawn && OwnerPawn->IsPlayerControlled())
+	{
+		FCIRun::OnPlayerHurt(Damage - Soaked, Health);
+	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
 	LastDamageTime = Now;

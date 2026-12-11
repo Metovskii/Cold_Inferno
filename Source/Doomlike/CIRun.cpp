@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
+#include "HAL/PlatformTime.h"
 
 uint32 FCIRun::Abilities = 0;
 bool FCIRun::bTransition = false;
@@ -14,6 +15,91 @@ int32 FCIRun::SecretsTotal = 0;
 int32 FCIRun::FirstChapter = 1;
 bool FCIRun::bChapterStart = false;
 int32 FCIRun::JumpChapter = 0;
+FCIChapterStats FCIRun::Stats;
+
+int32 FCIRun::LevelChapter(const UObject* WorldContext)
+{
+	const FString Level = LevelName(WorldContext);
+	for (int32 c = 1; c <= NumChapters; ++c)
+	{
+		if (FPackageName::GetShortName(ChapterMap(c)) == Level)
+		{
+			return c;
+		}
+	}
+	return 0;
+}
+
+void FCIRun::BeginChapter(int32 Chapter)
+{
+	Stats = FCIChapterStats();
+	Stats.Chapter = FMath::Clamp(Chapter, 1, NumChapters);
+	Stats.StartTime = FPlatformTime::Seconds();
+}
+
+void FCIRun::OnKill(bool bByAbility, bool bBoss)
+{
+	++Stats.Kills;
+	Stats.AbilityKills += bByAbility ? 1 : 0;
+	if (bBoss && Stats.BossStart > 0.0)
+	{
+		Stats.BossSeconds = float(FPlatformTime::Seconds() - Stats.BossStart);
+	}
+	if (UCISaveSlot* Slot = UCISaveSlot::Active())
+	{
+		++Slot->Kills;
+		Slot->AbilityKills += bByAbility ? 1 : 0;
+		Slot->BossKills += bBoss ? 1 : 0;
+	}
+}
+
+void FCIRun::OnSecret(int32 Chapter)
+{
+	if (Chapter == Stats.Chapter)
+	{
+		++Stats.SecretsFound;
+	}
+	if (UCISaveSlot* Slot = UCISaveSlot::Active())
+	{
+		++Slot->Secrets;
+	}
+}
+
+void FCIRun::OnAbilityUsed()
+{
+	++Stats.AbilityUses;
+}
+
+void FCIRun::OnCrystal()
+{
+	++Stats.Crystals;
+	if (UCISaveSlot* Slot = UCISaveSlot::Active())
+	{
+		++Slot->Crystals;
+	}
+}
+
+void FCIRun::OnPlayerHurt(float Damage, float HealthAfter)
+{
+	Stats.DamageTaken += Damage;
+	Stats.MinHealth = FMath::Min(Stats.MinHealth, HealthAfter);
+}
+
+void FCIRun::OnBossSpawned()
+{
+	Stats.BossStart = FPlatformTime::Seconds();
+	Stats.BossSeconds = -1.0f;
+}
+
+void FCIRun::OnPlayerDeath()
+{
+	++Stats.Deaths;
+	if (UCISaveSlot* Slot = UCISaveSlot::Active())
+	{
+		++Slot->Deaths;
+		UCISaveSlot::SaveActive();
+	}
+}
 
 const TCHAR* FCIRun::ChapterMap(int32 Chapter)
 {
@@ -38,7 +124,23 @@ void FCIRun::StartChapter(const UObject* WorldContext, int32 Chapter)
 	Reset();
 	FirstChapter = Chapter;
 	bChapterStart = true;
-	if (Chapter > 1)
+	BeginChapter(Chapter);
+	const UCISaveSlot* Slot = UCISaveSlot::Active();
+	if (Slot && Slot->bHasKit && Slot->Chapter == Chapter && Chapter > 1)
+	{
+		// Continue: exactly what the player carried out of the previous chapter.
+		Pending.Owned = Slot->KitOwned;
+		Pending.Ammo = Slot->KitAmmo;
+		Pending.Weapon = Slot->KitWeapon;
+		Pending.Health = FMath::Max(Slot->KitHealth, 25.0f);
+		Pending.Armor = Slot->KitArmor;
+		Pending.bValid = true;
+		Pending.Level = FPackageName::GetShortName(ChapterMap(Chapter));
+		Abilities = uint32(Slot->KitAbilities);
+		bTransition = true;
+		JumpChapter = Chapter <= 3 ? Chapter : 0;
+	}
+	else if (Chapter > 1)
 	{
 		// What a player would carry on arrival: weapons found so far, a fair amount of ammo, the bosses' abilities.
 		FCIPlayerSnapshot& Kit = Pending;

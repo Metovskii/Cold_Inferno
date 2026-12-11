@@ -9,8 +9,89 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/Border.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Engine/Texture2D.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateTypes.h"
+
+FSlateBrush CIBrush::Box(const TCHAR* Name, float MarginPixels, const FLinearColor& Fallback, float Scale, float MarginYPixels)
+{
+	FSlateBrush Brush;
+	Brush.DrawAs = ESlateBrushDrawType::Box;
+	UTexture2D* Tex = CIAssets::Texture(TEXT("UI"), FString(TEXT("T_UI_")) + Name);
+	if (!Tex)
+	{
+		Brush.TintColor = FSlateColor(Fallback);
+		return Brush;
+	}
+	const FVector2D Size = CIAssets::TexSize(Tex);
+	Brush.SetResourceObject(Tex);
+	Brush.ImageSize = Size * Scale;
+	Brush.Margin = FMargin(MarginPixels / Size.X, (MarginYPixels >= 0.0f ? MarginYPixels : MarginPixels) / Size.Y);
+	Brush.TintColor = FSlateColor(FLinearColor::White);
+	return Brush;
+}
+
+FSlateBrush CIBrush::Image(UTexture2D* Texture, float Scale)
+{
+	FSlateBrush Brush;
+	Brush.DrawAs = ESlateBrushDrawType::Image;
+	if (Texture)
+	{
+		Brush.SetResourceObject(Texture);
+		Brush.ImageSize = CIAssets::TexSize(Texture) * Scale;
+	}
+	return Brush;
+}
+
+UBorder* UCIWidgetBase::MakeFrame(bool bGold, FMargin InPadding)
+{
+	UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Frame->SetBrush(CIBrush::Box(bGold ? TEXT("FrameGold") : TEXT("Frame"), 8.0f, CIColors::Panel()));
+	Frame->SetPadding(InPadding);
+	return Frame;
+}
+
+UWidget* UCIWidgetBase::MakeBanner(const FText& Text, int32 Size, bool bGold)
+{
+	UBorder* Ribbon = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Ribbon->SetBrush(CIBrush::Box(bGold ? TEXT("BannerGold") : TEXT("Banner"), 12.0f, FLinearColor(0.02f, 0.2f, 0.3f, 0.9f), 3.0f, 6.0f));
+	Ribbon->SetPadding(FMargin(Size * 2.0f, Size * 0.25f, Size * 2.0f, Size * 0.35f));
+	Ribbon->SetHorizontalAlignment(HAlign_Center);
+	Ribbon->SetVerticalAlignment(VAlign_Center);
+	UTextBlock* Label = MakeText(Text, Size, bGold ? CIColors::Gold() : CIColors::Ice());
+	Label->SetJustification(ETextJustify::Center);
+	Ribbon->SetContent(Label);
+	return Ribbon;
+}
+
+UWidget* UCIWidgetBase::MakeDivider(float Width)
+{
+	UBorder* Line = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Line->SetBrush(CIBrush::Box(TEXT("Divider"), 12.0f, FLinearColor(0.2f, 0.5f, 0.6f, 0.6f), 3.0f, 0.0f));
+	Line->SetPadding(FMargin(0.0f));
+	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	Box->SetWidthOverride(Width);
+	Box->SetHeightOverride(18.0f);
+	Box->AddChild(Line);
+	return Box;
+}
+
+UImage* UCIWidgetBase::MakeIcon(const TCHAR* Name, float Scale, const FLinearColor& Tint)
+{
+	UTexture2D* Tex = CIAssets::Texture(TEXT("UI"), Name);
+	if (!Tex)
+	{
+		return nullptr;
+	}
+	UImage* Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	Icon->SetBrush(CIBrush::Image(Tex, Scale));
+	Icon->SetColorAndOpacity(Tint);
+	return Icon;
+}
 
 TSharedRef<SWidget> UCIWidgetBase::RebuildWidget()
 {
@@ -45,9 +126,19 @@ USizeBox* UCIWidgetBase::MakeButton(const FText& Label, UButton*& OutButton, flo
 	};
 
 	FButtonStyle Style;
-	Style.SetNormal(Flat(CIColors::Button()));
-	Style.SetHovered(Flat(CIColors::ButtonHover()));
-	Style.SetPressed(Flat(CIColors::ButtonPressed()));
+	if (CIAssets::Texture(TEXT("UI"), TEXT("T_UI_Btn")))
+	{
+		Style.SetNormal(CIBrush::Box(TEXT("Btn"), 5.0f, CIColors::Button()));
+		Style.SetHovered(CIBrush::Box(TEXT("BtnHover"), 5.0f, CIColors::ButtonHover()));
+		Style.SetPressed(CIBrush::Box(TEXT("BtnPress"), 5.0f, CIColors::ButtonPressed()));
+		Style.SetDisabled(CIBrush::Box(TEXT("BtnOff"), 5.0f, CIColors::Button()));
+	}
+	else
+	{
+		Style.SetNormal(Flat(CIColors::Button()));
+		Style.SetHovered(Flat(CIColors::ButtonHover()));
+		Style.SetPressed(Flat(CIColors::ButtonPressed()));
+	}
 	Style.SetNormalPadding(FMargin(16.0f, 8.0f));
 	Style.SetPressedPadding(FMargin(16.0f, 9.0f, 16.0f, 7.0f));
 

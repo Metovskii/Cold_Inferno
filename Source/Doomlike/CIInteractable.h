@@ -182,6 +182,9 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Secret")
 	TObjectPtr<UBoxComponent> Volume;
 
+	/** Chapter this secret counts for: tag CISecretCh<N>, else the level's chapter. */
+	int32 Chapter() const;
+
 protected:
 	virtual void BeginPlay() override;
 

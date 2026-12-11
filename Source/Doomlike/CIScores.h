@@ -36,4 +36,7 @@ public:
 	static int32 Submit(const FCIScoreEntry& Entry);
 
 	static FString FormatTime(float Seconds);
+
+	/** Removes the entry at 1-based Rank (console: CIDropScore). */
+	static void Remove(int32 Rank);
 };

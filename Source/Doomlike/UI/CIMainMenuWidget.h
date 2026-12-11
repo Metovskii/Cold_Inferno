@@ -27,21 +27,8 @@ protected:
 	UFUNCTION() void OnQuitClicked();
 	UFUNCTION() void OnDifficultyClicked();
 	UFUNCTION() void OnLanguageClicked();
-	UFUNCTION() void OnChaptersClicked();
-	UFUNCTION() void OnChaptersBack();
-	UFUNCTION() void OnChapter1() { StartChapter(1); }
-	UFUNCTION() void OnChapter2() { StartChapter(2); }
-	UFUNCTION() void OnChapter3() { StartChapter(3); }
-	UFUNCTION() void OnChapter4() { StartChapter(4); }
-	UFUNCTION() void OnChapter5() { StartChapter(5); }
-	UFUNCTION() void OnChapter6() { StartChapter(6); }
-	UFUNCTION() void OnChapter7() { StartChapter(7); }
-	UFUNCTION() void OnChapter8() { StartChapter(8); }
-	UFUNCTION() void OnChapter9() { StartChapter(9); }
-	UFUNCTION() void OnChapter10() { StartChapter(10); }
-
-	void StartChapter(int32 Chapter);
-	void BuildChapterPanel(UCanvasPanel* Root);
+	UFUNCTION() void OnContinueClicked();
+	void OnSlotsClosed();
 
 	void OnSettingsClosed();
 	void RefreshDifficulty();
@@ -59,10 +46,13 @@ protected:
 	TObjectPtr<UCISettingsWidget> Settings;
 
 	UPROPERTY(Transient)
-	TObjectPtr<class UWidget> ChapterPanel;
+	TObjectPtr<class UCISlotsWidget> SlotsScreen;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UTextBlock> LanguageLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UTextBlock> ContinueLabel;
 
 	/** Animated title scene: layers that drift with the mouse, twinkling stars, snow, flickering windows. */
 	struct FLayer

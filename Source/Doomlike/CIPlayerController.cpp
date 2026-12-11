@@ -17,6 +17,8 @@
 #include "CIWeaponComponent.h"
 #include "UI/CIHUDWidget.h"
 #include "UI/CIEndScreenWidget.h"
+#include "UI/CIChapterReviewWidget.h"
+#include "CIProgress.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/PlatformTime.h"
@@ -64,9 +66,15 @@ void ACIPlayerController::BeginPlay()
 			if (!bArrived)
 			{
 				FCIRun::Reset();
+				if (!FCIRun::bChapterStart)
+				{
+					// Play in editor / new game without a slot: the level's own chapter.
+					FCIRun::BeginChapter(FMath::Max(1, FCIRun::LevelChapter(this)));
+				}
 			}
 		}
 		FCIRun::bChapterStart = false;
+		CountChapterSecrets();
 		if (!FCIRun::VisitedLevels.Contains(Level))
 		{
 			FCIRun::VisitedLevels.Add(Level);
@@ -150,13 +158,22 @@ void ACIPlayerController::BuildInput()
 	InputContext->MapKey(PauseAction, EKeys::P);
 	InputContext->MapKey(InteractAction, EKeys::E);
 	InputContext->MapKey(JumpAction, EKeys::SpaceBar);
+	// Gamepad (moving and looking come from the project's default mapping: left / right stick).
+	InputContext->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
+	InputContext->MapKey(NextAction, EKeys::Gamepad_RightShoulder);
+	InputContext->MapKey(PrevAction, EKeys::Gamepad_LeftShoulder);
+	InputContext->MapKey(PauseAction, EKeys::Gamepad_Special_Right);
+	InputContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+	InputContext->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
 
 	const FKey AbilityKeys[] = { EKeys::Q, EKeys::F, EKeys::R };
+	const FKey AbilityPads[] = { EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_FaceButton_Right };
 	AbilityActions.Reset();
 	for (int32 i = 0; i < 3; ++i)
 	{
 		UInputAction* Ability = MakeAction(*FString::Printf(TEXT("CI_Ability%d"), i + 1));
 		InputContext->MapKey(Ability, AbilityKeys[i]);
+		InputContext->MapKey(Ability, AbilityPads[i]);
 		AbilityActions.Add(Ability);
 	}
 
@@ -366,7 +383,28 @@ void ACIPlayerController::ApplyCarriedState()
 	}
 }
 
-void ACIPlayerController::FoundSecret(FName InId)
+void ACIPlayerController::NotifyKill(bool bByAbility, bool bBoss)
+{
+	++RunKills;
+	FCIRun::OnKill(bByAbility, bBoss);
+}
+
+void ACIPlayerController::CountChapterSecrets()
+{
+	if (FCIRun::Stats.SecretsTotal >= 0)
+	{
+		return;
+	}
+	int32 Count = 0;
+	for (TActorIterator<ACISecretArea> It(GetWorld()); It; ++It)
+	{
+		Count += It->Chapter() == FCIRun::Stats.Chapter ? 1 : 0;
+	}
+	FCIRun::Stats.SecretsTotal = Count;
+	FCIRun::Stats.StartTime = FPlatformTime::Seconds();  // the clock starts once the level is there
+}
+
+void ACIPlayerController::FoundSecret(FName InId, int32 Chapter)
 {
 	const FName Id = SecretKey(this, InId);
 	if (FoundSecrets.Contains(Id))
@@ -374,6 +412,7 @@ void ACIPlayerController::FoundSecret(FName InId)
 		return;
 	}
 	FoundSecrets.Add(Id);
+	FCIRun::OnSecret(Chapter > 0 ? Chapter : FCIRun::Stats.Chapter);
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Secret_Found")), 1.0f, 1.0f);
 	ShowMessage(FText::FromString(CILoc::Printf(TEXT("G\u0130ZL\u0130 ALAN BULUNDU!  %d / %d"), FoundSecrets.Num(), FMath::Max(SecretsTotal, FoundSecrets.Num()))));
 }
@@ -656,12 +695,14 @@ void ACIPlayerController::ResumeGame()
 
 void ACIPlayerController::GoToMainMenu()
 {
+	UCISaveSlot::SaveActive();
 	SetPause(false);
 	UGameplayStatics::OpenLevel(this, FName(*MainMenuMap));
 }
 
 void ACIPlayerController::QuitToDesktop()
 {
+	UCISaveSlot::SaveActive();
 	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 }
 
@@ -696,6 +737,7 @@ void ACIPlayerController::OnPlayerDied()
 void ACIPlayerController::RestartAfterDeath()
 {
 	++RunDeaths;
+	FCIRun::OnPlayerDeath();
 	bDeathReload = true;
 	SetPause(false);
 	ACIPortal::MarkDeathRestart();
@@ -708,6 +750,125 @@ void ACIPlayerController::RestartFromBeginning()
 	ACIPortal::ClearCheckpoint();
 	FCIRun::Reset();
 	UGameplayStatics::OpenLevel(this, FName(FCIRun::FirstMap()));
+}
+
+void ACIPlayerController::CompleteChapter(bool bLeavesLevel, TFunction<void()> Then)
+{
+	if (ReviewWidget && ReviewWidget->IsInViewport())
+	{
+		return;
+	}
+	if (PauseWidget && PauseWidget->IsInViewport())
+	{
+		PauseWidget->RemoveFromParent();
+	}
+	if (UCIWeaponComponent* Weapons = GetWeapons())
+	{
+		Weapons->StopFire();
+	}
+	FCIChapterStats Done = FCIRun::Stats;
+	Done.FrozenSeconds = Done.Seconds();
+	const int32 Chapter = Done.Chapter;
+	int32 StarMask = 0;
+	for (int32 i = 0; i < 3; ++i)
+	{
+		StarMask |= Done.Passed(CIProgress::Mission(Chapter, i)) ? (1 << i) : 0;
+	}
+
+	UCISaveSlot* Slot = UCISaveSlot::Active();
+	int32 PrevStars = 0;
+	float PrevBest = 0.0f;
+	bool bNewRecord = false;
+	int32 NewAchievements = 0;
+	if (Slot)
+	{
+		FCIChapterRecord& R = Slot->Record(Chapter);
+		PrevStars = R.Stars;
+		PrevBest = R.BestSeconds;
+		bNewRecord = R.Clears > 0 && Done.FrozenSeconds < R.BestSeconds;
+		if (R.Clears == 0 || Done.FrozenSeconds < R.BestSeconds)
+		{
+			R.BestSeconds = Done.FrozenSeconds;
+		}
+		++R.Clears;
+		R.Stars |= StarMask;
+		R.BestSecrets = FMath::Max(R.BestSecrets, Done.SecretsFound);
+		R.SecretsTotal = FMath::Max(R.SecretsTotal, Done.SecretsTotal);
+		R.BestKills = FMath::Max(R.BestKills, Done.Kills);
+		R.FewestDeaths = R.FewestDeaths < 0 ? Done.Deaths : FMath::Min(R.FewestDeaths, Done.Deaths);
+		++Slot->ChaptersCleared;
+		const int32 Next = FMath::Min(Chapter + 1, int32(UCISaveSlot::NumChapters));
+		Slot->Unlocked = FMath::Max(Slot->Unlocked, Next);
+		Slot->Chapter = Next;
+		Slot->bFinished = Slot->bFinished || Chapter >= UCISaveSlot::NumChapters;
+		FCIPlayerSnapshot Kit;
+		Kit.Capture(GetPawn());
+		Slot->bHasKit = Kit.bValid && Chapter < UCISaveSlot::NumChapters;
+		Slot->KitOwned = Kit.Owned;
+		Slot->KitAmmo = Kit.Ammo;
+		Slot->KitWeapon = Kit.Weapon;
+		Slot->KitHealth = Kit.Health;
+		Slot->KitArmor = Kit.Armor;
+		Slot->KitAbilities = int32(FCIRun::Abilities);
+		NewAchievements = CIProgress::CheckAchievements(Slot, Done);
+		UCISaveSlot::SaveActive();
+	}
+
+	ReviewWidget = CreateWidget<UCIChapterReviewWidget>(this, UCIChapterReviewWidget::StaticClass());
+	AfterReview = MoveTemp(Then);
+	bReviewLeavesLevel = bLeavesLevel;
+	if (!ReviewWidget)
+	{
+		ContinueAfterReview();
+		return;
+	}
+	ReviewWidget->Stats = Done;
+	ReviewWidget->StarMask = StarMask;
+	ReviewWidget->PrevStars = PrevStars;
+	ReviewWidget->PrevBest = PrevBest;
+	ReviewWidget->bNewRecord = bNewRecord;
+	ReviewWidget->NewAchievements = NewAchievements;
+	ReviewWidget->SaveSlot = Slot;
+	ReviewWidget->AddToViewport(85);
+	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Rune_Activate")), 1.0f, 0.8f);
+	SetPause(true);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(ReviewWidget->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	SetShowMouseCursor(true);
+}
+
+void ACIPlayerController::ContinueAfterReview()
+{
+	if (ReviewWidget)
+	{
+		ReviewWidget->RemoveFromParent();
+		ReviewWidget = nullptr;
+	}
+	SetPause(false);
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+	const int32 Chapter = FCIRun::Stats.Chapter;
+	if (Chapter < UCISaveSlot::NumChapters)
+	{
+		FCIRun::BeginChapter(Chapter + 1);
+	}
+	TFunction<void()> Then = MoveTemp(AfterReview);
+	AfterReview = nullptr;
+	if (Then)
+	{
+		Then();
+	}
+	if (!bReviewLeavesLevel)
+	{
+		CountChapterSecrets();  // the next chapter is in this level (castle hall, inner tower)
+	}
+}
+
+void ACIPlayerController::CIDropScore(int32 Rank)
+{
+	UCIScores::Remove(Rank);
 }
 
 void ACIPlayerController::ShowEndScreen(bool bVictory)

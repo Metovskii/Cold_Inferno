@@ -1,4 +1,5 @@
 #include "CIInteractable.h"
+#include "CIRun.h"
 #include "CILoc.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
@@ -168,7 +169,8 @@ void ACISwitch::ShowRune(bool bOn)
 	if (!SpriteMID)
 	{
 		SpriteMID = UMaterialInstanceDynamic::Create(Base, this);
-		const float Aspect = Tex->GetSizeY() > 0 ? float(Tex->GetSizeX()) / Tex->GetSizeY() : 1.0f;
+		const FVector2D TS = CIAssets::TexSize(Tex);
+		const float Aspect = TS.X / TS.Y;
 		FMaterialSpriteElement Element;
 		Element.Material = SpriteMID;
 		Element.bSizeIsInScreenSpace = false;
@@ -288,7 +290,7 @@ void ACIExplosiveCrystal::SetupSprite()
 	FMaterialSpriteElement Element;
 	Element.Material = SpriteMID;
 	Element.bSizeIsInScreenSpace = false;
-	Element.BaseSizeX = H * Tex->GetSizeX() / FMath::Max(1, Tex->GetSizeY());
+	Element.BaseSizeX = H * CIAssets::TexSize(Tex).X / CIAssets::TexSize(Tex).Y;
 	Element.BaseSizeY = H;
 	Sprite->SetElements({ Element });
 	Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, H * 0.5f - 55.0f));
@@ -329,6 +331,7 @@ float ACIExplosiveCrystal::TakeDamage(float DamageAmount, FDamageEvent const& Da
 void ACIExplosiveCrystal::Explode(AController* By)
 {
 	bExploded = true;
+	FCIRun::OnCrystal();
 	const FVector Center = GetActorLocation();
 	SetActorEnableCollision(false);
 	SetActorHiddenInGame(true);
@@ -360,10 +363,22 @@ ACISecretArea::ACISecretArea()
 	SetRootComponent(Volume);
 }
 
+int32 ACISecretArea::Chapter() const
+{
+	for (const FName& Tag : Tags)
+	{
+		const FString S = Tag.ToString();
+		if (S.StartsWith(TEXT("CISecretCh")))
+		{
+			return FCString::Atoi(*S.RightChop(10));
+		}
+	}
+	return FCIRun::LevelChapter(this);
+}
+
 void ACISecretArea::BeginPlay()
 {
 	Super::BeginPlay();
-	bFound = ACIPlayerController::IsSecretFound(this, GetFName());
 	Volume->OnComponentBeginOverlap.AddDynamic(this, &ACISecretArea::OnOverlap);
 }
 
@@ -371,14 +386,16 @@ void ACISecretArea::OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor* 
 	int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	APawn* Pawn = Cast<APawn>(OtherActor);
-	if (bFound || !Pawn || !Pawn->IsPlayerControlled())
+	// Checked on entry, not in BeginPlay: the run's found secrets are reset by the player controller's BeginPlay,
+	// which may come after this actor's.
+	if (bFound || !Pawn || !Pawn->IsPlayerControlled() || ACIPlayerController::IsSecretFound(this, GetFName()))
 	{
 		return;
 	}
 	bFound = true;
 	if (ACIPlayerController* PC = Cast<ACIPlayerController>(Pawn->GetController()))
 	{
-		PC->FoundSecret(GetFName());
+		PC->FoundSecret(GetFName(), Chapter());
 	}
 }
 

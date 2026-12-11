@@ -98,7 +98,8 @@ void ACISpriteActor::SetupSprite()
 		SpriteMID = UMaterialInstanceDynamic::Create(Base, this);
 	}
 
-	const float Aspect = Frames[0]->GetSizeY() > 0 ? float(Frames[0]->GetSizeX()) / float(Frames[0]->GetSizeY()) : 1.0f;
+	const FVector2D TS = CIAssets::TexSize(Frames[0]);
+	const float Aspect = TS.X / TS.Y;
 
 	FMaterialSpriteElement Element;
 	Element.Material = SpriteMID;

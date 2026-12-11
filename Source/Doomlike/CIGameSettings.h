@@ -34,6 +34,10 @@ public:
 	UPROPERTY()
 	int32 Language = 0;
 
+	/** Save slot played last (main menu "Devam et"), -1 = none. */
+	UPROPERTY()
+	int32 LastSlot = -1;
+
 	/** Incoming damage to the player. */
 	float DamageScale() const { static const float S[] = { 0.6f, 1.0f, 1.5f }; return S[FMath::Clamp(Difficulty, 0, 2)]; }
 	/** Enemy health. */

@@ -154,7 +154,8 @@ void ACIPickup::SetupSprite()
 	SpriteMID = UMaterialInstanceDynamic::Create(Base, this);
 	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Tex);
 
-	const float Aspect = Tex->GetSizeY() > 0 ? float(Tex->GetSizeX()) / float(Tex->GetSizeY()) : 1.0f;
+	const FVector2D TS = CIAssets::TexSize(Tex);
+	const float Aspect = TS.X / TS.Y;
 	float Height = Type >= ECIPickupType::AbilityNova ? 110.0f : IsBig(Type) ? 72.0f : (Type == ECIPickupType::Health && Amount > 0 && Amount <= 10 ? 30.0f : 48.0f);
 	if (Type == ECIPickupType::KeyRed || Type == ECIPickupType::KeyBlue)
 	{

@@ -1,4 +1,5 @@
 #include "CIArenaDirector.h"
+#include "CIRun.h"
 #include "CILoc.h"
 #include "CIAssets.h"
 #include "CIEnemy.h"
@@ -280,6 +281,7 @@ void ACIArenaDirector::SpawnNext()
 	{
 		Bosses.Add(Boss);
 		bBossSeen = true;
+		FCIRun::OnBossSpawned();
 		Announce(CILoc::Printf(TEXT("%s UYANDI!"), *CILoc::Tr(Boss->BossName.ToString())));
 	}
 	if (APawn* Pawn = Cast<APawn>(Spawned))

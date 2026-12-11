@@ -280,6 +280,9 @@ protected:
 	float FrozenUntil = 0.0f;
 	bool bFrozenVisual = false;
 	float Health = 60.0f;
+
+	/** The killing blow came from a player ability (chapter goals). */
+	bool bLastHitByAbility = false;
 	float StateTime = 0.0f;
 	float NextAttackTime = 0.0f;
 	float NextRepath = 0.0f;

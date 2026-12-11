@@ -79,3 +79,23 @@ FSlateFontInfo CIAssets::Font(int32 Size, bool bBold)
 	}
 	return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
 }
+
+FVector2D CIAssets::TexSize(const UTexture2D* Texture)
+{
+	if (!Texture)
+	{
+		return FVector2D(1.0f, 1.0f);
+	}
+#if WITH_EDITORONLY_DATA
+	if (Texture->Source.IsValid())
+	{
+		return FVector2D(double(Texture->Source.GetSizeX()), double(Texture->Source.GetSizeY()));
+	}
+#endif
+	const FIntPoint Imported = Texture->GetImportedSize();
+	if (Imported.X > 0 && Imported.Y > 0)
+	{
+		return FVector2D(double(Imported.X), double(Imported.Y));
+	}
+	return FVector2D(double(FMath::Max(1, Texture->GetSizeX())), double(FMath::Max(1, Texture->GetSizeY())));
+}

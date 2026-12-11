@@ -2,6 +2,8 @@
 #include "CILoc.h"
 #include "CIScores.h"
 #include "CIRun.h"
+#include "CIProgress.h"
+#include "UI/CISlotsWidget.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "CIGameSettings.h"
@@ -106,7 +108,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 		LogoImage->SetBrushFromTexture(Logo, false);
 		UCanvasPanelSlot* LogoSlot = Place(Root, LogoImage, FVector2D(0.5f, 0.2f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 		LogoSlot->SetAutoSize(false);
-		LogoSlot->SetSize(FVector2D(Logo->GetSizeX() * 4.0f, Logo->GetSizeY() * 4.0f));
+		LogoSlot->SetSize(CIAssets::TexSize(Logo) * 4.0f);
 	}
 	else
 	{
@@ -120,15 +122,29 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	Place(Root, Buttons, FVector2D(0.5f, 0.62f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 
 	UButton* NewGame = nullptr;
-	UButton* ChaptersButton = nullptr;
+	UButton* ContinueButton = nullptr;
 	UButton* LanguageButton = nullptr;
 	UButton* DifficultyButton = nullptr;
 	UButton* SettingsButton = nullptr;
 	UButton* Quit = nullptr;
 	USizeBox* DifficultyBox = MakeButton(FText::GetEmpty(), DifficultyButton);
 	USizeBox* LanguageBox = MakeButton(FText::GetEmpty(), LanguageButton);
+	// "Devam et": the save slot played last, if it still exists.
+	const int32 LastSlot = UCIGameSettings::Get()->LastSlot;
+	const UCISaveSlot* Last = LastSlot >= 0 && LastSlot < UCISaveSlot::NumSlots ? UCISaveSlot::Load(LastSlot) : nullptr;
+	if (Last && Last->bUsed)
+	{
+		ContinueLabel = MakeText(FText::FromString(CILoc::Tr(TEXT("DEVAM ET")) + TEXT("  \u00B7  ") + CILoc::Printf(TEXT("B\u00D6L\u00DCM %d"), Last->Chapter)), 22, CIColors::Gold());
+		USizeBox* ContinueBox = MakeButton(FText::GetEmpty(), ContinueButton);
+		ContinueButton->SetContent(ContinueLabel);
+		if (UVerticalBoxSlot* EntrySlot = Buttons->AddChildToVerticalBox(ContinueBox))
+		{
+			EntrySlot->SetHorizontalAlignment(HAlign_Center);
+			EntrySlot->SetPadding(FMargin(0.0f, 5.0f));
+		}
+		ContinueButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnContinueClicked);
+	}
 	for (USizeBox* Entry : { MakeButton(FText::FromString(TEXT("YEN\u0130 OYUN")), NewGame),
-		MakeButton(FText::FromString(TEXT("B\u00D6L\u00DCM SE\u00C7")), ChaptersButton),
 		DifficultyBox,
 		LanguageBox,
 		MakeButton(FText::FromString(TEXT("AYARLAR")), SettingsButton),
@@ -142,14 +158,13 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	}
 	NewGame->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnNewGameClicked);
 	DifficultyButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnDifficultyClicked);
-	ChaptersButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnChaptersClicked);
 	LanguageButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnLanguageClicked);
 	LanguageLabel = MakeText(FText::Format(CILoc::T(TEXT("D\u0130L: {0}")), CILoc::LanguageName(CILoc::Language())), 26, CIColors::Ice());
 	LanguageButton->SetContent(LanguageLabel);
 	DifficultyLabel = MakeText(FText::GetEmpty(), 26, CIColors::Ice());
 	DifficultyButton->SetContent(DifficultyLabel);
 	DifficultyHint = MakeText(FText::GetEmpty(), 16, CIColors::Dim(), false);
-	Buttons->InsertChildAt(3, DifficultyHint);
+	Buttons->InsertChildAt(Buttons->GetChildIndex(DifficultyBox) + 1, DifficultyHint);
 	if (UVerticalBoxSlot* HintSlot = Cast<UVerticalBoxSlot>(DifficultyHint->Slot))
 	{
 		HintSlot->SetHorizontalAlignment(HAlign_Center);
@@ -159,7 +174,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 
 	// Leaderboard
 	UBorder* Board = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Board->SetBrushColor(CIColors::Panel());
+	Board->SetBrush(CIBrush::Box(TEXT("Frame"), 8.0f, CIColors::Panel()));
 	Board->SetPadding(FMargin(24.0f, 16.0f));
 	Place(Root, Board, FVector2D(1.0f, 0.62f), FVector2D(1.0f, 0.5f), FVector2D(-40.0f, 0.0f));
 	BoardPanel = Board;
@@ -190,8 +205,6 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	Place(Root, MakeText(FText::FromString(TEXT("10 b\u00F6l\u00FCm  \u00B7  4 boss  \u00B7  3 yetenek  \u00B7  v0.9")), 16, CIColors::Dim(), false),
 		FVector2D(0.5f, 1.0f), FVector2D(0.5f, 1.0f), FVector2D(0.0f, -20.0f));
 
-	BuildChapterPanel(Root);
-
 	FadeIn = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	FadeIn->SetBrushColor(FLinearColor(0.0f, 0.0f, 0.0f, 1.0f));
 	FadeIn->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -201,75 +214,33 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 void UCIMainMenuWidget::OnNewGameClicked()
 {
 	PlayClickSound();
-	UGameplayStatics::OpenLevel(this, FName(*GameMap));
-}
-
-void UCIMainMenuWidget::BuildChapterPanel(UCanvasPanel* Root)
-{
-	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Panel->SetBrushColor(CIColors::Panel());
-	Panel->SetPadding(FMargin(36.0f, 24.0f));
-	Place(Root, Panel, FVector2D(0.5f, 0.6f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
-	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Panel->SetContent(Box);
-	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(MakeText(FText::FromString(TEXT("B\u00D6L\u00DCMLER")), 34, CIColors::Cyan())))
+	if (!SlotsScreen)
 	{
-		S->SetHorizontalAlignment(HAlign_Center);
+		SlotsScreen = CreateWidget<UCISlotsWidget>(GetOwningPlayer(), UCISlotsWidget::StaticClass());
+		if (!SlotsScreen)
+		{
+			return;
+		}
+		SlotsScreen->OnClosed.BindUObject(this, &UCIMainMenuWidget::OnSlotsClosed);
 	}
-	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(MakeText(FText::FromString(TEXT("Bir b\u00F6l\u00FCm se\u00E7. Silahlar ve yetenekler o noktaya g\u00F6re verilir.")), 16, CIColors::Dim(), false)))
-	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 14.0f));
-	}
-	UUniformGridPanel* Grid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass());
-	Grid->SetSlotPadding(FMargin(8.0f, 5.0f));
-	Box->AddChildToVerticalBox(Grid);
-	static const FName Handlers[] = { GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter1), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter2),
-		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter3), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter4),
-		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter5), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter6),
-		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter7), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter8),
-		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter9), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter10) };
-	for (int32 i = 0; i < FCIRun::NumChapters; ++i)
-	{
-		UButton* Button = nullptr;
-		USizeBox* Entry = MakeButton(FText::FromString(FCIRun::ChapterName(i + 1)), Button, 420.0f, 20);
-		FScriptDelegate Delegate;
-		Delegate.BindUFunction(this, Handlers[i]);
-		Button->OnClicked.Add(Delegate);
-		Grid->AddChildToUniformGrid(Entry, i % 5, i / 5);
-	}
-	UButton* Back = nullptr;
-	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(MakeButton(FText::FromString(TEXT("GER\u0130")), Back, 260.0f, 24)))
-	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetPadding(FMargin(0.0f, 16.0f, 0.0f, 0.0f));
-	}
-	Back->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnChaptersBack);
-	Panel->SetVisibility(ESlateVisibility::Collapsed);
-	ChapterPanel = Panel;
-}
-
-void UCIMainMenuWidget::OnChaptersClicked()
-{
-	PlayClickSound();
 	Buttons->SetVisibility(ESlateVisibility::Collapsed);
 	if (BoardPanel) { BoardPanel->SetVisibility(ESlateVisibility::Collapsed); }
-	ChapterPanel->SetVisibility(ESlateVisibility::Visible);
+	SlotsScreen->AddToViewport(20);
+	SlotsScreen->SetKeyboardFocus();
 }
 
-void UCIMainMenuWidget::OnChaptersBack()
+void UCIMainMenuWidget::OnSlotsClosed()
 {
-	PlayClickSound();
-	ChapterPanel->SetVisibility(ESlateVisibility::Collapsed);
 	Buttons->SetVisibility(ESlateVisibility::Visible);
 	if (BoardPanel) { BoardPanel->SetVisibility(ESlateVisibility::Visible); }
+	SlotsScreen = nullptr;  // rebuilt next time so the cards are current
 	SetKeyboardFocus();
 }
 
-void UCIMainMenuWidget::StartChapter(int32 Chapter)
+void UCIMainMenuWidget::OnContinueClicked()
 {
 	PlayClickSound();
-	FCIRun::StartChapter(this, Chapter);
+	UCISlotsWidget::PlaySlot(this, UCIGameSettings::Get()->LastSlot, 0);
 }
 
 void UCIMainMenuWidget::OnLanguageClicked()

@@ -43,14 +43,14 @@ public:
 	/** New run from the first arena. */
 	void RestartFromBeginning();
 	/** Counts a kill for the end screen. */
-	static void NotifyKill() { ++RunKills; }
+	static void NotifyKill(bool bByAbility = false, bool bBoss = false);
 
 	// --- keys (red / blue doors in the tower)
 	bool GiveKey(ECIKey Key);
 	bool HasKey(ECIKey Key) const { return Key == ECIKey::None || (Key == ECIKey::Red && bRedKey) || (Key == ECIKey::Blue && bBlueKey); }
 
 	// --- secrets
-	void FoundSecret(FName Id);
+	void FoundSecret(FName Id, int32 Chapter = 0);
 	static bool IsSecretFound(const UObject* WorldContext, FName Id);
 	/** Secret id that is unique across the campaign's levels. */
 	static FName SecretKey(const UObject* WorldContext, FName Id);
@@ -66,9 +66,20 @@ public:
 	void OnPlayerDamaged(const FVector& FromLocation, float Amount);
 	void ApplyUserSettings();
 
+	/**
+	 * A chapter-ending portal was entered: records the chapter in the save slot, shows the review screen and runs
+	 * Then when the player continues. bLeavesLevel: Then opens another level (or ends the game).
+	 */
+	void CompleteChapter(bool bLeavesLevel, TFunction<void()> Then);
+	void ContinueAfterReview();
+
 	/** Console cheat for testing later levels: unlocks all three abilities. */
 	UFUNCTION(Exec)
 	void CIAllAbilities();
+
+	/** Console: removes a leaderboard entry (1-based rank), e.g. one made by a test run. */
+	UFUNCTION(Exec)
+	void CIDropScore(int32 Rank);
 
 protected:
 	virtual void BeginPlay() override;
@@ -103,6 +114,8 @@ private:
 	void OnAbility3();
 	void UseAbility(int32 Index);
 	void ApplyCarriedState();
+	/** Counts the current chapter's secrets in this level (once per chapter). */
+	void CountChapterSecrets();
 	void SelectSlot(int32 Index);
 
 	UPROPERTY(Transient)
@@ -134,6 +147,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCIEndScreenWidget> EndScreen;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UCIChapterReviewWidget> ReviewWidget;
+
+	TFunction<void()> AfterReview;
+	bool bReviewLeavesLevel = false;
 
 	/** Run statistics; they survive the level reload after a death. */
 	static int32 RunKills;

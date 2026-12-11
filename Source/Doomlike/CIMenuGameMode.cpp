@@ -1,5 +1,6 @@
 #include "CIMenuGameMode.h"
 #include "CIPortal.h"
+#include "CIProgress.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "UI/CIMainMenuWidget.h"
@@ -19,6 +20,7 @@ void ACIMenuGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 	ACIPortal::ClearCheckpoint();
+	UCISaveSlot::SetActive(nullptr);  // progress was saved when the player left the game
 	ShowMenu(GetWorld()->GetFirstPlayerController());
 }
 

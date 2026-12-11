@@ -91,6 +91,9 @@ protected:
 private:
 	void SetShown(bool bShown);
 	void TeleportPlayer(APawn* Pawn, bool bFromCheckpoint);
+	/** What the portal does once the player is through (after the chapter review, if it ends a chapter). */
+	void FinishUse(APawn* Pawn);
+	bool EndsChapter() const;
 	void RespawnAtCheckpoint();
 
 	/** Set when the player goes through a teleporting portal; a death after that restarts at the destination. */

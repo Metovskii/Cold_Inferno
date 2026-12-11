@@ -1,4 +1,6 @@
 #include "CIEnemy.h"
+#include "CIAbilityComponent.h"
+#include "CIBoss.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CIProjectile.h"
@@ -601,6 +603,7 @@ float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
 		DamageAmount *= 1.5f;  // shatter bonus
 	}
 	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	bLastHitByAbility = DamageEvent.DamageTypeClass && DamageEvent.DamageTypeClass->IsChildOf(UCIAbilityDamageType::StaticClass());
 	if (bDead || Applied <= 0.0f)
 	{
 		return Applied;
@@ -681,7 +684,7 @@ void ACIEnemy::Die()
 		}
 		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Health_Burst")), Feet, 1.0f, 1.0f);
 	}
-	ACIPlayerController::NotifyKill();
+	ACIPlayerController::NotifyKill(bLastHitByAbility, IsA(ACIBoss::StaticClass()));
 
 	OnDied.Broadcast(this);
 }

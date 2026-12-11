@@ -211,3 +211,22 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
   Kodda sabit metin `CILoc::T(TEXT("..."))`, biçimli metin `CILoc::Printf(TEXT("... %d"), ...)` ile yazılır; HUD mesajları ve
   harita betiklerindeki mesajlar otomatik çevrilir.
 
+## v0.9.2 — Kayıt yuvaları, bölüm görevleri, başarımlar
+
+- **Yeni Oyun → Kayıt yuvaları (3 adet).** Boş yuvada "Yeni Oyun" o anki zorlukla yeni kayıt açar. Dolu yuvada:
+  *Devam et* (kalınan bölüm, son bölümün sonundaki silah/cephane/yeteneklerle), *Bölümler* (sadece açılmış bölümler;
+  yıldızlar ve en iyi süre görünür), *Başarımlar* (12 adet), *Sil* (iki kez tıklanınca siler).
+  Ana menüdeki **Devam et** son oynanan yuvayı açar. Kayıtlar `Saved/SaveGames/CI_Slot0..2.sav`.
+- Kayda yazılanlar: toplam süre, leş, ölüm, gizli alan, yetenek leşi, kristal, boss leşi, bölüm başına en iyi süre /
+  yıldız / gizli alan / leş / en az ölüm, başarımlar. Ölümde, ana menüye dönüşte ve her bölüm sonunda kaydedilir.
+- **Her bölümün 3 farklı görevi var** (yıldız): süre, ölmeden, tüm gizli alanlar, en fazla hasar, yetenekle leş,
+  kristal patlatma, yetenek kullanımı, bossu X saniyede devirme, canın X altına düşmemesi. Tablo: `CIProgress.cpp` (Missions).
+  Bölüm başında HUD'da bölüm adı ve görevler, sağ üstte "GİZLİ x / y" görünür.
+- **Bölüm sonu ekranı:** bölüm istatistikleri, görevler (yıldızlar tek tek yanar), rekor, kaydın genel toplamları ve
+  yeni başarımlar. Enter / Boşluk / "Devam et" ile sonraki bölüme geçilir.
+- MAP_Arena'daki gizli alanlar bölüme göre etiketli (`CISecretCh1..3`).
+- UI sanatı: `Tools/ColdInfernoUretici/v10/ui10.py` → `SourceArt/ColdInferno/Art/UI` (çerçeve, düğme, şerit, ayraç,
+  kilit, 12 başarım ikonu). Harita betiği içe aktarır.
+- Gamepad: sağ tetik ateş, LB/RB silah, X kullan, A zıpla, Y Nova, sol tetik Çığ Hücumu, B Meteor, Menu duraklat.
+- Test konsol komutları (oyun içi): `CIAllAbilities`, `CIDropScore <sıra>` (rekor tablosundan kayıt siler).
+

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "CIProgress.h"
 
 class APawn;
 class UObject;
@@ -45,6 +46,24 @@ struct DOOMLIKE_API FCIRun
 
 	/** New run that begins at Chapter, with the weapons, ammo and abilities a player would have there. */
 	static void StartChapter(const UObject* WorldContext, int32 Chapter);
+
+	/** Chapter a level starts with (MAP_Arena 1, MAP_04_Sehir 4, ...); 0 for other levels. */
+	static int32 LevelChapter(const UObject* WorldContext);
+
+	/** Resets the chapter statistics (goals, review screen) for Chapter. */
+	static void BeginChapter(int32 Chapter);
+
+	// --- statistics hooks (chapter goals, save slot totals)
+	static void OnKill(bool bByAbility, bool bBoss);
+	static void OnSecret(int32 Chapter);
+	static void OnAbilityUsed();
+	static void OnCrystal();
+	static void OnPlayerHurt(float Damage, float HealthAfter);
+	static void OnBossSpawned();
+	static void OnPlayerDeath();
+
+	/** Statistics of the chapter being played. */
+	static FCIChapterStats Stats;
 
 	/** Short level name of the world (MAP_04_Sehir). */
 	static FString LevelName(const UObject* WorldContext);

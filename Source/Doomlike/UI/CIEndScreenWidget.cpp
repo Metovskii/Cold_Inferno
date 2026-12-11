@@ -29,7 +29,7 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 	Fill(Root, Dim);
 
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Panel->SetBrushColor(CIColors::Panel());
+	Panel->SetBrush(CIBrush::Box(TEXT("Frame"), 8.0f, CIColors::Panel()));
 	Panel->SetPadding(FMargin(64.0f, 40.0f));
 	Place(Root, Panel, FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 

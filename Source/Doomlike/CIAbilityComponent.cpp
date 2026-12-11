@@ -94,6 +94,7 @@ bool UCIAbilityComponent::TryUse(int32 Index)
 	}
 	ReadyAt[Index] = FPlatformTime::Seconds() + Cooldown;
 	bWasReady[Index] = false;
+	FCIRun::OnAbilityUsed();
 	switch (Index)
 	{
 	case 0: Nova(); break;

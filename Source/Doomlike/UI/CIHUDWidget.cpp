@@ -15,6 +15,9 @@
 #include "CIBoss.h"
 #include "CIAbilityComponent.h"
 #include "CIRun.h"
+#include "CIProgress.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -74,6 +77,29 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 	MessageText = MakeText(FText::GetEmpty(), 22, CIColors::Ice());
 	MessageText->SetJustification(ETextJustify::Center);
 	Place(Root, MessageText, FVector2D(0.5f, 0.0f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 60.0f));
+
+	SecretText = MakeText(FText::GetEmpty(), 18, CIColors::Gold(), false);
+	Place(Root, SecretText, FVector2D(1.0f, 0.0f), FVector2D(1.0f, 0.0f), FVector2D(-28.0f, 22.0f));
+
+	{
+		UBorder* Card = MakeFrame(false, FMargin(36.0f, 18.0f));
+		UVerticalBox* CardBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		Card->SetContent(CardBox);
+		ChapterTitle = MakeText(FText::GetEmpty(), 30, CIColors::Cyan());
+		ChapterTitle->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* S = CardBox->AddChildToVerticalBox(ChapterTitle)) { S->SetHorizontalAlignment(HAlign_Center); }
+		if (UVerticalBoxSlot* S = CardBox->AddChildToVerticalBox(MakeDivider(420.0f))) { S->SetHorizontalAlignment(HAlign_Center); S->SetPadding(FMargin(0.0f, 6.0f)); }
+		for (int32 i = 0; i < 3; ++i)
+		{
+			UTextBlock* Goal = MakeText(FText::GetEmpty(), 16, CIColors::Ice(), false);
+			GoalTexts.Add(Goal);
+			if (UVerticalBoxSlot* S = CardBox->AddChildToVerticalBox(Goal)) { S->SetHorizontalAlignment(HAlign_Center); S->SetPadding(FMargin(0.0f, 2.0f)); }
+		}
+		Card->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Card->SetRenderOpacity(0.0f);
+		Place(Root, Card, FVector2D(0.5f, 0.0f), FVector2D(0.5f, 0.0f), FVector2D(0.0f, 120.0f));
+		ChapterCard = Card;
+	}
 
 	// Damage direction: four soft red strips at the screen edges.
 	for (int32 i = 0; i < 4; ++i)
@@ -220,6 +246,29 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		return;
 	}
 	const float Now = World->GetTimeSeconds();
+	const FCIChapterStats& Chapter = FCIRun::Stats;
+	if (SecretText)
+	{
+		SecretText->SetText(Chapter.SecretsTotal > 0
+			? FText::FromString(CILoc::Printf(TEXT("G\u0130ZL\u0130  %d / %d"), Chapter.SecretsFound, Chapter.SecretsTotal))
+			: FText::GetEmpty());
+	}
+	if (ChapterCard && Chapter.SecretsTotal >= 0 && Chapter.StartTime != ShownChapterStart)
+	{
+		// A chapter has begun: its name and goals.
+		ShownChapterStart = Chapter.StartTime;
+		ChapterCardTime = Now;
+		ChapterTitle->SetText(FText::FromString(CILoc::Tr(FCIRun::ChapterName(Chapter.Chapter))));
+		for (int32 i = 0; i < GoalTexts.Num(); ++i)
+		{
+			GoalTexts[i]->SetText(FText::FromString(TEXT("\u2022  ") + CIProgress::MissionText(CIProgress::Mission(Chapter.Chapter, i)).ToString()));
+		}
+	}
+	if (ChapterCard)
+	{
+		const float T = Now - ChapterCardTime;
+		ChapterCard->SetRenderOpacity(T < 0.0f ? 0.0f : FMath::Clamp(FMath::Min(T / 0.6f, (7.5f - T) / 1.2f), 0.0f, 1.0f));
+	}
 	const UCIWeaponComponent* Weapons = Pawn->FindComponentByClass<UCIWeaponComponent>();
 	const UCIHealthComponent* Health = Pawn->FindComponentByClass<UCIHealthComponent>();
 
@@ -262,8 +311,9 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		{
 			// Integer pixel scale so the art stays crisp; the weapon fills about 45% of the screen height.
 			const float ViewHeight = MyGeometry.GetLocalSize().Y;
-			const float Scale = FMath::Max(1.0f, FMath::FloorToFloat(ViewHeight * 0.45f / FMath::Max(1, Tex->GetSizeY())));
-			const FVector2D Size(Tex->GetSizeX() * Scale, Tex->GetSizeY() * Scale);
+			const FVector2D TS = CIAssets::TexSize(Tex);
+			const float Scale = FMath::Max(1.0f, FMath::FloorToFloat(ViewHeight * 0.45f / TS.Y));
+			const FVector2D Size(TS.X * Scale, TS.Y * Scale);
 
 			const float Speed = FMath::Min(Pawn->GetVelocity().Size2D() / 450.0f, 1.0f);
 			BobTime += InDeltaTime * (2.0f + 7.0f * Speed);

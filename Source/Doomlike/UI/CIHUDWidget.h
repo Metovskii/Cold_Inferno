@@ -61,6 +61,23 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MessageText;
 
+	/** "GIZLI 1 / 3" in the top right corner. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SecretText;
+
+	/** Chapter card shown for a few seconds when a chapter begins: name and its three goals. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UWidget> ChapterCard;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ChapterTitle;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> GoalTexts;
+
+	double ShownChapterStart = -1.0;
+	float ChapterCardTime = -100.0f;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> DeathText;
 

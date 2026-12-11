@@ -286,6 +286,9 @@ def secret(label, loc, scale, folder):
     v.set_actor_scale3d(unreal.Vector(*scale))
     v.set_actor_label(label)
     v.set_folder_path(folder)
+    # chapter goals count secrets per chapter: 1 first arena, 2 castle hall, 3 inner tower
+    chapter = 2 if folder.startswith("Arena2") else 3 if folder.startswith("Arena3") else 1
+    v.set_editor_property("tags", [unreal.Name(f"CISecretCh{chapter}")])
     return v
 
 

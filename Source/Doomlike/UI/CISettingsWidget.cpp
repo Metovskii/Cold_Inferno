@@ -139,7 +139,7 @@ void UCISettingsWidget::BuildWidget(UCanvasPanel* Root)
 	}
 
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Panel->SetBrushColor(CIColors::Panel());
+	Panel->SetBrush(CIBrush::Box(TEXT("Frame"), 8.0f, CIColors::Panel()));
 	Panel->SetPadding(FMargin(40.0f, 28.0f));
 	Place(Root, Panel, FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 

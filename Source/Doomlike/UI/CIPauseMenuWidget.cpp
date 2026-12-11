@@ -23,7 +23,7 @@ void UCIPauseMenuWidget::BuildWidget(UCanvasPanel* Root)
 	Fill(Root, Dim);
 
 	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Panel->SetBrushColor(CIColors::Panel());
+	Panel->SetBrush(CIBrush::Box(TEXT("Frame"), 8.0f, CIColors::Panel()));
 	Panel->SetPadding(FMargin(48.0f, 32.0f));
 	Place(Root, Panel, FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 
