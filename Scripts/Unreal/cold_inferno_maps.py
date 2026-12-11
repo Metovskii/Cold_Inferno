@@ -72,6 +72,9 @@ def import_folder(folder, pixel=True):
             tex.set_editor_property("never_stream", True)
         else:
             tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+            # bluish textures (ice) get auto-detected as normal maps on import: force colour textures
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+            tex.set_editor_property("srgb", True)
         EAL.save_loaded_asset(tex, False)
     return len(files)
 
@@ -774,7 +777,7 @@ def map04(k):
                       ("Armor", (-4500, 400, 40)), ("Cells", (500, 0, 40)), ("Health", (2400, 300, 40)), ("Shells", (3300, -300, 40)),
                       ("BigArmor", (4800, 1000, 40)), ("Cells", (5800, -1200, 40)), ("Health", (6000, 800, 40)), ("Belt", (4700, -900, 40))]:
         k.pickup(name, loc)
-    k.spawns("CISpawnS1", grid_points(-7400, -1300, -2800, 2800, 4, 3))
+    k.spawns("CISpawnS1", grid_points(-7400, -1300, -2800, 2800, 4, 3, skip=lambda x, y: x < -6000 and abs(y) < 1800))
     k.spawns("CISpawnS2", grid_points(-500, 3800, -2400, 2400, 4, 3, skip=lambda x, y: False))
     k.spawns("CISpawnS3", grid_points(4400, 6100, -3600, 3600, 3, 4))
     exit_portal = k.portal("Portal_Cikis", (6000, 0, 160), "MAP_05_Surlar", message="\u015eehir temizlendi! Portal surlara a\u00e7\u0131l\u0131yor.")
@@ -1003,8 +1006,8 @@ def map06(k):
 
 
 # ================================================================== dark maps
-def dark_atmo(k, ambient="S_Amb_Dark", fog=0.03, fog_col=(0.03, 0.02, 0.06), exposure=(0.3, 1.2, -0.6)):
-    k.atmosphere(fog, fog_col, moon=None, exposure=exposure, vignette=0.7, ambient=ambient, saturation=0.85)
+def dark_atmo(k, ambient="S_Amb_Dark", fog=0.02, fog_col=(0.05, 0.04, 0.09), exposure=(-1.0, 0.5, 0.8)):
+    k.atmosphere(fog, fog_col, moon=None, exposure=exposure, vignette=0.6, ambient=ambient, saturation=0.85, sky_light=(0.5, (0.4, 0.35, 0.6)))
 
 
 def torch(k, x, y, z, violet=False, power=5000):
@@ -1040,6 +1043,7 @@ def corridor(k, label, p0, p1, width, height, floor="MI_Env_Floor_Dark", wall="M
 def room(k, label, cx, cy, w, d, h, floor="MI_Env_Floor_Bone", wall="MI_Env_Wall_Catacomb", doors=(), ceil=True):
     """Closed room with openings: doors = list of (side, offset, width) where side in N,S,E,W."""
     k.slab(f"{label}_Zemin", cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0, floor)
+    k.light(f"{label}_Isik", (cx, cy, h * 0.75), (0.75, 0.6, 1.0), 2500 + w * d / 4000.0, max(w, d) * 0.9)
     if ceil:
         k.slab(f"{label}_Tavan", cx - w / 2 - 60, cx + w / 2 + 60, cy - d / 2 - 60, cy + d / 2 + 60, h + 40, "MI_Env_Wall_DarkBrick")
     sides = {"N": ((cx - w / 2, cy + d / 2), (cx + w / 2, cy + d / 2)), "S": ((cx - w / 2, cy - d / 2), (cx + w / 2, cy - d / 2)),
@@ -1157,7 +1161,10 @@ def map07(k):
 
 
 def map08(k):
-    dark_atmo(k, fog=0.035, fog_col=(0.02, 0.03, 0.05))
+    dark_atmo(k, fog=0.025, fog_col=(0.03, 0.05, 0.07))
+    for gx in range(-4500, 4600, 3000):
+        for gy in range(-4500, 4600, 3000):
+            k.light(f"Sarnic_Isik_{gx}_{gy}", (gx, gy, 1200), (0.4, 0.6, 0.9), 9000, 2600)
     W, Dp = 6000.0, 400.0   # half size, water depth
     k.start((-W + 600, 0, 120), 0)
     # the cistern: black water below, stone walkways and pillar grid
@@ -1223,7 +1230,9 @@ def map08(k):
 
 
 def map09(k):
-    dark_atmo(k, fog=0.028, fog_col=(0.05, 0.02, 0.08), exposure=(0.3, 1.2, -0.5))
+    dark_atmo(k, fog=0.02, fog_col=(0.06, 0.03, 0.09))
+    for gx in range(-6000, 6100, 2000):
+        k.light(f"Nef_Isik_{gx}", (gx, 0, 1900), (0.6, 0.45, 1.0), 9000, 2800)
     L, Wd, Hh = 7000.0, 2600.0, 2400.0
     k.start((-L + 600, 0, 120), 0)
     PX0, PX1, PY0, PY1 = -1250.0, -750.0, 1800.0, 2300.0   # the hidden cellar under the north aisle
@@ -1253,7 +1262,7 @@ def map09(k):
     k.decor("T_AltarDark_", (L - 900, 0, 240), 320, 3, light=12000, color=(0.6, 0.25, 1.0), radius=3000, flicker=0.3, block=90)
     k.decor("T_Statue_Dark", (L - 400, -1200, 240), 380, block=50)
     k.decor("T_Statue_Dark", (L - 400, 1200, 240), 380, block=50)
-    for x in (-L + 800, -2000, 2000):
+    for x in (-L + 1600, -2000, 2000):
         k.decor("T_Candelabra_", (x, 0, 0), 200, 3, light=4000, color=(1.0, 0.6, 0.3), radius=1200, flicker=0.5, frame_time=0.1, block=20)
     # secret 1: rune behind the altar (behind, at floor level) opens a timed trapdoor stair in the north aisle (15 s)
     hatch = k.door("Mahzen_Kapak", ((PX0 + PX1) / 2, (PY0 + PY1) / 2, -15), (500, 500, 30), "MI_Env_Wall_Obsidian", offset=(0, 560, 0))
