@@ -1,4 +1,5 @@
 #include "CIPortal.h"
+#include "CIRun.h"
 #include "CIArenaDirector.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
@@ -195,7 +196,7 @@ void ACIPortal::TeleportPlayer(APawn* Pawn, bool bFromCheckpoint)
 		SavedAmmo.Reset();
 		if (const UCIWeaponComponent* Weapons = Pawn->FindComponentByClass<UCIWeaponComponent>())
 		{
-			for (int32 i = 0; i < 4; ++i) { SavedOwned.Add(Weapons->IsOwned(i)); }
+			for (int32 i = 0; i < UCIWeaponComponent::NumWeapons; ++i) { SavedOwned.Add(Weapons->IsOwned(i)); }
 			for (int32 t = 0; t <= static_cast<int32>(ECIAmmoType::Belt); ++t) { SavedAmmo.Add(Weapons->GetAmmo(static_cast<ECIAmmoType>(t))); }
 		}
 	}
@@ -244,7 +245,7 @@ void ACIPortal::OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor* Othe
 	}
 	if (!LevelToOpen.IsEmpty())
 	{
-		UGameplayStatics::OpenLevel(this, FName(*LevelToOpen));
+		FCIRun::TravelTo(this, LevelToOpen, Pawn);
 		return;
 	}
 	if (!Destination)

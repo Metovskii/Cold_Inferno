@@ -132,6 +132,7 @@ public:
 	static constexpr int32 WMachineGun = 2;
 	static constexpr int32 WPlasma = 3;
 	static constexpr int32 WCryo = 4;
+	static constexpr int32 NumWeapons = 5;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapons")
 	TArray<FCIWeaponDef> Weapons;

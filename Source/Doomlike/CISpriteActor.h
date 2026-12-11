@@ -48,6 +48,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sprite")
 	float LightIntensity = 0.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sprite")
+	float LightRadius = 700.0f;
+
+	/** 0 = steady light, 1 = torch-like flicker. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sprite")
+	float Flicker = 0.15f;
+
+	/** Solid decoration (barrels, trees, statues): a capsule the player and enemies bump into. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sprite")
+	bool bBlocking = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sprite")
+	float BlockRadius = 40.0f;
+
+	/** Re-applies frames, size and light after changing them at runtime. */
+	void Refresh() { SpriteMID = nullptr; ShownFrame = -1; SetupSprite(); }
+
 	/** Spawns a one-shot effect that plays once and removes itself. */
 	static ACISpriteActor* SpawnFX(UWorld* World, const FVector& Location, const TArray<UTexture2D*>& InFrames,
 		float InFrameTime, float InWorldSize, FLinearColor InLightColor = FLinearColor::Black, float InLightIntensity = 0.0f);
@@ -67,6 +84,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Sprite")
 	TObjectPtr<UPointLightComponent> Light;
 
+	UPROPERTY(VisibleAnywhere, Category = "Sprite")
+	TObjectPtr<class UCapsuleComponent> Blocker;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> SpriteMID;
 
@@ -75,5 +95,6 @@ private:
 	void ShowFrame(int32 Index);
 
 	float Elapsed = 0.0f;
+	float Seed = 0.0f;
 	int32 ShownFrame = -1;
 };

@@ -26,7 +26,7 @@ UTextBlock* UCIWidgetBase::MakeText(const FText& Text, int32 Size, const FLinear
 {
 	UTextBlock* Block = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	Block->SetText(Text);
-	Block->SetFont(FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size));
+	Block->SetFont(CIAssets::Font(Size, bBold));
 	Block->SetColorAndOpacity(FSlateColor(Color));
 	Block->SetShadowOffset(FVector2D(2.0f, 2.0f));
 	Block->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f));

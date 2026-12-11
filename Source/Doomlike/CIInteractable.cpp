@@ -17,6 +17,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/DamageEvents.h"
 
 // ------------------------------------------------------------------ door
 
@@ -42,26 +43,77 @@ void ACIDoor::BeginPlay()
 
 void ACIDoor::Open()
 {
-	if (bOpening)
+	if (bOpening && !bClosing)
 	{
 		return;
 	}
 	bOpening = true;
+	bClosing = false;
+	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	SetActorHiddenInGame(false);
+	CloseAt = StayOpenTime > 0.0f ? GetWorld()->GetTimeSeconds() + OpenTime + StayOpenTime : 0.0f;
 	SetActorTickEnabled(true);
 	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Door_Open")), GetActorLocation(), 1.0f, 0.8f);
+}
+
+void ACIDoor::Close()
+{
+	if (!bOpening)
+	{
+		return;
+	}
+	bClosing = true;
+	SetActorHiddenInGame(false);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	SetActorTickEnabled(true);
+	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Door_Open")), GetActorLocation(), 1.0f, 0.6f);
 }
 
 void ACIDoor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	Progress = FMath::Min(1.0f, Progress + DeltaSeconds / FMath::Max(0.1f, OpenTime));
-	const float Eased = 1.0f - FMath::Square(1.0f - Progress);
-	SetActorLocation(ClosedLocation + OpenOffset * Eased);
-	if (Progress >= 1.0f)
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (bClosing)
 	{
-		SetActorTickEnabled(false);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		SetActorHiddenInGame(true);
+		Progress = FMath::Max(0.0f, Progress - DeltaSeconds / FMath::Max(0.1f, OpenTime * 0.6f));
+		SetActorLocation(ClosedLocation + OpenOffset * (1.0f - FMath::Square(1.0f - Progress)));
+		if (Progress <= 0.0f)
+		{
+			bClosing = false;
+			bOpening = false;
+			SetActorTickEnabled(false);
+		}
+		return;
+	}
+	if (Progress < 1.0f)
+	{
+		Progress = FMath::Min(1.0f, Progress + DeltaSeconds / FMath::Max(0.1f, OpenTime));
+		const float Eased = 1.0f - FMath::Square(1.0f - Progress);
+		SetActorLocation(ClosedLocation + OpenOffset * Eased);
+		if (Progress >= 1.0f)
+		{
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			SetActorHiddenInGame(true);
+			if (CloseAt <= 0.0f)
+			{
+				SetActorTickEnabled(false);
+			}
+		}
+		return;
+	}
+	if (CloseAt > 0.0f)
+	{
+		// Ticking clock while a timed door stays open.
+		if (Now >= NextTickTock && CloseAt - Now < 6.0f)
+		{
+			NextTickTock = Now + 0.5f;
+			FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Clock_Tick")), 0.6f, CloseAt - Now < 2.0f ? 1.3f : 1.0f);
+		}
+		if (Now >= CloseAt)
+		{
+			CloseAt = 0.0f;
+			Close();
+		}
 	}
 }
 
@@ -310,7 +362,7 @@ ACISecretArea::ACISecretArea()
 void ACISecretArea::BeginPlay()
 {
 	Super::BeginPlay();
-	bFound = ACIPlayerController::IsSecretFound(GetFName());
+	bFound = ACIPlayerController::IsSecretFound(this, GetFName());
 	Volume->OnComponentBeginOverlap.AddDynamic(this, &ACISecretArea::OnOverlap);
 }
 
@@ -364,4 +416,186 @@ void ACIArenaTrigger::OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor
 			PC->ShowMessage(EnterMessage);
 		}
 	}
+}
+
+// ------------------------------------------------------------------ shootable rune
+
+ACIShootSwitch::ACIShootSwitch()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Box = CreateDefaultSubobject<UBoxComponent>(TEXT("Box"));
+	Box->SetBoxExtent(FVector(18.0f, 30.0f, 30.0f));
+	Box->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Box->SetCanEverAffectNavigation(false);
+	SetRootComponent(Box);
+
+	Sprite = CreateDefaultSubobject<UMaterialBillboardComponent>(TEXT("Sprite"));
+	Sprite->SetupAttachment(Box);
+	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Sprite->CastShadow = false;
+
+	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
+	Light->SetupAttachment(Box);
+	Light->SetLightColor(FLinearColor(0.6f, 0.3f, 1.0f));
+	Light->SetIntensity(400.0f);
+	Light->SetAttenuationRadius(260.0f);
+	Light->SetCastShadows(false);
+}
+
+void ACIShootSwitch::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	SpriteMID = nullptr;
+	Show(false);
+}
+
+void ACIShootSwitch::BeginPlay()
+{
+	Super::BeginPlay();
+	Show(false);
+}
+
+void ACIShootSwitch::Show(bool bOn)
+{
+	UTexture2D* Tex = CIAssets::Texture(TEXT("Decor"), bOn ? TEXT("T_SecretRune_On") : TEXT("T_SecretRune_Off"));
+	UMaterialInterface* Base = CIAssets::SpriteMaterial();
+	if (!Tex || !Base)
+	{
+		return;
+	}
+	if (!SpriteMID)
+	{
+		SpriteMID = UMaterialInstanceDynamic::Create(Base, this);
+		FMaterialSpriteElement Element;
+		Element.Material = SpriteMID;
+		Element.bSizeIsInScreenSpace = false;
+		Element.BaseSizeX = SpriteHeight;
+		Element.BaseSizeY = SpriteHeight;
+		Sprite->SetElements({ Element });
+	}
+	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Tex);
+}
+
+float ACIShootSwitch::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	if (bLit || !EventInstigator || !EventInstigator->IsPlayerController())
+	{
+		return 0.0f;
+	}
+	bLit = true;
+	Show(true);
+	Light->SetLightColor(FLinearColor(1.0f, 0.75f, 0.3f));
+	Light->SetIntensity(6000.0f);
+	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Rune_Activate")), GetActorLocation(), 1.0f, 1.25f);
+	ACIPlayerController::ConfirmHit(this, false);
+
+	int32 Lit = 0;
+	int32 Total = 0;
+	for (ACIShootSwitch* Rune : Group)
+	{
+		if (Rune)
+		{
+			++Total;
+			Lit += Rune->IsLit() ? 1 : 0;
+		}
+	}
+	ACIPlayerController* PC = Cast<ACIPlayerController>(EventInstigator);
+	if (Total > 1 && Lit < Total)
+	{
+		if (PC)
+		{
+			PC->ShowMessage(FText::FromString(FString::Printf(TEXT("Bir r\u00FCn yand\u0131...  %d / %d"), Lit, Total)));
+		}
+		return DamageAmount;
+	}
+	for (ACIShootSwitch* Rune : Group)
+	{
+		if (Rune && Rune != this)
+		{
+			for (ACIDoor* Door : Rune->Doors) { if (Door) { Door->Open(); } }
+		}
+	}
+	for (ACIDoor* Door : Doors)
+	{
+		if (Door)
+		{
+			Door->Open();
+		}
+	}
+	if (PC)
+	{
+		PC->ShowMessage(LitMessage.IsEmpty() ? FText::FromString(TEXT("Uzakta bir \u015Fey g\u0131c\u0131rdad\u0131...")) : LitMessage);
+	}
+	return DamageAmount;
+}
+
+void ACIShootSwitch::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Elapsed += DeltaSeconds;
+	if (!bLit)
+	{
+		// Barely there: a faint violet glow that breathes, for players who look closely.
+		Light->SetIntensity(250.0f + 200.0f * (0.5f + 0.5f * FMath::Sin(Elapsed * 1.7f)));
+	}
+}
+
+// ------------------------------------------------------------------ breakable wall
+
+ACIBreakableWall::ACIBreakableWall()
+{
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	SetRootComponent(Mesh);
+	Mesh->SetMobility(EComponentMobility::Movable);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube.Succeeded())
+	{
+		Mesh->SetStaticMesh(Cube.Object);
+	}
+	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+}
+
+float ACIBreakableWall::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	if (bBroken || DamageAmount <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const bool bRadial = DamageEvent.IsOfType(FRadialDamageEvent::ClassID);
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (bExplosiveOnly && !bRadial)
+	{
+		if (Now >= NextChip)
+		{
+			NextChip = Now + 0.4f;
+			FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Wall_Chip")), GetActorLocation(), 0.8f, FMath::FRandRange(0.9f, 1.1f));
+		}
+		return 0.0f;
+	}
+	Health -= DamageAmount;
+	if (Now >= NextChip)
+	{
+		NextChip = Now + 0.25f;
+		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Wall_Chip")), GetActorLocation(), 0.8f, FMath::FRandRange(0.9f, 1.1f));
+	}
+	if (Health > 0.0f)
+	{
+		return DamageAmount;
+	}
+	bBroken = true;
+	const FVector Center = GetActorLocation();
+	const FVector Extent = GetComponentsBoundingBox().GetExtent();
+	const TArray<UTexture2D*> Dust = CIAssets::Frames(TEXT("FX"), TEXT("T_Dust_"), 5);
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const FVector Offset(FMath::FRandRange(-Extent.X, Extent.X), FMath::FRandRange(-Extent.Y, Extent.Y), FMath::FRandRange(-Extent.Z, Extent.Z) * 0.8f);
+		ACISpriteActor::SpawnFX(GetWorld(), Center + Offset, Dust.Num() ? Dust : CIAssets::Frames(TEXT("FX"), TEXT("T_Impact_"), 3), 0.08f,
+			FMath::FRandRange(160.0f, 260.0f));
+	}
+	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Wall_Break")), Center, 1.0f, 1.0f);
+	ACIPlayerController::ShakeAt(this, Center, 0.8f, 1500.0f);
+	SetActorEnableCollision(false);
+	SetActorHiddenInGame(true);
+	SetLifeSpan(0.5f);
+	return DamageAmount;
 }

@@ -28,7 +28,11 @@ enum class ECIPickupType : uint8
 	Belt,
 	Cryo,
 	KeyRed,
-	KeyBlue
+	KeyBlue,
+	/** Boss rewards: unlock an ability for the rest of the run. */
+	AbilityNova,
+	AbilityDash,
+	AbilityMeteor
 };
 
 UENUM(BlueprintType)

@@ -12,6 +12,8 @@
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "CIBoss.h"
+#include "CIAbilityComponent.h"
+#include "CIRun.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -105,8 +107,30 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 		IconSlot->SetSize(FVector2D(48.0f, 48.0f));
 		return Icon;
 	};
-	RedKeyIcon = KeyIcon(TEXT("T_Pickup_KeyRed"), 32.0f);
-	BlueKeyIcon = KeyIcon(TEXT("T_Pickup_KeyBlue"), 88.0f);
+	RedKeyIcon = KeyIcon(TEXT("T_Pickup_KeyRed"), 300.0f);
+	BlueKeyIcon = KeyIcon(TEXT("T_Pickup_KeyBlue"), 356.0f);
+
+	// Ability bar above the health readout: icon, key and cooldown seconds.
+	for (int32 i = 0; i < 3; ++i)
+	{
+		UImage* Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+		if (UTexture2D* T = CIAssets::Texture(TEXT("UI"), UCIAbilityComponent::AbilityIcon(i)))
+		{
+			Icon->SetBrushFromTexture(T, false);
+		}
+		Icon->SetVisibility(ESlateVisibility::Collapsed);
+		UCanvasPanelSlot* IconSlot = Place(Root, Icon, FVector2D(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(32.0f + i * 84.0f, -140.0f));
+		IconSlot->SetAutoSize(false);
+		IconSlot->SetSize(FVector2D(64.0f, 64.0f));
+		AbilityIcons.Add(Icon);
+
+		UTextBlock* Label = MakeText(FText::GetEmpty(), 18, CIColors::Ice());
+		Label->SetJustification(ETextJustify::Center);
+		Label->SetVisibility(ESlateVisibility::Collapsed);
+		UCanvasPanelSlot* LabelSlot = Place(Root, Label, FVector2D(0.0f, 1.0f), FVector2D(0.5f, 0.0f), FVector2D(64.0f + i * 84.0f, -74.0f));
+		LabelSlot->SetAutoSize(true);
+		AbilityTexts.Add(Label);
+	}
 
 	PromptText = MakeText(FText::GetEmpty(), 20, CIColors::Cyan());
 	PromptText->SetJustification(ETextJustify::Center);
@@ -259,9 +283,34 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		BossNameText->SetVisibility(Vis);
 		if (Boss)
 		{
-			BossNameText->SetText(Boss->BossName);
+			const bool bShield = Boss->IsShielded();
+			BossNameText->SetText(bShield ? FText::FromString(Boss->BossName.ToString() + TEXT("   [KALKAN: Q \u00B7 F \u00B7 R]")) : Boss->BossName);
 			BossBar->SetPercent(Boss->GetHealthFraction());
-			BossBar->SetFillColorAndOpacity(Boss->IsEnraged() ? FLinearColor(0.7f, 0.35f, 1.0f) : FLinearColor(0.35f, 0.9f, 1.0f));
+			const float Pulse = 0.5f + 0.5f * FMath::Sin(Now * 6.0f);
+			BossBar->SetFillColorAndOpacity(bShield ? FLinearColor(0.75f + 0.25f * Pulse, 0.95f, 1.0f)
+				: Boss->IsEnraged() ? FLinearColor(0.7f, 0.35f, 1.0f) : FLinearColor(0.35f, 0.9f, 1.0f));
+		}
+	}
+
+	if (const UCIAbilityComponent* Abilities = Pawn->FindComponentByClass<UCIAbilityComponent>())
+	{
+		for (int32 i = 0; i < AbilityIcons.Num(); ++i)
+		{
+			const bool bHas = FCIRun::HasAbility(i);
+			const ESlateVisibility Vis = bHas ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+			AbilityIcons[i]->SetVisibility(Vis);
+			AbilityTexts[i]->SetVisibility(Vis);
+			if (!bHas)
+			{
+				continue;
+			}
+			const float Remaining = Abilities->GetRemaining(i);
+			const bool bReady = Remaining <= 0.0f;
+			AbilityIcons[i]->SetRenderOpacity(bReady ? 1.0f : 0.3f);
+			AbilityIcons[i]->SetColorAndOpacity(bReady ? FLinearColor(1.0f, 1.0f, 1.0f, 0.85f + 0.15f * FMath::Sin(Now * 4.0f + i)) : FLinearColor(0.5f, 0.6f, 0.7f, 1.0f));
+			AbilityTexts[i]->SetText(FText::FromString(bReady ? FString(UCIAbilityComponent::AbilityKey(i))
+				: FString::Printf(TEXT("%s %d"), UCIAbilityComponent::AbilityKey(i), FMath::CeilToInt(Remaining))));
+			AbilityTexts[i]->SetColorAndOpacity(FSlateColor(bReady ? CIColors::Cyan() : CIColors::Dim()));
 		}
 	}
 

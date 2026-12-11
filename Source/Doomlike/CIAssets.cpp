@@ -2,6 +2,9 @@
 #include "Engine/Texture2D.h"
 #include "Sound/SoundBase.h"
 #include "Materials/MaterialInterface.h"
+#include "Engine/FontFace.h"
+#include "Fonts/CompositeFont.h"
+#include "Styling/CoreStyle.h"
 
 namespace
 {
@@ -43,4 +46,36 @@ USoundBase* CIAssets::Sound(const FString& Name)
 UMaterialInterface* CIAssets::SpriteMaterial()
 {
 	return LoadAt<UMaterialInterface>(TEXT("/Game/ColdInferno/Materials"), TEXT("M_CI_Sprite"));
+}
+
+FSlateFontInfo CIAssets::Font(int32 Size, bool bBold)
+{
+	static TSharedPtr<FStandaloneCompositeFont> Composite;
+	static bool bTried = false;
+	if (!bTried)
+	{
+		bTried = true;
+		UFontFace* Regular = LoadAt<UFontFace>(TEXT("/Game/ColdInferno/Fonts"), TEXT("F_Pixel_Regular"));
+		UFontFace* Bold = LoadAt<UFontFace>(TEXT("/Game/ColdInferno/Fonts"), TEXT("F_Pixel_Bold"));
+		if (Regular)
+		{
+			Regular->AddToRoot();
+			Composite = MakeShared<FStandaloneCompositeFont>();
+			FTypefaceEntry& RegularEntry = Composite->DefaultTypeface.Fonts.AddDefaulted_GetRef();
+			RegularEntry.Name = TEXT("Regular");
+			RegularEntry.Font = FFontData(Regular);
+			if (Bold)
+			{
+				Bold->AddToRoot();
+				FTypefaceEntry& BoldEntry = Composite->DefaultTypeface.Fonts.AddDefaulted_GetRef();
+				BoldEntry.Name = TEXT("Bold");
+				BoldEntry.Font = FFontData(Bold);
+			}
+		}
+	}
+	if (Composite.IsValid())
+	{
+		return FSlateFontInfo(StaticCastSharedPtr<const FCompositeFont>(Composite), float(Size), bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
+	}
+	return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
 }

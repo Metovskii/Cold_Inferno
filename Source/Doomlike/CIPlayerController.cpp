@@ -1,4 +1,6 @@
 #include "CIPlayerController.h"
+#include "CIAbilityComponent.h"
+#include "CIRun.h"
 #include "CIEnemy.h"
 #include "CIPortal.h"
 #include "CIInteractable.h"
@@ -48,18 +50,39 @@ void ACIPlayerController::BeginPlay()
 	Super::BeginPlay();
 	if (IsLocalPlayerController())
 	{
-		if (!bDeathReload)
+		const FString Level = FCIRun::LevelName(this);
+		const bool bArrived = FCIRun::bTransition;
+		if (!bDeathReload && !bArrived)
 		{
+			// A fresh run: main menu "new game", play again, or Play in editor.
 			RunKills = 0;
 			RunDeaths = 0;
 			RunStartTime = FPlatformTime::Seconds();
 			FoundSecrets.Reset();
+			FCIRun::Reset();
 		}
-		bDeathReload = false;
-		SecretsTotal = 0;
-		for (TActorIterator<ACISecretArea> It(GetWorld()); It; ++It)
+		if (!FCIRun::VisitedLevels.Contains(Level))
 		{
-			++SecretsTotal;
+			FCIRun::VisitedLevels.Add(Level);
+			for (TActorIterator<ACISecretArea> It(GetWorld()); It; ++It)
+			{
+				++FCIRun::SecretsTotal;
+			}
+		}
+		SecretsTotal = FCIRun::SecretsTotal;
+		if (bArrived)
+		{
+			FCIRun::LevelEntry = FCIRun::Pending;
+			FCIRun::LevelEntry.Level = Level;
+		}
+		const bool bRestore = bArrived || (bDeathReload && FCIRun::LevelEntry.bValid && FCIRun::LevelEntry.Level == Level);
+		FCIRun::bTransition = false;
+		bDeathReload = false;
+		if (bRestore)
+		{
+			// The pawn gets its weapon and health components on possess; give them the carried state right after.
+			FTimerHandle Handle;
+			GetWorldTimerManager().SetTimer(Handle, this, &ACIPlayerController::ApplyCarriedState, 0.15f, false);
 		}
 	}
 	if (!IsLocalPlayerController())
@@ -120,8 +143,16 @@ void ACIPlayerController::BuildInput()
 	InputContext->MapKey(PauseAction, EKeys::Escape);
 	InputContext->MapKey(PauseAction, EKeys::P);
 	InputContext->MapKey(InteractAction, EKeys::E);
-	InputContext->MapKey(InteractAction, EKeys::F);
 	InputContext->MapKey(JumpAction, EKeys::SpaceBar);
+
+	const FKey AbilityKeys[] = { EKeys::Q, EKeys::F, EKeys::R };
+	AbilityActions.Reset();
+	for (int32 i = 0; i < 3; ++i)
+	{
+		UInputAction* Ability = MakeAction(*FString::Printf(TEXT("CI_Ability%d"), i + 1));
+		InputContext->MapKey(Ability, AbilityKeys[i]);
+		AbilityActions.Add(Ability);
+	}
 
 	const FKey SlotKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 	SlotActions.Reset();
@@ -153,6 +184,9 @@ void ACIPlayerController::BuildInput()
 	CIInput->BindAction(SlotActions[2], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot3);
 	CIInput->BindAction(SlotActions[3], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot4);
 	CIInput->BindAction(SlotActions[4], ETriggerEvent::Started, this, &ACIPlayerController::OnSlot5);
+	CIInput->BindAction(AbilityActions[0], ETriggerEvent::Started, this, &ACIPlayerController::OnAbility1);
+	CIInput->BindAction(AbilityActions[1], ETriggerEvent::Started, this, &ACIPlayerController::OnAbility2);
+	CIInput->BindAction(AbilityActions[2], ETriggerEvent::Started, this, &ACIPlayerController::OnAbility3);
 	PushInputComponent(CIInput);
 }
 
@@ -169,6 +203,13 @@ void ACIPlayerController::OnPossess(APawn* InPawn)
 		UCIWeaponComponent* Weapons = NewObject<UCIWeaponComponent>(InPawn, TEXT("CI_Weapons"));
 		Weapons->RegisterComponent();
 		InPawn->AddInstanceComponent(Weapons);
+	}
+
+	if (!InPawn->FindComponentByClass<UCIAbilityComponent>())
+	{
+		UCIAbilityComponent* Abilities = NewObject<UCIAbilityComponent>(InPawn, TEXT("CI_Abilities"));
+		Abilities->RegisterComponent();
+		InPawn->AddInstanceComponent(Abilities);
 	}
 
 	UCIHealthComponent* Health = InPawn->FindComponentByClass<UCIHealthComponent>();
@@ -274,8 +315,31 @@ bool ACIPlayerController::GiveKey(ECIKey Key)
 	return true;
 }
 
-void ACIPlayerController::FoundSecret(FName Id)
+FName ACIPlayerController::SecretKey(const UObject* WorldContext, FName Id)
 {
+	return FName(*FString::Printf(TEXT("%s.%s"), *FCIRun::LevelName(WorldContext), *Id.ToString()));
+}
+
+bool ACIPlayerController::IsSecretFound(const UObject* WorldContext, FName Id)
+{
+	return FoundSecrets.Contains(SecretKey(WorldContext, Id));
+}
+
+void ACIPlayerController::ApplyCarriedState()
+{
+	APawn* MyPawn = GetPawn();
+	if (!MyPawn || !MyPawn->FindComponentByClass<UCIWeaponComponent>())
+	{
+		FTimerHandle Handle;
+		GetWorldTimerManager().SetTimer(Handle, this, &ACIPlayerController::ApplyCarriedState, 0.15f, false);
+		return;
+	}
+	FCIRun::LevelEntry.Apply(MyPawn);
+}
+
+void ACIPlayerController::FoundSecret(FName InId)
+{
+	const FName Id = SecretKey(this, InId);
 	if (FoundSecrets.Contains(Id))
 	{
 		return;
@@ -481,6 +545,30 @@ void ACIPlayerController::OnSlot2() { SelectSlot(1); }
 void ACIPlayerController::OnSlot3() { SelectSlot(2); }
 void ACIPlayerController::OnSlot4() { SelectSlot(3); }
 void ACIPlayerController::OnSlot5() { SelectSlot(4); }
+void ACIPlayerController::OnAbility1() { UseAbility(0); }
+void ACIPlayerController::OnAbility2() { UseAbility(1); }
+void ACIPlayerController::OnAbility3() { UseAbility(2); }
+
+void ACIPlayerController::CIAllAbilities()
+{
+	for (int32 i = 0; i < FCIRun::NumAbilities; ++i)
+	{
+		FCIRun::UnlockAbility(i);
+	}
+	ShowMessage(FText::FromString(TEXT("T\u00FCm yetenekler a\u00E7\u0131ld\u0131 (test)")));
+}
+
+void ACIPlayerController::UseAbility(int32 Index)
+{
+	if (bDead || IsPaused())
+	{
+		return;
+	}
+	if (UCIAbilityComponent* Abilities = GetPawn() ? GetPawn()->FindComponentByClass<UCIAbilityComponent>() : nullptr)
+	{
+		Abilities->TryUse(Index);
+	}
+}
 
 void ACIPlayerController::OnPausePressed()
 {
@@ -589,7 +677,8 @@ void ACIPlayerController::RestartFromBeginning()
 {
 	SetPause(false);
 	ACIPortal::ClearCheckpoint();
-	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+	FCIRun::Reset();
+	UGameplayStatics::OpenLevel(this, FName(FCIRun::FirstMap()));
 }
 
 void ACIPlayerController::ShowEndScreen(bool bVictory)

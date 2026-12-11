@@ -3,6 +3,7 @@
 #include "CIEnemy.h"
 #include "CIBoss.h"
 #include "CIPortal.h"
+#include "CIInteractable.h"
 #include "CIPickup.h"
 #include "GameFramework/DamageType.h"
 #include "CIGameSettings.h"
@@ -141,33 +142,37 @@ void ACIArenaDirector::RescueStragglers(const TArray<AActor*>& Remaining)
 
 void ACIArenaDirector::Resupply()
 {
-	// Find the floor under the director, then drop the pickups in a ring around that point.
-	FVector Floor = GetActorLocation();
+	ResupplyAt(GetActorLocation(), ResupplyPerWave, 2.0f);
+}
+
+void ACIArenaDirector::ResupplyAt(const FVector& Where, int32 Count, float AmountScale)
+{
+	// Find the floor under the point, then drop the pickups in a ring around it.
+	FVector Floor = Where;
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CIResupply), false, this);
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Floor, Floor - FVector(0, 0, 3000), ECC_WorldStatic, Params))
 	{
 		Floor = Hit.ImpactPoint;
 	}
-	for (int32 i = 0; i < ResupplyPerWave; ++i)
+	for (int32 i = 0; i < Count; ++i)
 	{
-		const float A = 2.0f * PI * i / FMath::Max(1, ResupplyPerWave);
+		const float A = 2.0f * PI * i / FMath::Max(1, Count);
 		int32 Amount = 0;
 		const ECIPickupType Type = ACIPickup::RandomDropType(this, Amount);
 		ACIPickup::SpawnDrop(GetWorld(), Type, Floor + FVector(FMath::Cos(A) * 260.0f, FMath::Sin(A) * 260.0f, 40.0f),
-			FMath::Max(1, FMath::RoundToInt(Amount * 2 * UCIGameSettings::Get()->SupplyScale())));
+			FMath::Max(1, FMath::RoundToInt(Amount * AmountScale * UCIGameSettings::Get()->SupplyScale())));
 	}
 	TArray<UTexture2D*> Frames;
 	for (UTexture2D* Tex : SpawnFrames) { Frames.Add(Tex); }
 	ACISpriteActor::SpawnFX(GetWorld(), Floor + FVector(0, 0, 80), Frames, 0.07f, 260.0f, FLinearColor(1.0f, 0.75f, 0.35f), 12000.0f);
 }
 
-void ACIArenaDirector::StartWave(int32 Index)
+void ACIArenaDirector::QueueFrom(const FString& Spec, int32 Limit)
 {
-	WaveIndex = Index;
-	Queue.Reset();
+	TArray<TSubclassOf<AActor>> Added;
 	TArray<FString> Parts;
-	Waves[Index].ParseIntoArray(Parts, TEXT(","), true);
+	Spec.ParseIntoArray(Parts, TEXT(","), true);
 	for (FString Part : Parts)
 	{
 		FString Name, CountText;
@@ -189,23 +194,55 @@ void ACIArenaDirector::StartWave(int32 Index)
 		}
 		for (int32 i = 0; i < FCString::Atoi(*CountText); ++i)
 		{
-			Queue.Add(Class);
+			Added.Add(Class);
 		}
 	}
 	// Mix the types so they do not arrive in blocks.
-	for (int32 i = Queue.Num() - 1; i > 0; --i)
+	for (int32 i = Added.Num() - 1; i > 0; --i)
 	{
-		Queue.Swap(i, FMath::RandRange(0, i));
+		Added.Swap(i, FMath::RandRange(0, i));
 	}
+	if (Limit > 0 && Added.Num() > Limit)
+	{
+		Added.SetNum(Limit);
+	}
+	// Bosses go to the end: Queue.Pop() spawns them first, so the boss does not wait for the whole horde.
+	Added.StableSort([](const TSubclassOf<AActor>& A, const TSubclassOf<AActor>& B)
+	{
+		return !A->IsChildOf(ACIBoss::StaticClass()) && B->IsChildOf(ACIBoss::StaticClass());
+	});
+	Queue.Insert(Added, 0);
+}
+
+void ACIArenaDirector::StartWave(int32 Index)
+{
+	WaveIndex = Index;
+	Queue.Reset();
+	QueueFrom(Waves[Index], 0);
+	bBossWave = false;
+	for (const TSubclassOf<AActor>& C : Queue)
+	{
+		bBossWave |= C && C->IsChildOf(ACIBoss::StaticClass());
+	}
+	bBossSeen = false;
 	NextSpawnTime = GetWorld()->GetTimeSeconds();
-	if (Waves[Index].Contains(TEXT("Boss")))
-	{
-		Announce(TEXT("SO\u011EUK KARD\u0130NAL UYANDI!"));
-	}
-	else
+	if (!bBossWave)
 	{
 		Announce(FString::Printf(TEXT("DALGA %d / %d"), Index + 1, Waves.Num()));
 	}
+}
+
+bool ACIArenaDirector::BossAlive() const
+{
+	for (const TWeakObjectPtr<AActor>& B : Bosses)
+	{
+		const ACIEnemy* E = Cast<ACIEnemy>(B.Get());
+		if (E && !E->IsDead())
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void ACIArenaDirector::SpawnNext()
@@ -237,6 +274,12 @@ void ACIArenaDirector::SpawnNext()
 	if (ACIEnemy* Enemy = Cast<ACIEnemy>(Spawned))
 	{
 		Enemy->bStartAwake = true;
+	}
+	if (ACIBoss* Boss = Cast<ACIBoss>(Spawned))
+	{
+		Bosses.Add(Boss);
+		bBossSeen = true;
+		Announce(FString::Printf(TEXT("%s UYANDI!"), *Boss->BossName.ToString()));
 	}
 	if (APawn* Pawn = Cast<APawn>(Spawned))
 	{
@@ -291,17 +334,36 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (ResupplyInterval > 0.0f && Now >= NextPeriodicSupply)
+	{
+		if (NextPeriodicSupply > 0.0f && SpawnPoints.Num() > 0)
+		{
+			AActor* Point = SpawnPoints[FMath::RandRange(0, SpawnPoints.Num() - 1)];
+			if (Point)
+			{
+				ResupplyAt(Point->GetActorLocation(), 3, 1.0f);
+			}
+		}
+		NextPeriodicSupply = Now + ResupplyInterval;
+	}
+
+	Alive.RemoveAll([this](const TObjectPtr<AActor>& Actor) { return !IsAlive(Actor); });
+
+	// Endless pressure while the boss lives: fresh enemies whenever the crowd thins out.
+	if (bBossWave && bBossSeen && !RefillPool.IsEmpty() && BossAlive() && Queue.Num() == 0 && Alive.Num() - 1 < RefillBelow)
+	{
+		QueueFrom(RefillPool, RefillBatch);
+	}
+
 	if (Queue.Num() > 0)
 	{
-		if (Now >= NextSpawnTime)
+		if (Now >= NextSpawnTime && (MaxAlive <= 0 || Alive.Num() < MaxAlive))
 		{
 			NextSpawnTime = Now + SpawnInterval;
 			SpawnNext();
 		}
 		return;
 	}
-
-	Alive.RemoveAll([this](const TObjectPtr<AActor>& Actor) { return !IsAlive(Actor); });
 	const TArray<AActor*> Remaining = RemainingEnemies();
 	if (Remaining.Num() > 0)
 	{
@@ -332,6 +394,13 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 		if (PortalToOpen)
 		{
 			PortalToOpen->Activate();
+		}
+		for (ACIDoor* Door : DoorsToOpen)
+		{
+			if (Door)
+			{
+				Door->Open();
+			}
 		}
 		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Pickup_Weapon")), 1.0f, 0.7f);
 		return;

@@ -1,4 +1,5 @@
 #include "CIPickup.h"
+#include "CIRun.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CIHealthComponent.h"
@@ -34,6 +35,9 @@ namespace
 		case ECIPickupType::Cryo: return TEXT("T_Pickup_Cryo");
 		case ECIPickupType::KeyRed: return TEXT("T_Pickup_KeyRed");
 		case ECIPickupType::KeyBlue: return TEXT("T_Pickup_KeyBlue");
+		case ECIPickupType::AbilityNova: return TEXT("T_Pickup_AbilityNova");
+		case ECIPickupType::AbilityDash: return TEXT("T_Pickup_AbilityDash");
+		case ECIPickupType::AbilityMeteor: return TEXT("T_Pickup_AbilityMeteor");
 		}
 		return TEXT("T_Pickup_Health");
 	}
@@ -53,6 +57,9 @@ namespace
 		case ECIPickupType::Cryo: return TEXT("S_Pickup_Cryo");
 		case ECIPickupType::KeyRed:
 		case ECIPickupType::KeyBlue: return TEXT("S_Key_Pickup");
+		case ECIPickupType::AbilityNova:
+		case ECIPickupType::AbilityDash:
+		case ECIPickupType::AbilityMeteor: return TEXT("S_Ability_Get");
 		default: return TEXT("S_Pickup_Ammo");
 		}
 	}
@@ -88,7 +95,7 @@ namespace
 
 	bool IsBig(ECIPickupType Type)
 	{
-		return Type == ECIPickupType::BigHealth || Type == ECIPickupType::BigArmor;
+		return Type == ECIPickupType::BigHealth || Type == ECIPickupType::BigArmor || Type >= ECIPickupType::AbilityNova;
 	}
 }
 
@@ -148,7 +155,7 @@ void ACIPickup::SetupSprite()
 	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Tex);
 
 	const float Aspect = Tex->GetSizeY() > 0 ? float(Tex->GetSizeX()) / float(Tex->GetSizeY()) : 1.0f;
-	float Height = IsBig(Type) ? 72.0f : (Type == ECIPickupType::Health && Amount > 0 && Amount <= 10 ? 30.0f : 48.0f);
+	float Height = Type >= ECIPickupType::AbilityNova ? 110.0f : IsBig(Type) ? 72.0f : (Type == ECIPickupType::Health && Amount > 0 && Amount <= 10 ? 30.0f : 48.0f);
 	if (Type == ECIPickupType::KeyRed || Type == ECIPickupType::KeyBlue)
 	{
 		Height = 44.0f;
@@ -284,6 +291,24 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		const bool bRed = Type == ECIPickupType::KeyRed;
 		OutMessage = FText::FromString(bRed ? TEXT("K\u0131rm\u0131z\u0131 anahtar al\u0131nd\u0131!") : TEXT("Mavi anahtar al\u0131nd\u0131!"));
 		return PC && PC->GiveKey(bRed ? ECIKey::Red : ECIKey::Blue);
+	}
+	case ECIPickupType::AbilityNova:
+	case ECIPickupType::AbilityDash:
+	case ECIPickupType::AbilityMeteor:
+	{
+		const int32 Index = static_cast<int32>(Type) - static_cast<int32>(ECIPickupType::AbilityNova);
+		if (FCIRun::HasAbility(Index))
+		{
+			return false;
+		}
+		FCIRun::UnlockAbility(Index);
+		static const TCHAR* Help[] = {
+			TEXT("YEN\u0130 YETENEK:  BUZ NOVASI  [Q]  \u00B7  \u00C7evrendeki her \u015Feyi dondurur"),
+			TEXT("YEN\u0130 YETENEK:  \u00C7I\u011E H\u00DCCUMU  [F]  \u00B7  \u0130leri at\u0131l, yolundakileri ez"),
+			TEXT("YEN\u0130 YETENEK:  BUZ METEORU  [R]  \u00B7  Ni\u015Fan ald\u0131\u011F\u0131n yere meteor d\u00FC\u015Fer") };
+		OutMessage = FText::FromString(Help[Index]);
+		ACIPlayerController::ShakeAt(Pawn, Pawn->GetActorLocation(), 0.8f, 100.0f);
+		return true;
 	}
 	}
 	return false;

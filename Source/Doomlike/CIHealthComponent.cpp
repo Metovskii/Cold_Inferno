@@ -1,4 +1,5 @@
 #include "CIHealthComponent.h"
+#include "CIAbilityComponent.h"
 #include "CIPlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "CIAssets.h"
@@ -47,6 +48,13 @@ void UCIHealthComponent::HandleDamage(AActor* DamagedActor, float Damage, const 
 	if (Damage <= 0.0f || IsDead())
 	{
 		return;
+	}
+	if (const UCIAbilityComponent* Abilities = GetOwner() ? GetOwner()->FindComponentByClass<UCIAbilityComponent>() : nullptr)
+	{
+		if (Abilities->IsInvulnerable())
+		{
+			return;  // mid-dash
+		}
 	}
 	Damage *= UCIGameSettings::Get()->DamageScale();
 	if (ACIPlayerController* PC = Cast<ACIPlayerController>(Cast<APawn>(GetOwner()) ? Cast<APawn>(GetOwner())->GetController() : nullptr))

@@ -69,6 +69,28 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
 	int32 ResupplyPerWave = 4;
 
+	/** At most this many of the arena's enemies alive at once (0 = no limit); the rest wait in the queue. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	int32 MaxAlive = 0;
+
+	/** While a boss of the current wave lives, top the arena up from RefillPool whenever fewer than RefillBelow remain. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena|Endless")
+	FString RefillPool;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena|Endless")
+	int32 RefillBelow = 10;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena|Endless")
+	int32 RefillBatch = 8;
+
+	/** Extra supply drops at random spawn points every this many seconds while the arena runs (0 = off). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	float ResupplyInterval = 0.0f;
+
+	/** Doors that open when the last wave is cleared (the way to the next district). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	TArray<TObjectPtr<class ACIDoor>> DoorsToOpen;
+
 	UFUNCTION(BlueprintCallable, Category = "Arena")
 	void StartArena();
 
@@ -86,6 +108,9 @@ private:
 	bool IsAlive(const AActor* Actor) const;
 	void Announce(const FString& Text);
 	void Resupply();
+	void ResupplyAt(const FVector& Where, int32 Count, float AmountScale);
+	void QueueFrom(const FString& Spec, int32 Limit);
+	bool BossAlive() const;
 	/** Remaining enemies of the wave; also kills ones that fell out of the world. */
 	TArray<AActor*> RemainingEnemies();
 	void RescueStragglers(const TArray<AActor*>& Remaining);
@@ -111,4 +136,10 @@ private:
 	int32 LastRemaining = -1;
 	float LastProgressTime = 0.0f;
 	int32 Rescues = 0;
+	float NextPeriodicSupply = 0.0f;
+	bool bBossWave = false;
+	bool bBossSeen = false;
+
+	UPROPERTY(Transient)
+	TArray<TWeakObjectPtr<AActor>> Bosses;
 };

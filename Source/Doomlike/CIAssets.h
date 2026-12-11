@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Fonts/SlateFontInfo.h"
 
 class UTexture2D;
 class USoundBase;
@@ -19,4 +20,6 @@ namespace CIAssets
 	DOOMLIKE_API TArray<UTexture2D*> Frames(const TCHAR* Folder, const FString& Prefix, int32 Count);
 	DOOMLIKE_API USoundBase* Sound(const FString& Name);
 	DOOMLIKE_API UMaterialInterface* SpriteMaterial();
+	/** Pixel font (Pixelify Sans, with Turkish letters) at the given size; engine font if it is not imported. */
+	DOOMLIKE_API FSlateFontInfo Font(int32 Size, bool bBold);
 }

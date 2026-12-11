@@ -1,0 +1,54 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class APawn;
+class UObject;
+
+/** What the player carries from one level to the next (weapons, ammo, health, armour). */
+struct DOOMLIKE_API FCIPlayerSnapshot
+{
+	bool bValid = false;
+	FString Level;
+	TArray<bool> Owned;
+	TArray<int32> Ammo;
+	int32 Weapon = 0;
+	float Health = 100.0f;
+	float Armor = 0.0f;
+
+	void Capture(const APawn* Pawn);
+	void Apply(APawn* Pawn) const;
+};
+
+/**
+ * State of the current run that outlives level loads: the snapshot taken when the player stepped through a
+ * level portal, the snapshot of the current level's start (used after a death), and the unlocked abilities.
+ */
+struct DOOMLIKE_API FCIRun
+{
+	/** Ability slots: 0 = Buz Novasi (Q), 1 = Cig Hucumu (F), 2 = Buz Meteoru (R). */
+	static constexpr int32 NumAbilities = 3;
+
+	static bool HasAbility(int32 Index) { return Index >= 0 && Index < NumAbilities && (Abilities & (1u << Index)) != 0; }
+	static void UnlockAbility(int32 Index) { if (Index >= 0 && Index < NumAbilities) { Abilities |= (1u << Index); } }
+
+	/** Opens Level and carries the pawn's state over. */
+	static void TravelTo(const UObject* WorldContext, const FString& Level, const APawn* Pawn);
+
+	/** First map of the campaign (new game, "play again"). */
+	static const TCHAR* FirstMap() { return TEXT("/Game/ColdInferno/Maps/MAP_Arena"); }
+
+	/** Short level name of the world (MAP_04_Sehir). */
+	static FString LevelName(const UObject* WorldContext);
+
+	static uint32 Abilities;
+	static bool bTransition;
+	static FCIPlayerSnapshot Pending;
+	static FCIPlayerSnapshot LevelEntry;
+	/** Levels whose secrets were already counted into the run total. */
+	static TSet<FString> VisitedLevels;
+	static int32 SecretsTotal;
+
+	/** Fresh run (main menu "new game" or Play in editor without a transition). */
+	static void Reset();
+};

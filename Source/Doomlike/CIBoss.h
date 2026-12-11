@@ -4,6 +4,20 @@
 #include "CIEnemy.h"
 #include "CIBoss.generated.h"
 
+/** Which boss this is: each has its own attack set. */
+UENUM(BlueprintType)
+enum class ECIBossKind : uint8
+{
+	/** Soguk Kardinal: volleys, rings, spirals, slam. */
+	Cardinal,
+	/** Kar Kolosu: thrown boulders, charges, earth-shaking slams. */
+	Colossus,
+	/** Golge Rahibe: blinks around, homing shadow orbs, dark waves. */
+	Priestess,
+	/** Kis Krali: everything, plus a shield that only abilities break. */
+	WinterKing
+};
+
 /**
  * Soguk Kardinal: a floating boss that cycles through attack patterns
  * (aimed volley, ring of fireballs with a gap, spiral, ground slam) and calls in minions like a horde.
@@ -19,6 +33,34 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss")
 	FText BossName = FText::FromString(TEXT("SO\u011EUK KARD\u0130NAL"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss")
+	ECIBossKind Kind = ECIBossKind::Cardinal;
+
+	/** FX frame prefix for this boss's shots (T_DarkOrb_ ...). Empty = enemy fireball. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss")
+	FString ShotFrames;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss")
+	FLinearColor ShotColor = FLinearColor(0.35f, 1.0f, 0.3f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Damage")
+	float BoulderDamage = 30.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Damage")
+	float ChargeDamage = 35.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Damage")
+	float OrbDamage = 14.0f;
+
+	/** Kis Krali: invulnerable to weapons until an ability hits; comes back ShieldDownTime seconds later. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Shield")
+	bool bShieldPhases = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Shield")
+	float ShieldDownTime = 22.0f;
+
+	bool IsShielded() const { return bShield; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Flipbooks")
 	TObjectPtr<UPaperFlipbook> RingFlipbook;
@@ -73,9 +115,17 @@ protected:
 	virtual void Die() override;
 
 private:
-	enum class EPattern : uint8 { Volley, Ring, Spiral, Slam, Summon };
+	enum class EPattern : uint8 { Volley, Ring, Spiral, Slam, Summon, Boulder, Charge, Homing, Teleport, DarkWave };
 
-	void FireRing(APawn* Player, int32 Count, float AngleOffset, int32 GapSize);
+	void FireRing(APawn* Player, int32 Count, float AngleOffset, int32 GapSize, float Speed = 950.0f, float Damage = -1.0f);
+	void ChoosePattern(APawn* Player, float Distance);
+	void ThrowBoulders(APawn* Player, int32 Count);
+	void StartCharge(APawn* Player);
+	void LaunchOrbs(APawn* Player, int32 Count);
+	void Blink(APawn* Player);
+	void Volley(APawn* Player);
+	void SetShield(bool bOn);
+	class ACIProjectile* Shot(const FVector& From, const FVector& Dir, float Speed, float Damage, float Size, float Splash = 0.4f);
 	void SpiralStep();
 	void Summon(int32 Count);
 	void Slam(APawn* Player);
@@ -101,4 +151,12 @@ private:
 	FTimerHandle SpiralTimer;
 	FTimerHandle SecondRingTimer;
 	TWeakObjectPtr<APawn> SpiralTarget;
+	float ChargeUntil = 0.0f;
+	FVector ChargeDir = FVector::ForwardVector;
+	bool bChargeHit = false;
+	bool bShield = false;
+	float ShieldBackAt = 0.0f;
+	float NextShieldHint = 0.0f;
+	float NextShieldPing = 0.0f;
+	FTimerHandle BlinkTimer;
 };

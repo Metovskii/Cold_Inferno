@@ -27,6 +27,13 @@ public:
 	/** Seconds a directly hit enemy is frozen (cryo cannon). */
 	float FreezeSeconds = 0.0f;
 
+	/** Steers toward Target (the Priestess's shadow orbs). */
+	void SetHoming(USceneComponent* Target, float Acceleration);
+	/** Falls like a thrown rock (the Colossus's boulders). */
+	void SetGravity(float Scale);
+	/** Longer life for slow projectiles. */
+	void SetLife(float Seconds) { SetLifeSpan(Seconds); }
+
 	void SetLook(const TArray<UTexture2D*>& InFrames, const TArray<UTexture2D*>& InBurstFrames, FLinearColor InColor, float InSize);
 
 	virtual void Tick(float DeltaSeconds) override;

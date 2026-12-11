@@ -57,6 +57,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Door")
 	void Open();
 
+	/** Slides back shut (timed secret doors). */
+	UFUNCTION(BlueprintCallable, Category = "Door")
+	void Close();
+
+	/** > 0: closes again this many seconds after opening (a race against the clock). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Door")
+	float StayOpenTime = 0.0f;
+
 	bool IsOpen() const { return bOpening; }
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -68,6 +76,9 @@ private:
 	FVector ClosedLocation;
 	float Progress = 0.0f;
 	bool bOpening = false;
+	bool bClosing = false;
+	float CloseAt = 0.0f;
+	float NextTickTock = 0.0f;
 };
 
 /** Rune stone: press E to light it and open the linked doors. */
@@ -209,4 +220,83 @@ protected:
 
 private:
 	bool bUsed = false;
+};
+
+/**
+ * A small rune hidden somewhere in the level that reacts to being shot: lights up and opens its doors
+ * (optionally only for a while, see ACIDoor::StayOpenTime). Several runes can share a door: then every one
+ * of them has to be lit (RequiredRunes).
+ */
+UCLASS()
+class DOOMLIKE_API ACIShootSwitch : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACIShootSwitch();
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	TArray<TObjectPtr<ACIDoor>> Doors;
+
+	/** Runes that must all be lit before the doors open (this one included). Empty = just this one. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	TArray<TObjectPtr<ACIShootSwitch>> Group;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	float SpriteHeight = 56.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	FText LitMessage;
+
+	bool IsLit() const { return bLit; }
+
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, Category = "Rune")
+	TObjectPtr<UBoxComponent> Box;
+
+	UPROPERTY(VisibleAnywhere, Category = "Rune")
+	TObjectPtr<UMaterialBillboardComponent> Sprite;
+
+	UPROPERTY(VisibleAnywhere, Category = "Rune")
+	TObjectPtr<UPointLightComponent> Light;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SpriteMID;
+
+private:
+	void Show(bool bOn);
+	bool bLit = false;
+	float Elapsed = 0.0f;
+};
+
+/** A cracked stretch of wall that collapses when shot enough (or, with bExplosiveOnly, only to blasts). */
+UCLASS()
+class DOOMLIKE_API ACIBreakableWall : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACIBreakableWall();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wall")
+	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wall")
+	float Health = 220.0f;
+
+	/** Only explosions (plasma, cryo, crystals, meteor) hurt it: bullets just chip it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wall")
+	bool bExplosiveOnly = false;
+
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
+
+private:
+	bool bBroken = false;
+	float NextChip = 0.0f;
 };

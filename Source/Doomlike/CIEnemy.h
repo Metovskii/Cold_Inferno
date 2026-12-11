@@ -20,7 +20,9 @@ enum class ECIEnemyAttack : uint8
 	/** Throws fireballs (Kultist, Pas Rahibi). */
 	Projectile,
 	/** Slams the ground and damages everything around it (Pas Devi). */
-	Stomp
+	Stomp,
+	/** Runs up, lights its fuse and blows itself up (Buz Bombacisi). */
+	Explode
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FCIEnemyEvent, ACIEnemy*);
@@ -189,6 +191,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Sound")
 	TObjectPtr<USoundBase> DeathOverride;
 
+	/** Blinks to the player's side every few seconds (Golge). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Special")
+	bool bTeleporter = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Special")
+	float TeleportInterval = 4.0f;
+
+	/** Half see-through, flickering (Golge). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Special")
+	bool bGhostly = false;
+
+	/** Explode enemies also go off when killed (with this share of the damage). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Special")
+	float DeathBlastShare = 0.6f;
+
 	/** Encased in ice: no moving or attacking, and every hit does 50% more damage. */
 	void Freeze(float Seconds);
 	bool IsFrozen() const;
@@ -219,10 +236,12 @@ protected:
 	virtual void Die();
 
 	/** Fires one enemy fireball. */
-	void LaunchFireball(const FVector& From, const FVector& Direction, float Speed, float Damage, float Size = 36.0f, float SplashShare = 0.4f);
+	class ACIProjectile* LaunchFireball(const FVector& From, const FVector& Direction, float Speed, float Damage, float Size = 36.0f, float SplashShare = 0.4f);
 	FVector MuzzleLocation(const FVector& Target) const;
 	FVector PlayerAimPoint(const APawn* Player) const;
 	void ApplyHitbox();
+	void Blast(float Damage);
+	bool TryTeleportNear(const APawn* Player, float MinDist, float MaxDist);
 	void DropLoot();
 
 	enum class EState : uint8 { Chase, Attack, Pain, Dead };
@@ -271,4 +290,8 @@ protected:
 	bool bCachedSight = false;
 	bool bAttackLanded = false;
 	bool bDead = false;
+	/** Set by bosses while charging: the normal chase steering stays off. */
+	bool bSuppressChase = false;
+	bool bBlasted = false;
+	float NextTeleport = 0.0f;
 };

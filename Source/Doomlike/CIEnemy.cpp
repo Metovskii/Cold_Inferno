@@ -18,6 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "PaperFlipbook.h"
 #include "PaperFlipbookComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/Character.h"
 
 ACIEnemy::ACIEnemy()
@@ -122,6 +123,15 @@ void ACIEnemy::BeginPlay()
 		Move->BrakingDecelerationFlying = 1200.0f;
 		Move->GravityScale = 0.0f;
 	}
+
+	if (bGhostly)
+	{
+		if (UMaterialInterface* Translucent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Paper2D/TranslucentUnlitSpriteMaterial.TranslucentUnlitSpriteMaterial")))
+		{
+			Sprite->SetMaterial(0, Translucent);
+		}
+	}
+	NextTeleport = GetWorld()->GetTimeSeconds() + FMath::FRandRange(2.0f, TeleportInterval + 2.0f);
 
 	BobTime = FMath::FRandRange(0.0f, 6.0f);
 	NextGrowl = GetWorld()->GetTimeSeconds() + FMath::FRandRange(3.0f, 8.0f);
@@ -235,6 +245,18 @@ void ACIEnemy::Tick(float DeltaSeconds)
 	}
 
 	StateTime += DeltaSeconds;
+	if (bGhostly)
+	{
+		const float Alpha = State == EState::Attack ? 0.95f : 0.3f + 0.22f * (1.0f + FMath::Sin(BobTime * 3.1f)) * 0.5f + 0.12f * FMath::Sin(BobTime * 17.0f);
+		Sprite->SetSpriteColor(FLinearColor(0.8f, 0.75f, 1.0f, FMath::Clamp(Alpha, 0.15f, 1.0f)));
+	}
+	if (AttackType == ECIEnemyAttack::Explode && State == EState::Attack)
+	{
+		// Fuse: flashes faster and faster until it blows.
+		const float Rate = 6.0f + 30.0f * FMath::Clamp(StateTime / FMath::Max(0.1f, AttackWindup), 0.0f, 1.0f);
+		const bool bHot = FMath::Sin(StateTime * Rate) > 0.0f;
+		Sprite->SetSpriteColor(bHot ? FLinearColor(2.0f, 0.6f, 0.3f) : FLinearColor::White);
+	}
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!Player)
 	{
@@ -268,6 +290,15 @@ void ACIEnemy::Tick(float DeltaSeconds)
 			SetState(EState::Attack);
 			FCIAudio::PlayAt(this, AttackSound, GetActorLocation(), 0.9f, VoicePitch);
 			break;
+		}
+		if (bTeleporter && Now >= NextTeleport && Distance > 650.0f && Distance < SightRange)
+		{
+			NextTeleport = Now + TeleportInterval * FMath::FRandRange(0.7f, 1.3f);
+			if (TryTeleportNear(Player, 260.0f, 420.0f))
+			{
+				NextAttackTime = FMath::Max(NextAttackTime, Now + 0.35f);  // a beat to react after it appears
+				break;
+			}
 		}
 		ChasePlayer(Player, Distance, bCachedSight);
 		if (Now >= NextGrowl)
@@ -309,6 +340,10 @@ void ACIEnemy::Tick(float DeltaSeconds)
 
 void ACIEnemy::ChasePlayer(APawn* Player, float Distance, bool bCanSee)
 {
+	if (bSuppressChase)
+	{
+		return;
+	}
 	AAIController* AI = Cast<AAIController>(GetController());
 	const FVector ToPlayer = (Player->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 
@@ -379,6 +414,15 @@ void ACIEnemy::PerformAttack(APawn* Player)
 		break;
 	}
 
+	case ECIEnemyAttack::Explode:
+		Blast(AttackDamage);
+		if (!bDead)
+		{
+			Health = 0.0f;
+			Die();
+		}
+		break;
+
 	case ECIEnemyAttack::Stomp:
 	{
 		const FVector Feet = Origin - FVector(0.0f, 0.0f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - 20.0f);
@@ -400,6 +444,60 @@ void ACIEnemy::PerformAttack(APawn* Player)
 	}
 }
 
+void ACIEnemy::Blast(float Damage)
+{
+	if (bBlasted)
+	{
+		return;
+	}
+	bBlasted = true;
+	const FVector Center = GetActorLocation();
+	TArray<AActor*> Ignore;
+	Ignore.Add(this);
+	UGameplayStatics::ApplyRadialDamageWithFalloff(this, Damage, Damage * 0.3f, Center, StompRadius * 0.4f, StompRadius, 1.0f,
+		UDamageType::StaticClass(), Ignore, this, GetController(), ECC_Visibility);
+	if (APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (FVector::Dist(Center, Player->GetActorLocation()) <= StompRadius)
+		{
+			PushPlayer(Player, 0.5f);
+		}
+	}
+	ACISpriteActor::SpawnFX(GetWorld(), Center, CIAssets::Frames(TEXT("FX"), TEXT("T_IceBurst_"), 6), 0.06f, StompRadius * 1.1f,
+		FLinearColor(0.5f, 0.9f, 1.0f), 40000.0f);
+	ACISpriteActor::SpawnFX(GetWorld(), Center + FVector(0, 0, 40), CIAssets::Frames(TEXT("FX"), TEXT("T_EnemyBurst_"), 6), 0.06f, StompRadius * 0.8f,
+		FLinearColor(1.0f, 0.6f, 0.2f), 0.0f);
+	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Bomber_Explode")), Center, 1.0f, FMath::FRandRange(0.93f, 1.07f));
+	ACIPlayerController::ShakeAt(this, Center, 1.2f, StompRadius * 4.0f);
+}
+
+bool ACIEnemy::TryTeleportNear(const APawn* Player, float MinDist, float MaxDist)
+{
+	const FVector From = GetActorLocation();
+	const float BaseYaw = Player->GetControlRotation().Yaw + 180.0f;  // behind or beside the player
+	for (int32 Try = 0; Try < 6; ++Try)
+	{
+		const float Yaw = FMath::DegreesToRadians(BaseYaw + FMath::FRandRange(-110.0f, 110.0f));
+		const FVector Spot = Player->GetActorLocation() + FVector(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.0f) * FMath::FRandRange(MinDist, MaxDist);
+		FHitResult Floor;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(CIBlink), false, this);
+		if (!GetWorld()->LineTraceSingleByChannel(Floor, Spot + FVector(0, 0, 200), Spot - FVector(0, 0, 600), ECC_WorldStatic, Params))
+		{
+			continue;
+		}
+		const FVector Dest = Floor.ImpactPoint + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 5.0f);
+		if (TeleportTo(Dest, GetActorRotation(), false, false))
+		{
+			const TArray<UTexture2D*> Smoke = CIAssets::Frames(TEXT("FX"), TEXT("T_ShadowBurst_"), 5);
+			ACISpriteActor::SpawnFX(GetWorld(), From, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.2f, 0.8f), 6000.0f);
+			ACISpriteActor::SpawnFX(GetWorld(), Dest, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.2f, 0.8f), 6000.0f);
+			FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Shade_Blink")), Dest, 1.0f, FMath::FRandRange(0.9f, 1.1f));
+			return true;
+		}
+	}
+	return false;
+}
+
 FVector ACIEnemy::PlayerAimPoint(const APawn* Player) const
 {
 	FVector Target = Player->GetActorLocation();
@@ -419,13 +517,14 @@ FVector ACIEnemy::MuzzleLocation(const FVector& Target) const
 		+ (Target - Origin).GetSafeNormal2D() * (GetCapsuleComponent()->GetUnscaledCapsuleRadius() + 30.0f);
 }
 
-void ACIEnemy::LaunchFireball(const FVector& From, const FVector& Direction, float Speed, float Damage, float Size, float SplashShare)
+ACIProjectile* ACIEnemy::LaunchFireball(const FVector& From, const FVector& Direction, float Speed, float Damage, float Size, float SplashShare)
 {
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Params.Instigator = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (ACIProjectile* Ball = GetWorld()->SpawnActor<ACIProjectile>(ACIProjectile::StaticClass(), From, Direction.Rotation(), Params))
+	ACIProjectile* Ball = GetWorld()->SpawnActor<ACIProjectile>(ACIProjectile::StaticClass(), From, Direction.Rotation(), Params);
+	if (Ball)
 	{
 		TArray<UTexture2D*> Fire, Burst;
 		for (UTexture2D* Tex : FireFrames) { Fire.Add(Tex); }
@@ -433,6 +532,7 @@ void ACIEnemy::LaunchFireball(const FVector& From, const FVector& Direction, flo
 		Ball->SetLook(Fire, Burst, FLinearColor(0.35f, 1.0f, 0.3f), Size);
 		Ball->Launch(Direction, Speed, Damage, Damage * SplashShare, 110.0f);
 	}
+	return Ball;
 }
 
 void ACIEnemy::DropLoot()
@@ -525,6 +625,10 @@ float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
 void ACIEnemy::Die()
 {
 	const bool bShatter = IsFrozen();
+	if (AttackType == ECIEnemyAttack::Explode && !bBlasted)
+	{
+		Blast(AttackDamage * DeathBlastShare);
+	}
 	bDead = true;
 	Sprite->SetSpriteColor(FLinearColor::White);
 	Sprite->Play();

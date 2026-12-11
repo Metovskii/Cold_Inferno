@@ -2,6 +2,7 @@
 #include "CIAssets.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -24,6 +25,12 @@ ACISpriteActor::ACISpriteActor()
 	Light->SetAttenuationRadius(700.0f);
 	Light->SetIntensity(0.0f);
 	Light->SetVisibility(false);
+
+	Blocker = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Blocker"));
+	Blocker->SetupAttachment(Root);
+	Blocker->InitCapsuleSize(40.0f, 60.0f);
+	Blocker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Blocker->SetCanEverAffectNavigation(false);
 }
 
 ACISpriteActor* ACISpriteActor::SpawnFX(UWorld* World, const FVector& Location, const TArray<UTexture2D*>& InFrames,
@@ -68,6 +75,7 @@ void ACISpriteActor::BeginPlay()
 	Super::BeginPlay();
 	Elapsed = 0.0f;
 	ShownFrame = -1;
+	Seed = FMath::FRandRange(0.0f, 10.0f);
 	if (!SpriteMID)
 	{
 		SetupSprite();
@@ -105,6 +113,20 @@ void ACISpriteActor::SetupSprite()
 	Light->SetIntensity(LightIntensity);
 	Light->SetLightColor(LightColor);
 	Light->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? WorldSize * 0.7f : 0.0f));
+	Light->SetAttenuationRadius(LightRadius);
+
+	if (bBlocking)
+	{
+		const float Half = FMath::Max(BlockRadius + 1.0f, WorldSize * 0.5f);
+		Blocker->SetCapsuleSize(BlockRadius, Half);
+		Blocker->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? Half : 0.0f));
+		Blocker->SetCollisionProfileName(TEXT("BlockAll"));
+		Blocker->SetCanEverAffectNavigation(true);
+	}
+	else
+	{
+		Blocker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 
 	ShowFrame(0);
 }
@@ -149,7 +171,8 @@ void ACISpriteActor::Tick(float DeltaSeconds)
 	if (LightIntensity > 0.0f)
 	{
 		const float Fade = bDestroyWhenFinished ? FMath::Clamp(1.0f - Elapsed / (FrameTime * Frames.Num()), 0.0f, 1.0f) : 1.0f;
-		const float Flicker = 0.85f + 0.15f * FMath::Sin(Elapsed * 13.0f) * FMath::Sin(Elapsed * 7.3f);
-		Light->SetIntensity(LightIntensity * Fade * Flicker);
+		const float Wobble = FMath::Sin(Elapsed * 13.0f + Seed) * FMath::Sin(Elapsed * 7.3f + Seed * 2.0f) * 0.6f
+			+ FMath::Sin(Elapsed * 23.0f + Seed * 3.0f) * 0.4f;
+		Light->SetIntensity(LightIntensity * Fade * FMath::Max(0.1f, 1.0f - Flicker + Flicker * (0.5f + 0.5f * Wobble)));
 	}
 }

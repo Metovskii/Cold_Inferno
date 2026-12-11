@@ -85,6 +85,12 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HitMarker;
 
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> AbilityIcons;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> AbilityTexts;
+
 	/** Front, right, back, left. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> DamageEdges;

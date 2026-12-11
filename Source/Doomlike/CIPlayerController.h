@@ -51,7 +51,9 @@ public:
 
 	// --- secrets
 	void FoundSecret(FName Id);
-	static bool IsSecretFound(FName Id) { return FoundSecrets.Contains(Id); }
+	static bool IsSecretFound(const UObject* WorldContext, FName Id);
+	/** Secret id that is unique across the campaign's levels. */
+	static FName SecretKey(const UObject* WorldContext, FName Id);
 
 	// --- feedback
 	/** Camera shake, 0..~1.5. */
@@ -63,6 +65,10 @@ public:
 	/** Red edge flash pointing at whatever hurt the player. */
 	void OnPlayerDamaged(const FVector& FromLocation, float Amount);
 	void ApplyUserSettings();
+
+	/** Console cheat for testing later levels: unlocks all three abilities. */
+	UFUNCTION(Exec)
+	void CIAllAbilities();
 
 protected:
 	virtual void BeginPlay() override;
@@ -92,6 +98,11 @@ private:
 	void OnSlot3();
 	void OnSlot4();
 	void OnSlot5();
+	void OnAbility1();
+	void OnAbility2();
+	void OnAbility3();
+	void UseAbility(int32 Index);
+	void ApplyCarriedState();
 	void SelectSlot(int32 Index);
 
 	UPROPERTY(Transient)
@@ -117,6 +128,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInputAction>> AbilityActions;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCIEndScreenWidget> EndScreen;

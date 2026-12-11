@@ -93,6 +93,23 @@ void ACIProjectile::Launch(const FVector& Direction, float Speed, float InDirect
 	Movement->Velocity = Direction.GetSafeNormal() * Speed;
 }
 
+void ACIProjectile::SetHoming(USceneComponent* Target, float Acceleration)
+{
+	if (!Target)
+	{
+		return;
+	}
+	Movement->bIsHomingProjectile = true;
+	Movement->HomingTargetComponent = Target;
+	Movement->HomingAccelerationMagnitude = Acceleration;
+}
+
+void ACIProjectile::SetGravity(float Scale)
+{
+	Movement->ProjectileGravityScale = Scale;
+	Movement->bRotationFollowsVelocity = true;
+}
+
 void ACIProjectile::SetLook(const TArray<UTexture2D*>& InFrames, const TArray<UTexture2D*>& InBurstFrames, FLinearColor InColor, float InSize)
 {
 	if (InFrames.Num() > 0)

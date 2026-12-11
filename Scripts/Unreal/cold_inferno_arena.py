@@ -132,7 +132,7 @@ BOSS = ("T_Boss_Sheet", (64, 96),
          "Summon": (4, 2, 4, 1), "Pain": (5, 1, 4, 1), "Death": (6, 5, 6, 2)},
         dict(max_health=3200.0, max_minions=8, body_scale=5.0, hover_height=70.0, auto_hitbox=False, collision_radius=75.0, collision_half_height=250.0,
              use_shot_box=True, shot_box_width=220.0, shot_box_bottom=80.0, shot_box_top=545.0,
-             guaranteed_drops=[P.BIG_HEALTH, P.BIG_ARMOR, P.CELLS, P.SHELLS],
+             guaranteed_drops=[P.ABILITY_NOVA, P.BIG_HEALTH, P.BIG_ARMOR, P.CELLS, P.SHELLS],
              freeze_resistance=0.3, minion_types=["Kosucu", "Yarasa", "Yarasa", "Kultist"]))
 
 
@@ -448,10 +448,9 @@ def build_gameplay(classes):
     E = ORIGINAL_ENEMY
     director = ACT.spawn_actor_from_class(unreal.CIArenaDirector, unreal.Vector(0, 0, 300), unreal.Rotator())
     director.set_editor_property("waves", [
-        "Kultist:5, Kosucu:3",
-        "PasRahibi:2, Kultist:5, Kosucu:4",
-        "PasDevi:1, PasRahibi:1, Kosucu:5, Kultist:4",
-        "PasDevi:2, PasRahibi:2, Kosucu:5, Kultist:4",
+        "Kultist:6, Kosucu:4",
+        "PasRahibi:2, Kultist:6, Kosucu:5",
+        "PasDevi:2, PasRahibi:1, Kosucu:6, Kultist:5",
     ])
     director.set_editor_property("finish_message", "ARENA TEM\u0130ZLEND\u0130! Sunaktaki portala gir.")
     director.set_editor_property("first_wave_delay", 7.0)
@@ -669,11 +668,10 @@ def castle_gameplay(classes, director1):
     E = ORIGINAL_ENEMY
     director2 = ACT.spawn_actor_from_class(unreal.CIArenaDirector, unreal.Vector(*C(0, 0, 300)), unreal.Rotator())
     director2.set_editor_property("waves", [
-        "Kultist:5, Kosucu:4",
-        "PasRahibi:2, Kosucu:5, Kultist:3",
-        "PasDevi:2, Kultist:5, Kosucu:4",
-        "PasRahibi:2, PasDevi:1, Kosucu:6, Kultist:4",
-        "PasDevi:2, PasRahibi:2, Kosucu:4",
+        "Kultist:6, Kosucu:4",
+        "PasRahibi:2, Kosucu:6, Kultist:4",
+        "PasDevi:2, Kultist:6, Kosucu:4",
+        "PasDevi:2, PasRahibi:2, Kosucu:5",
     ])
     director2.set_editor_property("auto_start", False)
     director2.set_editor_property("first_wave_delay", 6.0)
@@ -839,8 +837,8 @@ def build_tower(classes):
     boss_point = ACT.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*T(400, -400, f[3] + 450)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
     place(boss_point, "Kule_Boss_Dogma", "Oynanis").set_folder_path(folder)
     victory = ACT.spawn_actor_from_class(unreal.CIPortal, unreal.Vector(*T(200, -200, f[3] + 220)), unreal.Rotator())
-    victory.set_editor_property("victory_portal", True)
-    victory.set_editor_property("open_message", unreal.Text("Kale fethedildi! Portaldan ayrıl."))
+    victory.set_editor_property("level_to_open", "/Game/ColdInferno/Maps/MAP_04_Sehir")
+    victory.set_editor_property("open_message", unreal.Text("SO\u011eUK KARD\u0130NAL D\u00dc\u015eT\u00dc!  Buz Novas\u0131'n\u0131 al [Q], sonra portala gir."))
     place(victory, "Portal_Zafer", "Oynanis").set_folder_path(folder)
 
     waves = [
@@ -850,7 +848,7 @@ def build_tower(classes):
         ["Boss:1, Yarasa:6, Kosucu:2"],
     ]
     names = ["KULE ÇEVRESİ TEMİZ! Rampadan yukarı.", "İKİNCİ KAT TEMİZ! Mavi kapıyı aç.",
-             "ÜÇÜNCÜ KAT TEMİZ! Kırmızı kapı zirveye çıkıyor.", "SOĞUK KARDİNAL DÜŞTÜ! KALE FETHEDİLDİ!"]
+             "ÜÇÜNCÜ KAT TEMİZ! Kırmızı kapı zirveye çıkıyor.", "SOĞUK KARDİNAL DÜŞTÜ!"]
     spots = [(1500, 1500), (1500, -1300), (-1500, 1500), (-1500, -1300), (0, 1500), (1500, 0), (-1500, 0), (0, -1400), (1000, 1000), (-1000, -1000)]
     directors = []
     for k in range(4):
