@@ -52,6 +52,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Portal")
 	void Activate();
 
+	/** Sends the player through as if they had stepped in (chapter select). */
+	void SendPlayer(APawn* Pawn) { bUsed = true; TeleportPlayer(Pawn, false); }
+
 	/** Forget the checkpoint (new game from the main menu). */
 	static void ClearCheckpoint();
 

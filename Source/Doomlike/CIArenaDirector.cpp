@@ -1,4 +1,5 @@
 #include "CIArenaDirector.h"
+#include "CILoc.h"
 #include "CIAssets.h"
 #include "CIEnemy.h"
 #include "CIBoss.h"
@@ -137,7 +138,7 @@ void ACIArenaDirector::RescueStragglers(const TArray<AActor*>& Remaining)
 		}
 		Enemy->WakeUp();
 	}
-	Announce(FString::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d  \u00B7  sana do\u011Fru geliyorlar"), Remaining.Num()));
+	Announce(CILoc::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d  \u00B7  sana do\u011Fru geliyorlar"), Remaining.Num()));
 }
 
 void ACIArenaDirector::Resupply()
@@ -228,7 +229,7 @@ void ACIArenaDirector::StartWave(int32 Index)
 	NextSpawnTime = GetWorld()->GetTimeSeconds();
 	if (!bBossWave)
 	{
-		Announce(FString::Printf(TEXT("DALGA %d / %d"), Index + 1, Waves.Num()));
+		Announce(CILoc::Printf(TEXT("DALGA %d / %d"), Index + 1, Waves.Num()));
 	}
 }
 
@@ -279,7 +280,7 @@ void ACIArenaDirector::SpawnNext()
 	{
 		Bosses.Add(Boss);
 		bBossSeen = true;
-		Announce(FString::Printf(TEXT("%s UYANDI!"), *Boss->BossName.ToString()));
+		Announce(CILoc::Printf(TEXT("%s UYANDI!"), *CILoc::Tr(Boss->BossName.ToString())));
 	}
 	if (APawn* Pawn = Cast<APawn>(Spawned))
 	{
@@ -373,7 +374,7 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 			LastProgressTime = Now;
 			if (Remaining.Num() <= 3)
 			{
-				Announce(FString::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d"), Remaining.Num()));
+				Announce(CILoc::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d"), Remaining.Num()));
 			}
 		}
 		else if (Now - LastProgressTime > 18.0f && Remaining.Num() <= 5)
@@ -405,7 +406,7 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Pickup_Weapon")), 1.0f, 0.7f);
 		return;
 	}
-	Announce(FString::Printf(TEXT("DALGA %d TEM\u0130ZLEND\u0130  \u00B7  \u0130kmal geldi"), WaveIndex + 1));
+	Announce(CILoc::Printf(TEXT("DALGA %d TEM\u0130ZLEND\u0130  \u00B7  \u0130kmal geldi"), WaveIndex + 1));
 	Resupply();
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Pickup_Armor")), 1.0f, 0.8f);
 	WaveStartTime = Now + TimeBetweenWaves;

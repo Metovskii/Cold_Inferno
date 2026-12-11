@@ -1,8 +1,10 @@
 #include "CIPlayerController.h"
+#include "CILoc.h"
 #include "CIAbilityComponent.h"
 #include "CIRun.h"
 #include "CIEnemy.h"
 #include "CIPortal.h"
+#include "CIArenaDirector.h"
 #include "CIInteractable.h"
 #include "CIScores.h"
 #include "CIEnemy.h"
@@ -52,15 +54,19 @@ void ACIPlayerController::BeginPlay()
 	{
 		const FString Level = FCIRun::LevelName(this);
 		const bool bArrived = FCIRun::bTransition;
-		if (!bDeathReload && !bArrived)
+		if ((!bDeathReload && !bArrived) || FCIRun::bChapterStart)
 		{
-			// A fresh run: main menu "new game", play again, or Play in editor.
+			// A fresh run: main menu "new game" or chapter select, play again, or Play in editor.
 			RunKills = 0;
 			RunDeaths = 0;
 			RunStartTime = FPlatformTime::Seconds();
 			FoundSecrets.Reset();
-			FCIRun::Reset();
+			if (!bArrived)
+			{
+				FCIRun::Reset();
+			}
 		}
+		FCIRun::bChapterStart = false;
 		if (!FCIRun::VisitedLevels.Contains(Level))
 		{
 			FCIRun::VisitedLevels.Add(Level);
@@ -335,6 +341,29 @@ void ACIPlayerController::ApplyCarriedState()
 		return;
 	}
 	FCIRun::LevelEntry.Apply(MyPawn);
+
+	// Chapter select into the castle hall or the inner tower: go through that chapter's portal in MAP_Arena.
+	const int32 Jump = FCIRun::JumpChapter;
+	FCIRun::JumpChapter = 0;
+	if (Jump > 1)
+	{
+		const FName Tag(*FString::Printf(TEXT("CIChapter%d"), Jump));
+		for (TActorIterator<ACIPortal> It(GetWorld()); It; ++It)
+		{
+			if (It->ActorHasTag(Tag))
+			{
+				for (TActorIterator<ACIArenaDirector> D(GetWorld()); D; ++D)
+				{
+					if (D->bAutoStart)
+					{
+						D->StopArena();
+					}
+				}
+				It->SendPlayer(MyPawn);
+				break;
+			}
+		}
+	}
 }
 
 void ACIPlayerController::FoundSecret(FName InId)
@@ -346,7 +375,7 @@ void ACIPlayerController::FoundSecret(FName InId)
 	}
 	FoundSecrets.Add(Id);
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Secret_Found")), 1.0f, 1.0f);
-	ShowMessage(FText::FromString(FString::Printf(TEXT("G\u0130ZL\u0130 ALAN BULUNDU!  %d / %d"), FoundSecrets.Num(), FMath::Max(SecretsTotal, FoundSecrets.Num()))));
+	ShowMessage(FText::FromString(CILoc::Printf(TEXT("G\u0130ZL\u0130 ALAN BULUNDU!  %d / %d"), FoundSecrets.Num(), FMath::Max(SecretsTotal, FoundSecrets.Num()))));
 }
 
 void ACIPlayerController::AddShake(float Amount)
@@ -430,7 +459,7 @@ void ACIPlayerController::UpdateFocus()
 	}
 	if (Found != Focused.Get() && HUDWidget)
 	{
-		HUDWidget->SetPrompt(Found ? FText::FromString(FString::Printf(TEXT("[E]  %s"), *Found->Prompt.ToString())) : FText::GetEmpty());
+		HUDWidget->SetPrompt(Found ? FText::FromString(FString::Printf(TEXT("[E]  %s"), *CILoc::Tr(Found->Prompt.ToString()))) : FText::GetEmpty());
 	}
 	Focused = Found;
 }
@@ -722,7 +751,7 @@ void ACIPlayerController::ShowEndScreen(bool bVictory)
 		Entry.SecretsTotal = SecretsTotal;
 		Entry.Stars = int32(EndScreen->bStarSecrets) + int32(EndScreen->bStarNoDeath) + int32(EndScreen->bStarTime);
 		Entry.Difficulty = EndScreen->Difficulty;
-		EndScreen->Rank = UCIScores::Submit(Entry);
+		EndScreen->Rank = FCIRun::FirstChapter <= 1 ? UCIScores::Submit(Entry) : 0;
 	}
 	EndScreen->AddToViewport(80);
 	if (bVictory)

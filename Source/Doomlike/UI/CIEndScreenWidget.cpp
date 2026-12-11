@@ -1,4 +1,5 @@
 #include "UI/CIEndScreenWidget.h"
+#include "CILoc.h"
 #include "CIPlayerController.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -45,18 +46,18 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 
 	const FText Title = FText::FromString(bVictory ? TEXT("ZAFER!") : TEXT("\u00D6LD\u00DCN"));
 	const FText Sub = FText::FromString(bVictory
-		? TEXT("So\u011Fuk Kardinal yok edildi. Kale senin.")
+		? TEXT("K\u0131\u015F Kral\u0131 d\u00FC\u015Ft\u00FC. Kale senin.")
 		: TEXT("Buz cehennemi bir kurban daha ald\u0131..."));
 	AddCentered(MakeText(Title, 72, bVictory ? CIColors::Gold() : FLinearColor(0.95f, 0.15f, 0.15f)), 6.0f);
 	AddCentered(MakeText(Sub, 22, CIColors::Ice(), false), 26.0f);
 
 	const int32 Minutes = FMath::FloorToInt(Seconds / 60.0f);
 	const int32 Secs = FMath::FloorToInt(Seconds) % 60;
-	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("S\u00FCre  %02d:%02d"), Minutes, Secs)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("\u00D6ld\u00FCr\u00FClen d\u00FC\u015Fman  %d"), Kills)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("\u00D6l\u00FCm  %d"), Deaths)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::FromString(FString::Printf(TEXT("Gizli alan  %d / %d"), Secrets, SecretsTotal)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::Format(FText::FromString(TEXT("Zorluk  {0}")), UCIGameSettings::DifficultyName(Difficulty)), 24, CIColors::Cyan(), false), 18.0f);
+	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("S\u00FCre  %02d:%02d"), Minutes, Secs)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("\u00D6ld\u00FCr\u00FClen d\u00FC\u015Fman  %d"), Kills)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("\u00D6l\u00FCm  %d"), Deaths)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("Gizli alan  %d / %d"), Secrets, SecretsTotal)), 24, CIColors::Cyan(), false), 6.0f);
+	AddCentered(MakeText(FText::Format(CILoc::T(TEXT("Zorluk  {0}")), UCIGameSettings::DifficultyName(Difficulty)), 24, CIColors::Cyan(), false), 18.0f);
 
 	if (bVictory)
 	{
@@ -82,7 +83,7 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 			if (UHorizontalBoxSlot* HS = Stars->AddChildToHorizontalBox(Column)) { HS->SetPadding(FMargin(18.0f, 0.0f)); }
 		}
 		AddCentered(Stars, 14.0f);
-		const FString RankText = Rank == 1 ? FString(TEXT("YEN\u0130 REKOR!")) : Rank > 0 ? FString::Printf(TEXT("En iyi s\u00FCrelerde %d. s\u0131ra"), Rank) : FString(TEXT("En iyi 5'e giremedi"));
+		const FString RankText = Rank == 1 ? FString(TEXT("YEN\u0130 REKOR!")) : Rank > 0 ? CILoc::Printf(TEXT("En iyi s\u00FCrelerde %d. s\u0131ra"), Rank) : FString(TEXT("En iyi 5'e giremedi"));
 		AddCentered(MakeText(FText::FromString(RankText), 26, Rank == 1 ? CIColors::Gold() : CIColors::Ice()), 26.0f);
 	}
 	else

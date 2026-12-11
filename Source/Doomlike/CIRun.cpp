@@ -11,6 +11,56 @@ FCIPlayerSnapshot FCIRun::Pending;
 FCIPlayerSnapshot FCIRun::LevelEntry;
 TSet<FString> FCIRun::VisitedLevels;
 int32 FCIRun::SecretsTotal = 0;
+int32 FCIRun::FirstChapter = 1;
+bool FCIRun::bChapterStart = false;
+int32 FCIRun::JumpChapter = 0;
+
+const TCHAR* FCIRun::ChapterMap(int32 Chapter)
+{
+	static const TCHAR* Maps[] = { TEXT("/Game/ColdInferno/Maps/MAP_04_Sehir"), TEXT("/Game/ColdInferno/Maps/MAP_05_Surlar"),
+		TEXT("/Game/ColdInferno/Maps/MAP_06_Meydan"), TEXT("/Game/ColdInferno/Maps/MAP_07_Mahzen"), TEXT("/Game/ColdInferno/Maps/MAP_08_Sarnic"),
+		TEXT("/Game/ColdInferno/Maps/MAP_09_Katedral"), TEXT("/Game/ColdInferno/Maps/MAP_10_Taht") };
+	return Chapter <= 3 ? FirstMap() : Maps[FMath::Clamp(Chapter, 4, NumChapters) - 4];
+}
+
+const TCHAR* FCIRun::ChapterName(int32 Chapter)
+{
+	static const TCHAR* Names[] = { TEXT("1 \u00B7 Buzlu \u00C7ukur"), TEXT("2 \u00B7 Kale Salonu"), TEXT("3 \u00B7 \u0130\u00E7 Kule"),
+		TEXT("4 \u00B7 Kale \u015Eehri"), TEXT("5 \u00B7 Donmu\u015F Surlar"), TEXT("6 \u00B7 Kraliyet Meydan\u0131"),
+		TEXT("7 \u00B7 Kemik Mahzenleri"), TEXT("8 \u00B7 Kara Su Sarn\u0131c\u0131"), TEXT("9 \u00B7 G\u00F6lge Katedrali"),
+		TEXT("10 \u00B7 K\u0131\u015F Kral\u0131n\u0131n Taht\u0131") };
+	return Names[FMath::Clamp(Chapter, 1, NumChapters) - 1];
+}
+
+void FCIRun::StartChapter(const UObject* WorldContext, int32 Chapter)
+{
+	Chapter = FMath::Clamp(Chapter, 1, NumChapters);
+	Reset();
+	FirstChapter = Chapter;
+	bChapterStart = true;
+	if (Chapter > 1)
+	{
+		// What a player would carry on arrival: weapons found so far, a fair amount of ammo, the bosses' abilities.
+		FCIPlayerSnapshot& Kit = Pending;
+		Kit.Owned = { true, Chapter >= 2, Chapter >= 3, Chapter >= 4, Chapter >= 7 };
+		Kit.Ammo.SetNumZeroed(static_cast<int32>(ECIAmmoType::Belt) + 1);
+		Kit.Ammo[static_cast<int32>(ECIAmmoType::Bullets)] = 80;
+		Kit.Ammo[static_cast<int32>(ECIAmmoType::Shells)] = Chapter >= 2 ? 24 : 0;
+		Kit.Ammo[static_cast<int32>(ECIAmmoType::Belt)] = Chapter >= 3 ? 160 : 0;
+		Kit.Ammo[static_cast<int32>(ECIAmmoType::Cells)] = Chapter >= 7 ? 160 : Chapter >= 4 ? 100 : 0;
+		Kit.Weapon = Chapter >= 4 ? 3 : Chapter >= 3 ? 2 : 1;
+		Kit.Health = 100.0f;
+		Kit.Armor = Chapter >= 7 ? 100.0f : Chapter >= 4 ? 50.0f : 0.0f;
+		Kit.bValid = true;
+		Kit.Level = FPackageName::GetShortName(ChapterMap(Chapter));
+		if (Chapter >= 4) { UnlockAbility(0); }
+		if (Chapter >= 7) { UnlockAbility(1); }
+		if (Chapter >= 10) { UnlockAbility(2); }
+		bTransition = true;
+		JumpChapter = Chapter <= 3 ? Chapter : 0;
+	}
+	UGameplayStatics::OpenLevel(WorldContext, FName(ChapterMap(Chapter)));
+}
 
 void FCIPlayerSnapshot::Capture(const APawn* Pawn)
 {
@@ -91,4 +141,6 @@ void FCIRun::Reset()
 	LevelEntry = FCIPlayerSnapshot();
 	VisitedLevels.Reset();
 	SecretsTotal = 0;
+	FirstChapter = 1;
+	JumpChapter = 0;
 }

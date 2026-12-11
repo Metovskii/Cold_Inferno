@@ -30,6 +30,10 @@ public:
 	UPROPERTY()
 	int32 Difficulty = 1;
 
+	/** 0 = Turkce, 1 = English, 2 = Espanol, 3 = Deutsch. */
+	UPROPERTY()
+	int32 Language = 0;
+
 	/** Incoming damage to the player. */
 	float DamageScale() const { static const float S[] = { 0.6f, 1.0f, 1.5f }; return S[FMath::Clamp(Difficulty, 0, 2)]; }
 	/** Enemy health. */

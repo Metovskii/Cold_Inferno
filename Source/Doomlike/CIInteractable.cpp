@@ -1,4 +1,5 @@
 #include "CIInteractable.h"
+#include "CILoc.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CIPlayerController.h"
@@ -504,7 +505,7 @@ float ACIShootSwitch::TakeDamage(float DamageAmount, FDamageEvent const& DamageE
 	{
 		if (PC)
 		{
-			PC->ShowMessage(FText::FromString(FString::Printf(TEXT("Bir r\u00FCn yand\u0131...  %d / %d"), Lit, Total)));
+			PC->ShowMessage(FText::FromString(CILoc::Printf(TEXT("Bir r\u00FCn yand\u0131...  %d / %d"), Lit, Total)));
 		}
 		return DamageAmount;
 	}

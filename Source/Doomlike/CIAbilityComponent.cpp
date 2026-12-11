@@ -1,4 +1,5 @@
 #include "CIAbilityComponent.h"
+#include "CILoc.h"
 #include "CIAssets.h"
 #include "CIBoss.h"
 #include "CIEnemy.h"
@@ -36,9 +37,9 @@ FText UCIAbilityComponent::AbilityName(int32 Index)
 {
 	switch (Index)
 	{
-	case 0: return FText::FromString(TEXT("BUZ NOVASI"));
-	case 1: return FText::FromString(TEXT("\u00C7I\u011E HUCUMU"));
-	case 2: return FText::FromString(TEXT("BUZ METEORU"));
+	case 0: return CILoc::T(TEXT("BUZ NOVASI"));
+	case 1: return CILoc::T(TEXT("\u00C7I\u011E H\u00DCCUMU"));
+	case 2: return CILoc::T(TEXT("BUZ METEORU"));
 	default: return FText::GetEmpty();
 	}
 }
@@ -88,7 +89,7 @@ bool UCIAbilityComponent::TryUse(int32 Index)
 	if (Remaining > 0.0f)
 	{
 		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Door_Locked")), 0.5f, 1.4f);
-		Say(FText::FromString(FString::Printf(TEXT("%s haz\u0131r de\u011Fil  \u00B7  %d sn"), *AbilityName(Index).ToString(), FMath::CeilToInt(Remaining))));
+		Say(FText::FromString(CILoc::Printf(TEXT("%s haz\u0131r de\u011Fil  \u00B7  %d sn"), *AbilityName(Index).ToString(), FMath::CeilToInt(Remaining))));
 		return false;
 	}
 	ReadyAt[Index] = FPlatformTime::Seconds() + Cooldown;
@@ -266,7 +267,7 @@ void UCIAbilityComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (bReady && !bWasReady[i] && FCIRun::HasAbility(i))
 		{
 			FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Ability_Ready")), 0.8f, 1.0f + 0.1f * i);
-			Say(FText::FromString(FString::Printf(TEXT("%s HAZIR  [%s]"), *AbilityName(i).ToString(), AbilityKey(i))));
+			Say(FText::FromString(CILoc::Printf(TEXT("%s HAZIR  [%s]"), *AbilityName(i).ToString(), AbilityKey(i))));
 		}
 		bWasReady[i] = bReady;
 	}

@@ -1,4 +1,5 @@
 #include "UI/CIHUDWidget.h"
+#include "CILoc.h"
 #include "CIAssets.h"
 #include "CIHealthComponent.h"
 #include "CIWeaponComponent.h"
@@ -159,7 +160,7 @@ void UCIHUDWidget::ShowMessage(const FText& Message)
 {
 	if (MessageText)
 	{
-		MessageText->SetText(Message);
+		MessageText->SetText(CILoc::T(Message));
 		MessageTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 	}
 }
@@ -168,7 +169,7 @@ void UCIHUDWidget::SetPrompt(const FText& Prompt)
 {
 	if (PromptText)
 	{
-		PromptText->SetText(Prompt);
+		PromptText->SetText(CILoc::T(Prompt));
 		PromptText->SetVisibility(Prompt.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 }
@@ -224,8 +225,8 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 	if (Health)
 	{
-		HealthText->SetText(FText::FromString(FString::Printf(TEXT("CAN %d"), FMath::CeilToInt(Health->Health))));
-		ArmorText->SetText(FText::FromString(FString::Printf(TEXT("ZIRH %d"), FMath::CeilToInt(Health->Armor))));
+		HealthText->SetText(FText::FromString(CILoc::Printf(TEXT("CAN %d"), FMath::CeilToInt(Health->Health))));
+		ArmorText->SetText(FText::FromString(CILoc::Printf(TEXT("ZIRH %d"), FMath::CeilToInt(Health->Armor))));
 		const float Flash = FMath::Clamp(0.45f - (Now - Health->GetLastDamageTime()) * 1.2f, 0.0f, 0.45f);
 		DamageFlash->SetBrushColor(FLinearColor(0.8f, 0.0f, 0.0f, Flash));
 	}
@@ -234,7 +235,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		if (const FCIWeaponDef* Def = Weapons->GetCurrentDef())
 		{
-			WeaponNameText->SetText(Def->DisplayName);
+			WeaponNameText->SetText(CILoc::T(Def->DisplayName));
 			AmmoText->SetText(Def->AmmoType == ECIAmmoType::None
 				? FText::FromString(TEXT("--"))
 				: FText::AsNumber(Weapons->GetAmmo(Def->AmmoType)));
@@ -284,7 +285,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		if (Boss)
 		{
 			const bool bShield = Boss->IsShielded();
-			BossNameText->SetText(bShield ? FText::FromString(Boss->BossName.ToString() + TEXT("   [KALKAN: Q \u00B7 F \u00B7 R]")) : Boss->BossName);
+			BossNameText->SetText(bShield ? FText::FromString(CILoc::Tr(Boss->BossName.ToString()) + CILoc::Tr(TEXT("   [KALKAN: Q \u00B7 F \u00B7 R]"))) : CILoc::T(Boss->BossName));
 			BossBar->SetPercent(Boss->GetHealthFraction());
 			const float Pulse = 0.5f + 0.5f * FMath::Sin(Now * 6.0f);
 			BossBar->SetFillColorAndOpacity(bShield ? FLinearColor(0.75f + 0.25f * Pulse, 0.95f, 1.0f)

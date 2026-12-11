@@ -199,3 +199,15 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 **Yetenekler (60 sn):** Q Buz Novası · F Çığ Hücumu · R Buz Meteoru. Kış Kralı'nın kalkanı yalnızca yeteneklerle kırılır. E = kullan. Test için konsolda `CIAllAbilities`.
 
 Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm başından devam edilir.
+
+## v0.9.1 — Bölüm seçimi ve diller
+
+- **Bölüm seç** (ana menü): 10 bölümden birinden başla. Bölüm 1–3 `MAP_Arena` içinde: 2 = kale salonu, 3 = iç kule
+  (portallar `CIChapter2` / `CIChapter3` etiketli). Her bölüm o noktaya uygun silah, cephane, zırh ve yetenekle başlar
+  (Nova 4+, Çığ Hücumu 7+, Meteor 10). Bölüm 1 dışından başlayan koşular rekor tablosuna yazılmaz.
+- **Dil** (ana menü düğmesi ve Ayarlar → Dil / Language): Türkçe, English, Español, Deutsch. Menüde değişince menü yeniden açılır.
+- Çeviriler `Tools/ColdInfernoUretici/loc_table.py` içinde (anahtar = Türkçe metin). Yeni metin eklersen tabloya satır ekle ve
+  `python Tools/ColdInfernoUretici/loc_table.py` çalıştır → `Source/Doomlike/CILocTable.inl` yeniden üretilir, sonra derle.
+  Kodda sabit metin `CILoc::T(TEXT("..."))`, biçimli metin `CILoc::Printf(TEXT("... %d"), ...)` ile yazılır; HUD mesajları ve
+  harita betiklerindeki mesajlar otomatik çevrilir.
+

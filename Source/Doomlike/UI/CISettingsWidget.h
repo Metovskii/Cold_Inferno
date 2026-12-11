@@ -34,6 +34,7 @@ protected:
 	UFUNCTION() void OnResolutionClicked();
 	UFUNCTION() void OnWindowModeClicked();
 	UFUNCTION() void OnQualityClicked();
+	UFUNCTION() void OnLanguageClicked();
 	UFUNCTION() void OnVSyncChanged(bool bIsChecked);
 	UFUNCTION() void OnApplyClicked();
 	UFUNCTION() void OnBackClicked();
@@ -50,6 +51,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ResolutionValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> WindowModeValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> QualityValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> LanguageValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatusText;
 
 	TArray<FIntPoint> Resolutions;

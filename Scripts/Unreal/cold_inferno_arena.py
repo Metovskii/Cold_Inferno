@@ -663,6 +663,7 @@ def castle_gameplay(classes, director1):
     final_portal.set_editor_property("director_to_start", tower_director)
     final_portal.set_editor_property("open_message", unreal.Text("Salon temizlendi! Portal İç Kule'ye açıldı."))
     final_portal.set_editor_property("arrival_message", unreal.Text("İÇ KULE  ·  Zirvede Soğuk Kardinal bekliyor"))
+    final_portal.set_editor_property("tags", [unreal.Name("CIChapter3")])  # chapter select: 3 = inner tower
     place(final_portal, "Portal_Cikis", "Oynanis").set_folder_path("Arena2/Oynanis")
 
     E = ORIGINAL_ENEMY
@@ -687,6 +688,7 @@ def castle_gameplay(classes, director1):
     portal.set_editor_property("destination", arrive)
     portal.set_editor_property("director_to_start", director2)
     portal.set_editor_property("arrival_message", unreal.Text("KALENİN GİRİŞ SALONU"))
+    portal.set_editor_property("tags", [unreal.Name("CIChapter2")])  # chapter select: 2 = castle hall
     place(portal, "Portal_Kale", "Oynanis")
     director1.set_editor_property("portal_to_open", portal)
 

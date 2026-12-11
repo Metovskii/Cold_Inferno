@@ -1,5 +1,9 @@
 #include "UI/CIMainMenuWidget.h"
+#include "CILoc.h"
 #include "CIScores.h"
+#include "CIRun.h"
+#include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
 #include "CIGameSettings.h"
 #include "CIAssets.h"
 #include "UI/CISettingsWidget.h"
@@ -116,27 +120,36 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	Place(Root, Buttons, FVector2D(0.5f, 0.62f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 
 	UButton* NewGame = nullptr;
+	UButton* ChaptersButton = nullptr;
+	UButton* LanguageButton = nullptr;
 	UButton* DifficultyButton = nullptr;
 	UButton* SettingsButton = nullptr;
 	UButton* Quit = nullptr;
 	USizeBox* DifficultyBox = MakeButton(FText::GetEmpty(), DifficultyButton);
+	USizeBox* LanguageBox = MakeButton(FText::GetEmpty(), LanguageButton);
 	for (USizeBox* Entry : { MakeButton(FText::FromString(TEXT("YEN\u0130 OYUN")), NewGame),
+		MakeButton(FText::FromString(TEXT("B\u00D6L\u00DCM SE\u00C7")), ChaptersButton),
 		DifficultyBox,
+		LanguageBox,
 		MakeButton(FText::FromString(TEXT("AYARLAR")), SettingsButton),
 		MakeButton(FText::FromString(TEXT("\u00C7IKI\u015E")), Quit) })
 	{
 		if (UVerticalBoxSlot* EntrySlot = Buttons->AddChildToVerticalBox(Entry))
 		{
 			EntrySlot->SetHorizontalAlignment(HAlign_Center);
-			EntrySlot->SetPadding(FMargin(0.0f, 8.0f));
+			EntrySlot->SetPadding(FMargin(0.0f, 5.0f));
 		}
 	}
 	NewGame->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnNewGameClicked);
 	DifficultyButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnDifficultyClicked);
+	ChaptersButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnChaptersClicked);
+	LanguageButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnLanguageClicked);
+	LanguageLabel = MakeText(FText::Format(CILoc::T(TEXT("D\u0130L: {0}")), CILoc::LanguageName(CILoc::Language())), 26, CIColors::Ice());
+	LanguageButton->SetContent(LanguageLabel);
 	DifficultyLabel = MakeText(FText::GetEmpty(), 26, CIColors::Ice());
 	DifficultyButton->SetContent(DifficultyLabel);
 	DifficultyHint = MakeText(FText::GetEmpty(), 16, CIColors::Dim(), false);
-	Buttons->InsertChildAt(2, DifficultyHint);
+	Buttons->InsertChildAt(3, DifficultyHint);
 	if (UVerticalBoxSlot* HintSlot = Cast<UVerticalBoxSlot>(DifficultyHint->Slot))
 	{
 		HintSlot->SetHorizontalAlignment(HAlign_Center);
@@ -163,7 +176,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 		for (int32 i = 0; i < Scores->Entries.Num(); ++i)
 		{
 			const FCIScoreEntry& E = Scores->Entries[i];
-			const FString Line = FString::Printf(TEXT("%d.  %s   %s   %-6s  Le\u015F:%d  Gizli:%d/%d"), i + 1, *UCIScores::FormatTime(E.Seconds),
+			const FString Line = CILoc::Printf(TEXT("%d.  %s   %s   %-6s  Le\u015F:%d  Gizli:%d/%d"), i + 1, *UCIScores::FormatTime(E.Seconds),
 				*FString::ChrN(E.Stars, TEXT('*')).RightPad(3), *UCIGameSettings::DifficultyName(E.Difficulty).ToString(), E.Kills, E.Secrets, E.SecretsTotal);
 			if (UVerticalBoxSlot* LineSlot = BoardBox->AddChildToVerticalBox(MakeText(FText::FromString(Line), 16, i == 0 ? CIColors::Ice() : CIColors::Cyan(), false)))
 			{
@@ -177,6 +190,8 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	Place(Root, MakeText(FText::FromString(TEXT("10 b\u00F6l\u00FCm  \u00B7  4 boss  \u00B7  3 yetenek  \u00B7  v0.9")), 16, CIColors::Dim(), false),
 		FVector2D(0.5f, 1.0f), FVector2D(0.5f, 1.0f), FVector2D(0.0f, -20.0f));
 
+	BuildChapterPanel(Root);
+
 	FadeIn = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	FadeIn->SetBrushColor(FLinearColor(0.0f, 0.0f, 0.0f, 1.0f));
 	FadeIn->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -187,6 +202,84 @@ void UCIMainMenuWidget::OnNewGameClicked()
 {
 	PlayClickSound();
 	UGameplayStatics::OpenLevel(this, FName(*GameMap));
+}
+
+void UCIMainMenuWidget::BuildChapterPanel(UCanvasPanel* Root)
+{
+	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Panel->SetBrushColor(CIColors::Panel());
+	Panel->SetPadding(FMargin(36.0f, 24.0f));
+	Place(Root, Panel, FVector2D(0.5f, 0.6f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	Panel->SetContent(Box);
+	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(MakeText(FText::FromString(TEXT("B\u00D6L\u00DCMLER")), 34, CIColors::Cyan())))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+	}
+	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(MakeText(FText::FromString(TEXT("Bir b\u00F6l\u00FCm se\u00E7. Silahlar ve yetenekler o noktaya g\u00F6re verilir.")), 16, CIColors::Dim(), false)))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 14.0f));
+	}
+	UUniformGridPanel* Grid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass());
+	Grid->SetSlotPadding(FMargin(8.0f, 5.0f));
+	Box->AddChildToVerticalBox(Grid);
+	static const FName Handlers[] = { GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter1), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter2),
+		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter3), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter4),
+		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter5), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter6),
+		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter7), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter8),
+		GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter9), GET_FUNCTION_NAME_CHECKED(UCIMainMenuWidget, OnChapter10) };
+	for (int32 i = 0; i < FCIRun::NumChapters; ++i)
+	{
+		UButton* Button = nullptr;
+		USizeBox* Entry = MakeButton(FText::FromString(FCIRun::ChapterName(i + 1)), Button, 420.0f, 20);
+		FScriptDelegate Delegate;
+		Delegate.BindUFunction(this, Handlers[i]);
+		Button->OnClicked.Add(Delegate);
+		Grid->AddChildToUniformGrid(Entry, i % 5, i / 5);
+	}
+	UButton* Back = nullptr;
+	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(MakeButton(FText::FromString(TEXT("GER\u0130")), Back, 260.0f, 24)))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetPadding(FMargin(0.0f, 16.0f, 0.0f, 0.0f));
+	}
+	Back->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnChaptersBack);
+	Panel->SetVisibility(ESlateVisibility::Collapsed);
+	ChapterPanel = Panel;
+}
+
+void UCIMainMenuWidget::OnChaptersClicked()
+{
+	PlayClickSound();
+	Buttons->SetVisibility(ESlateVisibility::Collapsed);
+	if (BoardPanel) { BoardPanel->SetVisibility(ESlateVisibility::Collapsed); }
+	ChapterPanel->SetVisibility(ESlateVisibility::Visible);
+}
+
+void UCIMainMenuWidget::OnChaptersBack()
+{
+	PlayClickSound();
+	ChapterPanel->SetVisibility(ESlateVisibility::Collapsed);
+	Buttons->SetVisibility(ESlateVisibility::Visible);
+	if (BoardPanel) { BoardPanel->SetVisibility(ESlateVisibility::Visible); }
+	SetKeyboardFocus();
+}
+
+void UCIMainMenuWidget::StartChapter(int32 Chapter)
+{
+	PlayClickSound();
+	FCIRun::StartChapter(this, Chapter);
+}
+
+void UCIMainMenuWidget::OnLanguageClicked()
+{
+	PlayClickSound();
+	UCIGameSettings* GameSettings = UCIGameSettings::Get();
+	GameSettings->Language = (GameSettings->Language + 1) % CILoc::NumLanguages;
+	GameSettings->Save();
+	// Every label is built in the language of the moment: rebuild the menu by reopening its level.
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }
 
 void UCIMainMenuWidget::OnSettingsClicked()
@@ -234,7 +327,7 @@ void UCIMainMenuWidget::RefreshDifficulty()
 	const int32 Level = UCIGameSettings::Get()->Difficulty;
 	if (DifficultyLabel)
 	{
-		DifficultyLabel->SetText(FText::Format(FText::FromString(TEXT("ZORLUK: {0}")), UCIGameSettings::DifficultyName(Level)));
+		DifficultyLabel->SetText(FText::Format(CILoc::T(TEXT("ZORLUK: {0}")), UCIGameSettings::DifficultyName(Level)));
 	}
 	if (DifficultyHint)
 	{
@@ -242,7 +335,7 @@ void UCIMainMenuWidget::RefreshDifficulty()
 			TEXT("D\u00FC\u015Fmanlar daha az vurur, ikmal bol."),
 			TEXT("Dengeli: tasarland\u0131\u011F\u0131 gibi."),
 			TEXT("D\u00FC\u015Fmanlar sert ve dayan\u0131kl\u0131, ikmal k\u0131t.") };
-		DifficultyHint->SetText(FText::FromString(Hints[FMath::Clamp(Level, 0, 2)]));
+		DifficultyHint->SetText(CILoc::T(Hints[FMath::Clamp(Level, 0, 2)]));
 	}
 }
 

@@ -1,4 +1,5 @@
 #include "UI/CIWidgetBase.h"
+#include "CILoc.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "Blueprint/WidgetTree.h"
@@ -25,7 +26,7 @@ TSharedRef<SWidget> UCIWidgetBase::RebuildWidget()
 UTextBlock* UCIWidgetBase::MakeText(const FText& Text, int32 Size, const FLinearColor& Color, bool bBold)
 {
 	UTextBlock* Block = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Block->SetText(Text);
+	Block->SetText(CILoc::T(Text));
 	Block->SetFont(CIAssets::Font(Size, bBold));
 	Block->SetColorAndOpacity(FSlateColor(Color));
 	Block->SetShadowOffset(FVector2D(2.0f, 2.0f));

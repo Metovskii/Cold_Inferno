@@ -38,6 +38,14 @@ struct DOOMLIKE_API FCIRun
 	/** First map of the campaign (new game, "play again"). */
 	static const TCHAR* FirstMap() { return TEXT("/Game/ColdInferno/Maps/MAP_Arena"); }
 
+	/** Chapter select: 10 chapters, 1-3 live in MAP_Arena (first arena, castle hall, inner tower). */
+	static constexpr int32 NumChapters = 10;
+	static const TCHAR* ChapterMap(int32 Chapter);
+	static const TCHAR* ChapterName(int32 Chapter);
+
+	/** New run that begins at Chapter, with the weapons, ammo and abilities a player would have there. */
+	static void StartChapter(const UObject* WorldContext, int32 Chapter);
+
 	/** Short level name of the world (MAP_04_Sehir). */
 	static FString LevelName(const UObject* WorldContext);
 
@@ -48,6 +56,12 @@ struct DOOMLIKE_API FCIRun
 	/** Levels whose secrets were already counted into the run total. */
 	static TSet<FString> VisitedLevels;
 	static int32 SecretsTotal;
+	/** Chapter the run started at (1 = whole campaign; only those runs go on the leaderboard). */
+	static int32 FirstChapter;
+	/** Set by StartChapter until the next level's player controller has reset the run counters. */
+	static bool bChapterStart;
+	/** Chapter 2 or 3: the controller sends the player through the MAP_Arena portal tagged CIChapter<N>. */
+	static int32 JumpChapter;
 
 	/** Fresh run (main menu "new game" or Play in editor without a transition). */
 	static void Reset();

@@ -1,4 +1,5 @@
 #include "CIGameSettings.h"
+#include "CILoc.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
@@ -68,8 +69,8 @@ FText UCIGameSettings::DifficultyName(int32 Level)
 {
 	switch (FMath::Clamp(Level, 0, 2))
 	{
-	case 0: return FText::FromString(TEXT("KOLAY"));
-	case 2: return FText::FromString(TEXT("KABUS"));
+	case 0: return CILoc::T(TEXT("KOLAY"));
+	case 2: return CILoc::T(TEXT("KABUS"));
 	default: return FText::FromString(TEXT("NORMAL"));
 	}
 }

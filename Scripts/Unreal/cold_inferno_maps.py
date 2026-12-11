@@ -1161,10 +1161,13 @@ def map07(k):
 
 
 def map08(k):
-    dark_atmo(k, fog=0.025, fog_col=(0.03, 0.05, 0.07))
+    dark_atmo(k, fog=0.018, fog_col=(0.04, 0.07, 0.09), exposure=(-0.3, 0.5, 0.9))
     for gx in range(-4500, 4600, 3000):
         for gy in range(-4500, 4600, 3000):
-            k.light(f"Sarnic_Isik_{gx}_{gy}", (gx, gy, 1200), (0.4, 0.6, 0.9), 9000, 2600)
+            k.light(f"Sarnic_Isik_{gx}_{gy}", (gx, gy, 1100), (0.45, 0.65, 0.95), 16000, 3200)
+    for gx in range(-6000, 6001, 1500):  # low fill along the walkways so the floor reads
+        k.light(f"Yol_Isik_{gx}", (gx, 0, 350), (0.35, 0.8, 0.85), 3500, 1200)
+        k.light(f"Yol_IsikY_{gx}", (0, gx, 350), (0.35, 0.8, 0.85), 3500, 1200)
     W, Dp = 6000.0, 400.0   # half size, water depth
     k.start((-W + 600, 0, 120), 0)
     # the cistern: black water below, stone walkways and pillar grid
@@ -1292,7 +1295,7 @@ def map09(k):
         k.crystal(loc)
     k.spawns("CISpawnK1", [(x, s * 2000, 120) for x in range(-5500, 5000, 1500) for s in (-1, 1)] + [(x, 0, 120) for x in (-3000, 0, 3000)])
     boss_point = k.target("Rahibe_Dogma", (L - 1200, 0, 600), 180)
-    exit_portal = k.portal("Portal_Cikis", (L - 1200, 0, 400), "MAP_10_Taht", message="G\u00d6LGE RAH\u0130BE YOK OLDU! Portal Ki\u015f Kral\u0131'n\u0131n taht\u0131na a\u00e7\u0131l\u0131yor.")
+    exit_portal = k.portal("Portal_Cikis", (L - 1200, 0, 400), "MAP_10_Taht", message="G\u00d6LGE RAH\u0130BE YOK OLDU! Portal K\u0131\u015f Kral\u0131'n\u0131n taht\u0131na a\u00e7\u0131l\u0131yor.")
     k.director("Katedral_Yonetici", (0, 0, 300), "CISpawnK1", [
         "Golge:8, Kultist:8, Yarasa:10",
         "PasRahibi:3, Golge:8, Bombaci:8",

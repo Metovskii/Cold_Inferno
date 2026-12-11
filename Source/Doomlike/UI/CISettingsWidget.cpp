@@ -1,4 +1,6 @@
 #include "UI/CISettingsWidget.h"
+#include "CILoc.h"
+#include "Kismet/GameplayStatics.h"
 #include "CIGameSettings.h"
 #include "CIPlayerController.h"
 #include "Blueprint/WidgetTree.h"
@@ -26,9 +28,9 @@ namespace
 	{
 		switch (Index)
 		{
-		case 0: return FText::FromString(TEXT("Tam ekran"));
-		case 1: return FText::FromString(TEXT("\u00C7er\u00E7evesiz pencere"));
-		default: return FText::FromString(TEXT("Pencere"));
+		case 0: return CILoc::T(TEXT("Tam ekran"));
+		case 1: return CILoc::T(TEXT("\u00C7er\u00E7evesiz pencere"));
+		default: return CILoc::T(TEXT("Pencere"));
 		}
 	}
 
@@ -36,10 +38,10 @@ namespace
 	{
 		switch (Level)
 		{
-		case 0: return FText::FromString(TEXT("D\u00FC\u015F\u00FCk"));
-		case 1: return FText::FromString(TEXT("Orta"));
-		case 2: return FText::FromString(TEXT("Y\u00FCksek"));
-		default: return FText::FromString(TEXT("Epik"));
+		case 0: return CILoc::T(TEXT("D\u00FC\u015F\u00FCk"));
+		case 1: return CILoc::T(TEXT("Orta"));
+		case 2: return CILoc::T(TEXT("Y\u00FCksek"));
+		default: return CILoc::T(TEXT("Epik"));
 		}
 	}
 
@@ -167,6 +169,8 @@ void UCISettingsWidget::BuildWidget(UCanvasPanel* Root)
 	WindowModeValue = Out;
 	AddCycleRow(Box, FText::FromString(TEXT("Grafik kalitesi")), Out)->OnClicked.AddDynamic(this, &UCISettingsWidget::OnQualityClicked);
 	QualityValue = Out;
+	AddCycleRow(Box, FText::FromString(TEXT("Dil / Language")), Out)->OnClicked.AddDynamic(this, &UCISettingsWidget::OnLanguageClicked);
+	LanguageValue = Out;
 
 	UHorizontalBox* VSyncRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToRow(VSyncRow, Sized(WidgetTree, MakeText(FText::FromString(TEXT("Dikey senkron (VSync)")), 22, CIColors::Ice(), false), 280.0f));
@@ -212,6 +216,7 @@ void UCISettingsWidget::RefreshLabels()
 	}
 	if (WindowModeValue) WindowModeValue->SetText(WindowModeName(WindowModeIndex));
 	if (QualityValue) QualityValue->SetText(QualityName(Quality));
+	if (LanguageValue) LanguageValue->SetText(CILoc::LanguageName(CILoc::Language()));
 }
 
 void UCISettingsWidget::OnMasterChanged(float Value) { UCIGameSettings::Get()->MasterVolume = Value; RefreshLabels(); }
@@ -243,6 +248,22 @@ void UCISettingsWidget::OnQualityClicked()
 	RefreshLabels();
 }
 
+void UCISettingsWidget::OnLanguageClicked()
+{
+	PlayClickSound();
+	UCIGameSettings* Settings = UCIGameSettings::Get();
+	Settings->Language = (Settings->Language + 1) % CILoc::NumLanguages;
+	Settings->Save();
+	const FString Level = UGameplayStatics::GetCurrentLevelName(this, true);
+	if (Level.Contains(TEXT("MainMenu")))
+	{
+		// The menu's labels are built once: reopen it in the new language.
+		UGameplayStatics::OpenLevel(this, FName(*Level));
+		return;
+	}
+	RefreshLabels();
+}
+
 void UCISettingsWidget::OnVSyncChanged(bool bIsChecked)
 {
 	bVSync = bIsChecked;
@@ -269,7 +290,7 @@ void UCISettingsWidget::OnApplyClicked()
 	}
 	if (StatusText)
 	{
-		StatusText->SetText(FText::FromString(TEXT("Ayarlar kaydedildi")));
+		StatusText->SetText(CILoc::T(TEXT("Ayarlar kaydedildi")));
 	}
 }
 

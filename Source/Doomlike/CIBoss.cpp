@@ -1,4 +1,5 @@
 #include "CIBoss.h"
+#include "CILoc.h"
 #include "PaperFlipbookComponent.h"
 #include "CIAbilityComponent.h"
 #include "CIProjectile.h"
@@ -133,7 +134,7 @@ void ACIBoss::SetShield(bool bOn)
 	if (bOn)
 	{
 		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Shield_Up")), 1.0f, 1.0f);
-		Say(FString::Printf(TEXT("%s KALKANINI KALDIRDI!  Sadece yetenekler k\u0131rar:  Q \u00B7 F \u00B7 R"), *BossName.ToString()));
+		Say(CILoc::Printf(TEXT("%s KALKANINI KALDIRDI!  Sadece yetenekler k\u0131rar:  Q \u00B7 F \u00B7 R"), *CILoc::Tr(BossName.ToString())));
 	}
 	else
 	{
@@ -526,7 +527,7 @@ void ACIBoss::Enrage()
 	AttackCooldown *= 0.6f;
 	WalkSpeed *= 1.3f;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
-	Say(FString::Printf(TEXT("%s \u00D6FKELEND\u0130!"), *BossName.ToString()));
+	Say(CILoc::Printf(TEXT("%s \u00D6FKELEND\u0130!"), *CILoc::Tr(BossName.ToString())));
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Boss_Roar")), 1.0f, 1.15f);
 	NextSummon = 0.0f;  // next attack is a summon
 }
@@ -578,7 +579,7 @@ void ACIBoss::Die()
 	bShield = false;
 	Super::Die();
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Boss_Death")), 1.0f, 1.0f);
-	Say(FString::Printf(TEXT("%s YOK ED\u0130LD\u0130!"), *BossName.ToString()));
+	Say(CILoc::Printf(TEXT("%s YOK ED\u0130LD\u0130!"), *CILoc::Tr(BossName.ToString())));
 	for (const TWeakObjectPtr<AActor>& M : Minions)
 	{
 		if (ACIEnemy* Minion = Cast<ACIEnemy>(M.Get()))
