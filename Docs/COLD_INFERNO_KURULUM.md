@@ -182,3 +182,20 @@ py "C:/Users/user/Documents/Unreal Projects/Doomlike/Scripts/Unreal/cold_inferno
 - **Pas Devi** ölünce 5 küçük can iksiri saçar.
 - **İç Kule (Arena 3)**: Kale salonunun son dalgasından sonra açılan portal. 4 kat, duvar boyu rampalar, ortada boşluk; her kat rampanın tepesinde başlar. Zirvede Soğuk Kardinal; yenince zafer portalı.
 - Haritayı yeniden kurmak: `py ".../Scripts/Unreal/cold_inferno_arena.py"`.
+
+## v0.9 — 10 bölüm, yetenekler, yeni bosslar
+
+**Yeni bilgisayara kurulum**
+1. Unreal Engine **5.3** (Epic Games Launcher) ve Visual Studio 2022 ("Game development with C++" iş yükü) kur.
+2. Repoyu klonla: `git clone https://github.com/Metovskii/Cold_Inferno.git`
+3. `Doomlike.uproject`'e çift tıkla → "Missing modules… rebuild?" → **Yes** (C++ derlenir).
+4. Editör açılınca alttaki konsola (Cmd) sırayla:
+   - `py "<proje>/Scripts/Unreal/cold_inferno_setup.py"` (materyaller, oyun modu — ilk kurulumda)
+   - `py "<proje>/Scripts/Unreal/cold_inferno_arena.py"` (1–3. bölümler, MAP_Arena)
+   - `py "<proje>/Scripts/Unreal/cold_inferno_maps.py"` (v0.9 varlıkları + MAP_04 … MAP_10; tek harita: sonuna ` 6` gibi numara ekle)
+
+**Bölümler:** 1 Buzlu Çukur (3 dalga) · 2 Kale Salonu (4) · 3 İç Kule (Soğuk Kardinal → Buz Novası) · 4 Kale Şehri (kar, Buz Bombacısı) · 5 Donmuş Surlar · 6 Kraliyet Meydanı (Kar Kolosu → Çığ Hücumu) · 7 Kemik Mahzenleri (karanlık, Gölge) · 8 Kara Su Sarnıcı · 9 Gölge Katedrali (Gölge Rahibe → Buz Meteoru) · 10 Kış Kralının Tahtı (uzun yol + sonsuz takviyeli arena).
+
+**Yetenekler (60 sn):** Q Buz Novası · F Çığ Hücumu · R Buz Meteoru. Kış Kralı'nın kalkanı yalnızca yeteneklerle kırılır. E = kullan. Test için konsolda `CIAllAbilities`.
+
+Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm başından devam edilir.
