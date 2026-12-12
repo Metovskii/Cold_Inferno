@@ -205,13 +205,13 @@ def title(L, w, h, s_, ty, size, tag, tsize, rng):
 
 TAG = "AN INFERNO OF ICE AWAITS"
 JOBS = {
-    "ColdInferno_Cover_1920x1080.png": (1920, 1080, dict(cx=0.5, cy=0.475, E=0.50, fog=0.62), (0.725, 0.165, TAG, 0.030)),
+    "ColdInferno_Cover_1920x1080.png": (1920, 1080, dict(cx=0.5, cy=0.475, E=0.50, fog=0.62), (0.75, 0.165, None, 0)),
     "ColdInferno_Cover_NoLogo_1920x1080.png": (1920, 1080, dict(cx=0.5, cy=0.52, E=0.56, fog=0.75), None),
     "ColdInferno_Capsule_920x430.png": (920, 430, dict(cx=0.5, cy=0.46, E=0.46, fog=0.55), (0.665, 0.24, None, 0)),
     "ColdInferno_Capsule_616x353.png": (616, 353, dict(cx=0.5, cy=0.46, E=0.46, fog=0.55), (0.665, 0.24, None, 0)),
     "ColdInferno_Header_460x215.png": (460, 215, dict(cx=0.5, cy=0.46, E=0.46, fog=0.55), (0.645, 0.26, None, 0)),
-    "ColdInferno_Cover_630x500.png": (630, 500, dict(cx=0.5, cy=0.43, E=0.44, fog=0.58), (0.71, 0.15, TAG, 0.025)),
-    "ColdInferno_Vertical_600x900.png": (600, 900, dict(cx=0.5, cy=0.42, E=0.42, fog=0.60, shards=60), (0.72, 0.105, TAG, 0.021)),
+    "ColdInferno_Cover_630x500.png": (630, 500, dict(cx=0.5, cy=0.43, E=0.44, fog=0.58), (0.72, 0.15, None, 0)),
+    "ColdInferno_Vertical_600x900.png": (600, 900, dict(cx=0.5, cy=0.50, E=0.31, fog=0.68, shards=60), (0.78, 0.105, None, 0)),
 }
 for name in (sys.argv[2:] or JOBS):
     w, h, lay, ti = JOBS[name]
