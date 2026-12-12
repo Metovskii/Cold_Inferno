@@ -172,9 +172,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	{
 		Place(Root, MakeText(FText::FromString(TEXT("COLD INFERNO")), 80, CIColors::Ice()), FVector2D(0.5f, 0.2f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 	}
-	PressHint = MakeText(FText::FromString(TEXT("Kalenin karl\u0131 surlar\u0131nda buz cehennemi bekliyor...")), 18, CIColors::Ice(), false);
-	PressHint->SetVisibility(ESlateVisibility::HitTestInvisible);
-	Place(Root, PressHint, FVector2D(0.5f, 0.33f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+	PressHint = nullptr;  // no tagline under the logo
 
 	Buttons = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Place(Root, Buttons, FVector2D(0.5f, 0.62f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
@@ -279,7 +277,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	SettingsButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnSettingsClicked);
 	Quit->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnQuitClicked);
 
-	Place(Root, MakeText(FText::FromString(TEXT("10 b\u00F6l\u00FCm  \u00B7  4 boss  \u00B7  3 yetenek  \u00B7  v0.9")), 16, CIColors::Dim(), false),
+	Place(Root, MakeText(FText::FromString(TEXT("v0.9.6")), 16, CIColors::Dim(), false),
 		FVector2D(0.5f, 1.0f), FVector2D(0.5f, 1.0f), FVector2D(0.0f, -20.0f));
 
 	FadeIn = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());

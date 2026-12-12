@@ -278,6 +278,10 @@ void ACIPlayerController::OnActorSpawned(AActor* Actor)
 void ACIPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	if (IsDemoMode() && IsLocalPlayerController())
+	{
+		TickDemo(DeltaTime);
+	}
 
 	// Camera shake: a decaying random wobble added on top of the view (aim is not affected).
 	if (APawn* MyPawn = GetPawn())

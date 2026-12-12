@@ -278,3 +278,10 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 - Plazma patlama efekti alan yarıçapının yarısına indirildi (büyük boyutta piksel deseni bozuluyordu).
 - **Mağaza:** `Marketing/Screenshots` aksiyonlu 8 görüntü + ana menü; `ColdInferno_Teaser.mp4` (30 sn,
   üretici `Tools/ColdInfernoUretici/v10/teaser10.py`).
+
+## v0.9.7 (derlenmedi) — Menü sadeleşti, trailer kaydedici
+
+- Ana menü altı yalnız sürüm (v0.9.6); başlıktaki alt yazı kaldırıldı.
+- `-CIDemo` trailer kaydedici (`Source/Doomlike/CIDemo.cpp`, `Tools/record_trailer.bat`), kurgu ve müzik:
+  `Tools/ColdInfernoUretici/v10/trailer/`. İngilizce kapanış görseli `Marketing/ColdInferno_KeyArt_EN_1920x1080.png`.
+- Not: bu sürüm laptop bağlantısı koptuğu için derlenmeden push'landı; ilk iş editörü derleyip hataları düzeltmek.

@@ -1,5 +1,6 @@
 #include "UI/CIHUDWidget.h"
 #include "CILoc.h"
+#include "CIPlayerController.h"
 #include "CIGameSettings.h"
 #include "Misc/App.h"
 #include "CIAssets.h"
@@ -302,7 +303,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (ChapterCard)
 	{
 		const float T = Now - ChapterCardTime;
-		ChapterCard->SetRenderOpacity(T < 0.0f ? 0.0f : FMath::Clamp(FMath::Min(T / 0.6f, (7.5f - T) / 1.2f), 0.0f, 1.0f));
+		ChapterCard->SetRenderOpacity(T < 0.0f || ACIPlayerController::IsDemoMode() ? 0.0f : FMath::Clamp(FMath::Min(T / 0.6f, (7.5f - T) / 1.2f), 0.0f, 1.0f));
 	}
 	const UCIWeaponComponent* Weapons = Pawn->FindComponentByClass<UCIWeaponComponent>();
 	const UCIHealthComponent* Health = Pawn->FindComponentByClass<UCIHealthComponent>();

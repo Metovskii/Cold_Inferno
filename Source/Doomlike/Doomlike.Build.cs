@@ -11,7 +11,7 @@ public class Doomlike : ModuleRules
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 			"UMG", "Slate", "SlateCore", "Paper2D",
-			"AIModule", "GameplayTasks", "NavigationSystem", "AssetRegistry"
+			"AIModule", "GameplayTasks", "NavigationSystem", "AssetRegistry", "ImageWrapper"
 		});
 	}
 }
