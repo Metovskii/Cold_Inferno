@@ -67,6 +67,12 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> SecretText;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> FpsText;
+
+	int32 FpsFrames = 0;
+	float FpsTime = 0.0f;
+
 	/** Chapter card shown for a few seconds when a chapter begins: name and its three goals. */
 	UPROPERTY(Transient)
 	TObjectPtr<class UWidget> ChapterCard;

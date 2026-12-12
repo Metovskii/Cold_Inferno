@@ -246,6 +246,7 @@ void UCISettingsWidget::BuildWidget(UCanvasPanel* Root)
 		AddCycle(Page, FText::FromString(TEXT("Ekran modu")), TEXT("OnWindowModePrev"), TEXT("OnWindowModeNext"), WindowModeValue);
 		AddCycle(Page, FText::FromString(TEXT("Grafik kalitesi")), TEXT("OnQualityPrev"), TEXT("OnQualityNext"), QualityValue);
 		AddCycle(Page, FText::FromString(TEXT("Dikey senkron (VSync)")), TEXT("OnVSyncToggle"), TEXT("OnVSyncToggle"), VSyncValue);
+		AddCycle(Page, FText::FromString(TEXT("FPS g\u00F6stergesi")), TEXT("OnFpsToggle"), TEXT("OnFpsToggle"), FpsValue);
 		Box->AddChildToVerticalBox(Page);
 	}
 	// --- TUSLAR
@@ -376,6 +377,7 @@ void UCISettingsWidget::RefreshLabels()
 	if (WindowModeValue) WindowModeValue->SetText(WindowModeName(WindowModeIndex));
 	if (QualityValue) QualityValue->SetText(QualityName(Quality));
 	if (VSyncValue) VSyncValue->SetText(CILoc::T(bVSync ? TEXT("A\u00E7\u0131k") : TEXT("Kapal\u0131")));
+	if (FpsValue) FpsValue->SetText(CILoc::T(Settings->bShowFPS ? TEXT("A\u00E7\u0131k") : TEXT("Kapal\u0131")));
 	for (int32 i = 0; i < KeyTexts.Num(); ++i)
 	{
 		if (i == RebindIndex)
@@ -425,6 +427,15 @@ void UCISettingsWidget::OnVSyncToggle()
 {
 	PlayClickSound();
 	bVSync = !bVSync;
+	RefreshLabels();
+}
+
+void UCISettingsWidget::OnFpsToggle()
+{
+	PlayClickSound();
+	UCIGameSettings* Settings = UCIGameSettings::Get();
+	Settings->bShowFPS = !Settings->bShowFPS;
+	Settings->Save();
 	RefreshLabels();
 }
 

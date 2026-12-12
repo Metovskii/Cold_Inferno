@@ -720,6 +720,54 @@ void ACIPlayerController::CIAllAbilities()
 	ShowMessage(FText::FromString(TEXT("T\u00FCm yetenekler a\u00E7\u0131ld\u0131 (test)")));
 }
 
+void ACIPlayerController::CIArm(int32 Weapon)
+{
+	if (UCIWeaponComponent* Weapons = GetPawn() ? GetPawn()->FindComponentByClass<UCIWeaponComponent>() : nullptr)
+	{
+		for (int32 i = 0; i < UCIWeaponComponent::NumWeapons; ++i)
+		{
+			Weapons->GiveWeapon(i, 999);
+		}
+		for (int32 i = 0; i < Weapons->Ammo.Num(); ++i)
+		{
+			Weapons->Ammo[i] = Weapons->MaxAmmo.IsValidIndex(i) ? Weapons->MaxAmmo[i] : 999;
+		}
+		Weapons->SelectWeapon(FMath::Clamp(Weapon, 0, UCIWeaponComponent::NumWeapons - 1));
+	}
+}
+
+void ACIPlayerController::CIFire(int32 bOn)
+{
+	if (UCIWeaponComponent* Weapons = GetPawn() ? GetPawn()->FindComponentByClass<UCIWeaponComponent>() : nullptr)
+	{
+		if (bOn != 0)
+		{
+			Weapons->StartFire();
+		}
+		else
+		{
+			Weapons->StopFire();
+		}
+	}
+}
+
+void ACIPlayerController::CISpawn(const FString& Name, float Dist, float Angle)
+{
+	const APawn* Walker = GetPawn();
+	const FString Path = FString::Printf(TEXT("/Game/ColdInferno/Enemies/BP_Enemy_%s.BP_Enemy_%s_C"), *Name, *Name);
+	UClass* EnemyClass = LoadClass<AActor>(nullptr, *Path);
+	if (!Walker || !EnemyClass)
+	{
+		return;
+	}
+	const float Yaw = GetControlRotation().Yaw + Angle;
+	const FVector Dir = FRotator(0.0f, Yaw, 0.0f).Vector();
+	const FVector Location = Walker->GetActorLocation() + Dir * Dist + FVector(0.0f, 0.0f, 60.0f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	GetWorld()->SpawnActor<AActor>(EnemyClass, Location, FRotator(0.0f, Yaw + 180.0f, 0.0f), Params);
+}
+
 void ACIPlayerController::UseAbility(int32 Index)
 {
 	if (bDead || IsPaused())

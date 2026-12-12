@@ -282,3 +282,4 @@
 { TEXT("Kapal\u0131"), TEXT("Off"), TEXT("No"), TEXT("Aus") },
 { TEXT("Bir tu\u015Fa bas..."), TEXT("Press a key..."), TEXT("Pulsa una tecla..."), TEXT("Taste dr\u00FCcken...") },
 { TEXT("BA\u015ELAMAK \u0130\u00C7\u0130N TIKLA"), TEXT("CLICK TO START"), TEXT("HAZ CLIC PARA EMPEZAR"), TEXT("KLICKEN ZUM STARTEN") },
+{ TEXT("FPS g\u00F6stergesi"), TEXT("FPS counter"), TEXT("Contador de FPS"), TEXT("FPS-Anzeige") },

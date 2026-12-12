@@ -46,6 +46,7 @@ protected:
 	UFUNCTION() void OnQualityPrev() { StepQuality(-1); }
 	UFUNCTION() void OnQualityNext() { StepQuality(1); }
 	UFUNCTION() void OnVSyncToggle();
+	UFUNCTION() void OnFpsToggle();
 	UFUNCTION() void OnApplyClicked();
 	UFUNCTION() void OnBackClicked();
 	UFUNCTION() void OnDefaultKeysClicked();
@@ -96,6 +97,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> WindowModeValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> QualityValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> VSyncValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> FpsValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatusText;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> KeyTexts;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> TabTexts;

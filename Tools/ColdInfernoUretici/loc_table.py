@@ -320,6 +320,7 @@ T = [
     ("Bir tuşa bas...", "Press a key...", "Pulsa una tecla...", "Taste drücken..."),
 
     ("BAŞLAMAK İÇİN TIKLA", "CLICK TO START", "HAZ CLIC PARA EMPEZAR", "KLICKEN ZUM STARTEN"),
+    ("FPS göstergesi", "FPS counter", "Contador de FPS", "FPS-Anzeige"),
 ]
 
 

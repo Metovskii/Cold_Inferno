@@ -42,6 +42,10 @@ public:
 	UPROPERTY()
 	float MusicVolume = 0.7f;
 
+	/** Small FPS counter in the HUD corner. */
+	UPROPERTY()
+	bool bShowFPS = false;
+
 	/** Rebound keys by binding id (see BindingId); missing ids use the default key. */
 	UPROPERTY()
 	TMap<FName, FKey> KeyBindings;

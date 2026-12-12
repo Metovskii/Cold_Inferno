@@ -207,7 +207,7 @@ void ACIProjectile::Explode(const FVector& Location, AActor* DirectTarget)
 	}
 	// Pull the burst back along the flight path so a hit on the player does not fill the camera.
 	const FVector FXLocation = Location - Movement->Velocity.GetSafeNormal() * 70.0f;
-	ACISpriteActor::SpawnFX(GetWorld(), FXLocation, Burst, 0.06f, FMath::Max(BurstSize, SplashRadius * 0.85f), BurstColor, 12000.0f);
+	ACISpriteActor::SpawnFX(GetWorld(), FXLocation, Burst, 0.06f, FMath::Max(BurstSize, SplashRadius * 0.5f), BurstColor, 12000.0f);
 	FCIAudio::PlayAt(this, FreezeSeconds > 0.0f ? CIAssets::Sound(TEXT("S_Ice_Shatter")) : ExplodeSound.Get(), Location);
 	ACIPlayerController::ShakeAt(this, Location, bPlayerShot ? 0.25f : 0.35f, 700.0f);
 	Destroy();
