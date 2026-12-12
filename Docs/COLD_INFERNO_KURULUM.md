@@ -249,3 +249,16 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 - **Çizimler:** `Tools/ColdInfernoUretici/v10/detail10.py` çevre dokularını, dekorları ve düşman sayfalarını iki kat
   çözünürlüğe çıkarır, ışık / gölge / doku ekler (kaynak: `v10/base`). Düşman hücreleri bu yüzden 2 kat, `body_scale` yarı.
 
+
+## v0.9.4 — Tam ekran düzeltmesi, plazma alan hasarı, başlangıç ekranı, menü müziği
+
+- **Tam ekran:** "Tam ekran" artık kenarlıksız tam ekran (masaüstü çözünürlüğü). Eski "özel tam ekran" ayarı kayıtlıysa
+  ana menü açılırken otomatik çevrilir. `DefaultEngine.ini` → `bAllowHighDPIInGameMode=True`; Windows ölçeklemesi
+  (%125/%150) yüzünden tıklama alanlarının aşağı kayması bitti.
+- **Silah hasarları (iyi silah daha sert vurur):** Tabanca 15 · Pompalı 8 saçma × 11 · Makineli 13 (0.085 sn) ·
+  Plazma 75 + **alan hasarı 80 / 480 yarıçap** (merkezden kenara %33'e düşer) · Kriyo topu 140 + alan 60 / 320.
+  Patlama efekti alan yarıçapına göre büyür.
+- **Başlangıç ekranı:** oyun açılınca "BAŞLAMAK İÇİN TIKLA" (tıklama veya herhangi bir tuş). Oturum başına bir kez.
+- **Ana menü müziği:** `S_Music_Menu` — uğuldayan kış rüzgarı, altında yumuşak Am pad, derin drone, uzak çanlar
+  (63 sn kesintisiz döngü). Üretici: `Tools/ColdInfernoUretici/v10/menumusic10.py`.
+- Sadece sesleri yeniden içe aktarmak için: `cold_inferno_maps.py` içindeki `import_audio()`.

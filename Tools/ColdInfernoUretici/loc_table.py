@@ -319,6 +319,7 @@ T = [
     ("Kapalı", "Off", "No", "Aus"),
     ("Bir tuşa bas...", "Press a key...", "Pulsa una tecla...", "Taste drücken..."),
 
+    ("BAŞLAMAK İÇİN TIKLA", "CLICK TO START", "HAZ CLIC PARA EMPEZAR", "KLICKEN ZUM STARTEN"),
 ]
 
 

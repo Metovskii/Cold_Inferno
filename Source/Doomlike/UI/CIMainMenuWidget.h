@@ -21,6 +21,22 @@ protected:
 	virtual void BuildWidget(UCanvasPanel* Root) override;
 	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual void NativeConstruct() override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+	/** Title screen ("click to start") before the menu, once per game session. */
+	void PressStart();
+	bool bWaitingStart = false;
+	float MenuShownTime = 0.0f;
+	static bool bTitleDone;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UTextBlock> StartPrompt;
+
+	/** Invisible full-screen layer that takes the "click to start" click. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UWidget> StartCatcher;
 
 	UFUNCTION() void OnNewGameClicked();
 	UFUNCTION() void OnSettingsClicked();

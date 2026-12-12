@@ -24,7 +24,8 @@
 
 namespace
 {
-	const EWindowMode::Type WindowModes[] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed };
+	// "Tam ekran" is borderless fullscreen: exclusive fullscreen at another resolution moved the menu's click areas.
+	const EWindowMode::Type WindowModes[] = { EWindowMode::WindowedFullscreen, EWindowMode::Windowed };
 	constexpr float LabelWidth = 330.0f;
 	constexpr float ControlWidth = 440.0f;
 
@@ -33,7 +34,6 @@ namespace
 		switch (Index)
 		{
 		case 0: return CILoc::T(TEXT("Tam ekran"));
-		case 1: return CILoc::T(TEXT("\u00C7er\u00E7evesiz pencere"));
 		default: return CILoc::T(TEXT("Pencere"));
 		}
 	}
@@ -182,7 +182,7 @@ void UCISettingsWidget::BuildWidget(UCanvasPanel* Root)
 			ResolutionIndex = Resolutions.Num() - 1;
 		}
 		const EWindowMode::Type Mode = User->GetFullscreenMode();
-		WindowModeIndex = Mode == EWindowMode::Fullscreen ? 0 : (Mode == EWindowMode::WindowedFullscreen ? 1 : 2);
+		WindowModeIndex = Mode == EWindowMode::Windowed ? 1 : 0;
 		const int32 Level = User->GetOverallScalabilityLevel();
 		Quality = Level < 0 ? 2 : FMath::Clamp(Level, 0, 3);
 		bVSync = User->IsVSyncEnabled();
@@ -410,7 +410,7 @@ void UCISettingsWidget::StepResolution(int32 Dir)
 void UCISettingsWidget::StepWindowMode(int32 Dir)
 {
 	PlayClickSound();
-	WindowModeIndex = (WindowModeIndex + Dir + 3) % 3;
+	WindowModeIndex = (WindowModeIndex + Dir + 2) % 2;
 	RefreshLabels();
 }
 
@@ -522,7 +522,11 @@ void UCISettingsWidget::OnApplyClicked()
 		{
 			User->SetScreenResolution(Resolutions[ResolutionIndex]);
 		}
-		User->SetFullscreenMode(WindowModes[FMath::Clamp(WindowModeIndex, 0, 2)]);
+		User->SetFullscreenMode(WindowModes[FMath::Clamp(WindowModeIndex, 0, 1)]);
+		if (WindowModeIndex == 0)
+		{
+			User->SetScreenResolution(User->GetDesktopResolution());  // borderless always fills the monitor
+		}
 		User->SetVSyncEnabled(bVSync);
 		User->SetOverallScalabilityLevel(Quality);
 		User->ApplySettings(false);

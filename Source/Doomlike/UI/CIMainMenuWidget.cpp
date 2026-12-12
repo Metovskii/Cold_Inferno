@@ -24,6 +24,64 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Framework/Application/SlateApplication.h"
 
+bool UCIMainMenuWidget::bTitleDone = false;
+
+void UCIMainMenuWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	// Soft wind-and-pad music on the title and the menu (volume from the settings).
+	FCIAudio::PlayMusic(this, CIAssets::Sound(TEXT("S_Music_Menu")), 3.0f);
+}
+
+FReply UCIMainMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bWaitingStart)
+	{
+		PressStart();
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+FReply UCIMainMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (bWaitingStart)
+	{
+		PressStart();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+void UCIMainMenuWidget::PressStart()
+{
+	if (!bWaitingStart || Time < 1.2f)
+	{
+		return;  // let the logo land first
+	}
+	bWaitingStart = false;
+	bTitleDone = true;
+	MenuShownTime = FMath::Max(0.0f, Time - 1.4f);  // the menu fades in right away
+	PlayClickSound();
+	if (StartPrompt)
+	{
+		StartPrompt->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (StartCatcher)
+	{
+		StartCatcher->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (Buttons)
+	{
+		Buttons->SetVisibility(ESlateVisibility::Visible);
+	}
+	if (BoardPanel)
+	{
+		BoardPanel->SetVisibility(ESlateVisibility::Visible);
+	}
+	SetKeyboardFocus();
+}
+
 void UCIMainMenuWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
@@ -178,6 +236,22 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	Board->SetPadding(FMargin(24.0f, 16.0f));
 	Place(Root, Board, FVector2D(1.0f, 0.62f), FVector2D(1.0f, 0.5f), FVector2D(-40.0f, 0.0f));
 	BoardPanel = Board;
+
+	// First start of the game: only the title and "click to start"; the menu comes after a click or a key.
+	bWaitingStart = !bTitleDone;
+	StartPrompt = MakeText(FText::FromString(TEXT("BA\u015ELAMAK \u0130\u00C7\u0130N TIKLA")), 30, CIColors::Ice());
+	StartPrompt->SetVisibility(bWaitingStart ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	Place(Root, StartPrompt, FVector2D(0.5f, 0.66f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+	if (bWaitingStart)
+	{
+		Buttons->SetVisibility(ESlateVisibility::Collapsed);
+		Board->SetVisibility(ESlateVisibility::Collapsed);
+		UBorder* Catcher = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Catcher->SetBrushColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+		Catcher->SetVisibility(ESlateVisibility::Visible);
+		Fill(Root, Catcher);
+		StartCatcher = Catcher;
+	}
 	UVerticalBox* BoardBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Board->SetContent(BoardBox);
 	BoardBox->AddChildToVerticalBox(MakeText(FText::FromString(TEXT("EN \u0130Y\u0130 S\u00DCRELER")), 22, CIColors::Gold()));
@@ -392,7 +466,12 @@ void UCIMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		const float Shine = 0.85f + 0.15f * FMath::Sin(Time * 2.2f);
 		LogoImage->SetColorAndOpacity(FLinearColor(Shine, 0.95f + 0.05f * Shine, 1.0f, 1.0f));
 	}
-	const float MenuIn = FMath::Clamp((Time - 1.5f) / 0.8f, 0.0f, 1.0f);
+	if (StartPrompt && bWaitingStart)
+	{
+		const float In = FMath::Clamp((Time - 1.6f) / 0.8f, 0.0f, 1.0f);
+		StartPrompt->SetRenderOpacity(In * (0.45f + 0.55f * FMath::Abs(FMath::Sin(Time * 2.2f))));
+	}
+	const float MenuIn = FMath::Clamp((Time - MenuShownTime - 1.5f) / 0.8f, 0.0f, 1.0f);
 	if (Buttons && (!Settings || !Settings->IsInViewport()))
 	{
 		Buttons->SetRenderOpacity(MenuIn);
@@ -400,7 +479,7 @@ void UCIMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	}
 	if (BoardPanel)
 	{
-		BoardPanel->SetRenderOpacity(FMath::Clamp((Time - 2.0f) / 0.8f, 0.0f, 1.0f));
+		BoardPanel->SetRenderOpacity(FMath::Clamp((Time - MenuShownTime - 2.0f) / 0.8f, 0.0f, 1.0f));
 	}
 	if (PressHint)
 	{

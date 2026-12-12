@@ -113,12 +113,12 @@ UCIWeaponComponent::UCIWeaponComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 
-	FCIWeaponDef Pistol = MakeWeapon(TEXT("Pistol"), TEXT("Tabanca"), ECIFireType::Hitscan, ECIAmmoType::Bullets, 14.0f, 0.32f, 3, 0.06f, TEXT("S_Pistol_Fire"));
+	FCIWeaponDef Pistol = MakeWeapon(TEXT("Pistol"), TEXT("Tabanca"), ECIFireType::Hitscan, ECIAmmoType::Bullets, 15.0f, 0.32f, 3, 0.06f, TEXT("S_Pistol_Fire"));
 	Pistol.SpreadDegrees = 0.8f;
 	Pistol.Range = 6000.0f;
 	Pistol.Kick = 0.3f;
 
-	FCIWeaponDef Shotgun = MakeWeapon(TEXT("Shotgun"), TEXT("Kesik Namlu"), ECIFireType::Hitscan, ECIAmmoType::Shells, 8.0f, 0.95f, 3, 0.09f, TEXT("S_Shotgun_Fire"));
+	FCIWeaponDef Shotgun = MakeWeapon(TEXT("Shotgun"), TEXT("Kesik Namlu"), ECIFireType::Hitscan, ECIAmmoType::Shells, 11.0f, 0.9f, 3, 0.09f, TEXT("S_Shotgun_Fire"));
 	Shotgun.Pellets = 8;
 	Shotgun.SpreadDegrees = 6.0f;
 	Shotgun.Range = 3000.0f;
@@ -126,21 +126,22 @@ UCIWeaponComponent::UCIWeaponComponent()
 	Shotgun.ExtraSound = TEXT("S_Shotgun_Pump");  // break-action reload click
 	Shotgun.ExtraSoundDelay = 0.45f;
 
-	FCIWeaponDef MachineGun = MakeWeapon(TEXT("MachineGun"), TEXT("Makineli"), ECIFireType::Hitscan, ECIAmmoType::Belt, 9.0f, 0.085f, 2, 0.04f, TEXT("S_MachineGun_Fire"));
+	FCIWeaponDef MachineGun = MakeWeapon(TEXT("MachineGun"), TEXT("Makineli"), ECIFireType::Hitscan, ECIAmmoType::Belt, 13.0f, 0.085f, 2, 0.04f, TEXT("S_MachineGun_Fire"));
 	MachineGun.SpreadDegrees = 2.2f;
 	MachineGun.Range = 5000.0f;
 	MachineGun.Kick = 0.25f;
 
-	FCIWeaponDef Plasma = MakeWeapon(TEXT("Plasma"), TEXT("Plazma Topu"), ECIFireType::Projectile, ECIAmmoType::Cells, 45.0f, 0.55f, 3, 0.08f, TEXT("S_Plasma_Fire"));
-	Plasma.SplashDamage = 40.0f;
-	Plasma.SplashRadius = 280.0f;
+	FCIWeaponDef Plasma = MakeWeapon(TEXT("Plasma"), TEXT("Plazma Topu"), ECIFireType::Projectile, ECIAmmoType::Cells, 75.0f, 0.5f, 3, 0.08f, TEXT("S_Plasma_Fire"));
+	// Area weapon: every shot bursts and hurts everything around the impact (full damage near the centre).
+	Plasma.SplashDamage = 80.0f;
+	Plasma.SplashRadius = 480.0f;
 	Plasma.ProjectileSpeed = 2600.0f;
 	Plasma.Kick = 0.6f;
 
-	FCIWeaponDef Cryo = MakeWeapon(TEXT("Cryo"), TEXT("Kriyo Topu"), ECIFireType::Projectile, ECIAmmoType::Cells, 60.0f, 1.0f, 3, 0.09f, TEXT("S_Cryo_Fire"));
+	FCIWeaponDef Cryo = MakeWeapon(TEXT("Cryo"), TEXT("Kriyo Topu"), ECIFireType::Projectile, ECIAmmoType::Cells, 140.0f, 1.0f, 3, 0.09f, TEXT("S_Cryo_Fire"));
 	Cryo.AmmoPerShot = 5;
-	Cryo.SplashDamage = 25.0f;
-	Cryo.SplashRadius = 200.0f;
+	Cryo.SplashDamage = 60.0f;
+	Cryo.SplashRadius = 320.0f;
 	Cryo.ProjectileSpeed = 3400.0f;
 	Cryo.FreezeSeconds = 2.5f;
 	Cryo.Kick = 1.0f;

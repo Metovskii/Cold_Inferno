@@ -1,6 +1,8 @@
 #include "CIMenuGameMode.h"
 #include "CIPortal.h"
 #include "CIProgress.h"
+#include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "UI/CIMainMenuWidget.h"
@@ -21,6 +23,17 @@ void ACIMenuGameMode::BeginPlay()
 	Super::BeginPlay();
 	ACIPortal::ClearCheckpoint();
 	UCISaveSlot::SetActive(nullptr);  // progress was saved when the player left the game
+	// Exclusive fullscreen (an old setting, or the launcher) puts the mouse off the buttons under display scaling:
+	// switch to borderless fullscreen at the desktop resolution.
+	if (UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		if (User->GetFullscreenMode() == EWindowMode::Fullscreen)
+		{
+			User->SetFullscreenMode(EWindowMode::WindowedFullscreen);
+			User->SetScreenResolution(User->GetDesktopResolution());
+			User->ApplySettings(false);
+		}
+	}
 	ShowMenu(GetWorld()->GetFirstPlayerController());
 }
 
