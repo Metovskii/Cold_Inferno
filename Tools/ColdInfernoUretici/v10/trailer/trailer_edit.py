@@ -121,7 +121,7 @@ def composite(frame, layer, scale, alpha_mul, dx=0, dy=0, cy=0.5):
     region = frame[fy0:fy1, fx0:fx1]
     region[:] = region * (1 - aa) + rgb[sub] * aa
 
-logo = cv2.resize(cv2.imread(ROOT + "/Marketing/ColdInferno_KeyArt_EN_1920x1080.png"), (W, H)).astype(np.float32)
+logo = cv2.resize(cv2.imread(ROOT + "/Marketing/ColdInferno_Cover_1920x1080.png"), (W, H)).astype(np.float32)
 yy, xx = np.mgrid[0:H, 0:W]
 vign = (1 - 0.45 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)).clip(0.35, 1)[..., None].astype(np.float32)
 rng = np.random.default_rng(3)

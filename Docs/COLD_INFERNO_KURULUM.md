@@ -283,5 +283,5 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 
 - Ana menü altı yalnız sürüm (v0.9.6); başlıktaki alt yazı kaldırıldı.
 - `-CIDemo` trailer kaydedici (`Source/Doomlike/CIDemo.cpp`, `Tools/record_trailer.bat`), kurgu ve müzik:
-  `Tools/ColdInfernoUretici/v10/trailer/`. İngilizce kapanış görseli `Marketing/ColdInferno_KeyArt_EN_1920x1080.png`.
+  `Tools/ColdInfernoUretici/v10/trailer/`. yeni kapak `Marketing/ColdInferno_Cover_1920x1080.png` (eski piksel kapaklar `Marketing/PixelArt/`).
 - Not: bu sürüm laptop bağlantısı koptuğu için derlenmeden push'landı; ilk iş editörü derleyip hataları düzeltmek.
