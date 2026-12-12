@@ -239,6 +239,15 @@ void UCIHUDWidget::ShowDeath()
 	}
 }
 
+static void SetTextIfChanged(UTextBlock* Block, const FText& Value)
+{
+	// Setting the same text every frame still invalidates the layout: only touch it when it changes.
+	if (Block && !Block->GetText().EqualTo(Value))
+	{
+		Block->SetText(Value);
+	}
+}
+
 void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
@@ -254,7 +263,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	const FCIChapterStats& Chapter = FCIRun::Stats;
 	if (SecretText)
 	{
-		SecretText->SetText(Chapter.SecretsTotal > 0
+		SetTextIfChanged(SecretText, Chapter.SecretsTotal > 0
 			? FText::FromString(CILoc::Printf(TEXT("G\u0130ZL\u0130  %d / %d"), Chapter.SecretsFound, Chapter.SecretsTotal))
 			: FText::GetEmpty());
 	}
@@ -263,10 +272,10 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		// A chapter has begun: its name and goals.
 		ShownChapterStart = Chapter.StartTime;
 		ChapterCardTime = Now;
-		ChapterTitle->SetText(FText::FromString(CILoc::Tr(FCIRun::ChapterName(Chapter.Chapter))));
+		SetTextIfChanged(ChapterTitle, FText::FromString(CILoc::Tr(FCIRun::ChapterName(Chapter.Chapter))));
 		for (int32 i = 0; i < GoalTexts.Num(); ++i)
 		{
-			GoalTexts[i]->SetText(FText::FromString(TEXT("\u2022  ") + CIProgress::MissionText(CIProgress::Mission(Chapter.Chapter, i)).ToString()));
+			SetTextIfChanged(GoalTexts[i], FText::FromString(TEXT("\u2022  ") + CIProgress::MissionText(CIProgress::Mission(Chapter.Chapter, i)).ToString()));
 		}
 	}
 	if (ChapterCard)
@@ -279,8 +288,8 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 	if (Health)
 	{
-		HealthText->SetText(FText::FromString(CILoc::Printf(TEXT("CAN %d"), FMath::CeilToInt(Health->Health))));
-		ArmorText->SetText(FText::FromString(CILoc::Printf(TEXT("ZIRH %d"), FMath::CeilToInt(Health->Armor))));
+		SetTextIfChanged(HealthText, FText::FromString(CILoc::Printf(TEXT("CAN %d"), FMath::CeilToInt(Health->Health))));
+		SetTextIfChanged(ArmorText, FText::FromString(CILoc::Printf(TEXT("ZIRH %d"), FMath::CeilToInt(Health->Armor))));
 		const float Flash = FMath::Clamp(0.45f - (Now - Health->GetLastDamageTime()) * 1.2f, 0.0f, 0.45f);
 		DamageFlash->SetBrushColor(FLinearColor(0.8f, 0.0f, 0.0f, Flash));
 	}
@@ -289,8 +298,8 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		if (const FCIWeaponDef* Def = Weapons->GetCurrentDef())
 		{
-			WeaponNameText->SetText(CILoc::T(Def->DisplayName));
-			AmmoText->SetText(Def->AmmoType == ECIAmmoType::None
+			SetTextIfChanged(WeaponNameText, CILoc::T(Def->DisplayName));
+			SetTextIfChanged(AmmoText, Def->AmmoType == ECIAmmoType::None
 				? FText::FromString(TEXT("--"))
 				: FText::AsNumber(Weapons->GetAmmo(Def->AmmoType)));
 		}
@@ -340,7 +349,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		if (Boss)
 		{
 			const bool bShield = Boss->IsShielded();
-			BossNameText->SetText(bShield ? FText::FromString(CILoc::Tr(Boss->BossName.ToString()) + CILoc::Tr(TEXT("   [KALKAN: Q \u00B7 F \u00B7 R]"))) : CILoc::T(Boss->BossName));
+			SetTextIfChanged(BossNameText, bShield ? FText::FromString(CILoc::Tr(Boss->BossName.ToString()) + CILoc::Tr(TEXT("   [KALKAN: Q \u00B7 F \u00B7 R]"))) : CILoc::T(Boss->BossName));
 			BossBar->SetPercent(Boss->GetHealthFraction());
 			const float Pulse = 0.5f + 0.5f * FMath::Sin(Now * 6.0f);
 			BossBar->SetFillColorAndOpacity(bShield ? FLinearColor(0.75f + 0.25f * Pulse, 0.95f, 1.0f)
@@ -364,7 +373,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			const bool bReady = Remaining <= 0.0f;
 			AbilityIcons[i]->SetRenderOpacity(bReady ? 1.0f : 0.3f);
 			AbilityIcons[i]->SetColorAndOpacity(bReady ? FLinearColor(1.0f, 1.0f, 1.0f, 0.85f + 0.15f * FMath::Sin(Now * 4.0f + i)) : FLinearColor(0.5f, 0.6f, 0.7f, 1.0f));
-			AbilityTexts[i]->SetText(FText::FromString(bReady ? UCIAbilityComponent::AbilityKey(i)
+			SetTextIfChanged(AbilityTexts[i], FText::FromString(bReady ? UCIAbilityComponent::AbilityKey(i)
 				: FString::Printf(TEXT("%s %d"), *UCIAbilityComponent::AbilityKey(i), FMath::CeilToInt(Remaining))));
 			AbilityTexts[i]->SetColorAndOpacity(FSlateColor(bReady ? CIColors::Cyan() : CIColors::Dim()));
 		}

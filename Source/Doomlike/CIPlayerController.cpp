@@ -1,4 +1,5 @@
 #include "CIPlayerController.h"
+#include "Components/PointLightComponent.h"
 #include "CILoc.h"
 #include "CIAbilityComponent.h"
 #include "CIRun.h"
@@ -76,6 +77,7 @@ void ACIPlayerController::BeginPlay()
 			}
 		}
 		FCIRun::bChapterStart = false;
+		LimitLightDistance();
 		CountChapterSecrets();
 		if (!FCIRun::VisitedLevels.Contains(Level))
 		{
@@ -1020,4 +1022,25 @@ void ACIPlayerController::ShowEndScreen(bool bVictory)
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(Mode);
 	SetShowMouseCursor(true);
+}
+
+void ACIPlayerController::LimitLightDistance()
+{
+	// Level lights placed by the map scripts have no draw distance: past ~6000 units they only cost frame time.
+	int32 Changed = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		TInlineComponentArray<UPointLightComponent*> Lights(*It);
+		for (UPointLightComponent* PointLight : Lights)
+		{
+			if (PointLight && PointLight->MaxDrawDistance <= 0.0f)
+			{
+				PointLight->MaxDrawDistance = FMath::Max(5000.0f, PointLight->AttenuationRadius * 3.0f);
+				PointLight->MaxDistanceFadeRange = 1000.0f;
+				PointLight->MarkRenderStateDirty();
+				++Changed;
+			}
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("ColdInferno: %d lights given a draw distance"), Changed);
 }

@@ -63,7 +63,7 @@ public:
 	float BlockRadius = 40.0f;
 
 	/** Re-applies frames, size and light after changing them at runtime. */
-	void Refresh() { SpriteMID = nullptr; ShownFrame = -1; SetupSprite(); }
+	void Refresh() { SpriteMID = nullptr; ShownFrame = -1; SetupSprite(); SetActorTickEnabled(true); }
 
 	/** Spawns a one-shot effect that plays once and removes itself. */
 	static ACISpriteActor* SpawnFX(UWorld* World, const FVector& Location, const TArray<UTexture2D*>& InFrames,

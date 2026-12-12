@@ -262,3 +262,8 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 - **Ana menü müziği:** `S_Music_Menu` — uğuldayan kış rüzgarı, altında yumuşak Am pad, derin drone, uzak çanlar
   (63 sn kesintisiz döngü). Üretici: `Tools/ColdInfernoUretici/v10/menumusic10.py`.
 - Sadece sesleri yeniden içe aktarmak için: `cold_inferno_maps.py` içindeki `import_audio()`.
+- **Performans:** harita ışıklarına çizim mesafesi (uzakta yumuşakça söner), titreyen ışıklar yalnız görünürken
+  güncellenir, dekor sprite'ları 30 Hz / durağansa hiç tick etmez, HUD yazıları yalnız değişince yenilenir.
+  Bölüm 4'te kare süresi 22.4 → 16.5 ms (ışık 144 → 5, çizim çağrısı 1010 → 306).
+- **Mağaza görselleri:** `Marketing/` (kapak, Steam/itch boyutları, ekran görüntüleri);
+  üretici `Tools/ColdInfernoUretici/v10/cover10.py`.

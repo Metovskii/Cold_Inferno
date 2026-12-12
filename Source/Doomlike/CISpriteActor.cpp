@@ -76,6 +76,15 @@ void ACISpriteActor::BeginPlay()
 	Elapsed = 0.0f;
 	ShownFrame = -1;
 	Seed = FMath::FRandRange(0.0f, 10.0f);
+	if (!bDestroyWhenFinished)
+	{
+		// Decor: animation frames are 0.1 s or slower, so 30 Hz is plenty; a still, unlit sprite needs no tick.
+		SetActorTickInterval(1.0f / 30.0f);
+		if (Frames.Num() <= 1 && LightIntensity <= 0.0f)
+		{
+			SetActorTickEnabled(false);
+		}
+	}
 	if (!SpriteMID)
 	{
 		SetupSprite();
@@ -115,6 +124,9 @@ void ACISpriteActor::SetupSprite()
 	Light->SetLightColor(LightColor);
 	Light->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? WorldSize * 0.7f : 0.0f));
 	Light->SetAttenuationRadius(LightRadius);
+	// Lights far from the player cost lighting and Lumen time for nothing: fade them out with distance.
+	Light->MaxDrawDistance = FMath::Max(3500.0f, LightRadius * 5.0f);
+	Light->MaxDistanceFadeRange = 900.0f;
 
 	if (bBlocking)
 	{
@@ -169,7 +181,8 @@ void ACISpriteActor::Tick(float DeltaSeconds)
 	}
 	ShowFrame(Index);
 
-	if (LightIntensity > 0.0f)
+	// Flickering changes the light every frame, which re-uploads it to the renderer: only do it when it can be seen.
+	if (LightIntensity > 0.0f && (bDestroyWhenFinished || WasRecentlyRendered(0.25f)))
 	{
 		const float Fade = bDestroyWhenFinished ? FMath::Clamp(1.0f - Elapsed / (FrameTime * Frames.Num()), 0.0f, 1.0f) : 1.0f;
 		const float Wobble = FMath::Sin(Elapsed * 13.0f + Seed) * FMath::Sin(Elapsed * 7.3f + Seed * 2.0f) * 0.6f
