@@ -86,7 +86,7 @@ def import_audio():
     for path in files:
         name = os.path.splitext(os.path.basename(path))[0]
         if EAL.does_asset_exist(f"{ROOT}/Audio/{name}") and not name.startswith(("S_Ability", "S_Meteor", "S_Bomber", "S_Shade", "S_Colossus",
-                                                                                    "S_Priestess", "S_King", "S_Shield", "S_Wall", "S_Clock", "S_Amb")):
+                                                                                    "S_Priestess", "S_King", "S_Shield", "S_Wall", "S_Clock", "S_Amb", "S_Music")):
             continue
         t = unreal.AssetImportTask()
         t.set_editor_property("filename", path)
@@ -100,7 +100,7 @@ def import_audio():
         name = os.path.splitext(os.path.basename(path))[0]
         wave = EAL.load_asset(f"{ROOT}/Audio/{name}")
         if wave:
-            wave.set_editor_property("looping", name.startswith(("S_Hum_", "S_Amb_")) or name == "S_Portal_Loop")
+            wave.set_editor_property("looping", name.startswith(("S_Hum_", "S_Amb_", "S_Music_")) or name == "S_Portal_Loop")
             EAL.save_loaded_asset(wave, False)
     log(f"{len(tasks)} yeni ses")
 
@@ -247,8 +247,12 @@ BOSSES = {
 }
 
 
+ART_X = 2  # v0.9.3: enemy sheets at twice the resolution (cells ART x bigger, body_scale ART x smaller)
+
+
 def build_enemies():
     for name, (sheet_name, (w, h), stats) in NEW_ENEMIES.items():
+        w, h = w * ART_X, h * ART_X
         sheet = EAL.load_asset(f"{ROOT}/Textures/Enemies/{sheet_name}")
         if not sheet:
             warn(f"{sheet_name} yok")
@@ -257,6 +261,7 @@ def build_enemies():
         books = {a: unreal.CIEditorTools.make_flipbook_from_sheet(sheet, folder, f"{name}_{a}", w, h, r, n, float(f), hold)
                  for a, (r, n, f, hold) in ENEMY_ROWS.items()}
         values = dict(stats)
+        values["body_scale"] = values["body_scale"] / ART_X
         for key, s in zip(("growl_override", "attack_override", "death_override"), values.pop("sounds", ())):
             if snd(s):
                 values[key] = snd(s)
@@ -268,9 +273,10 @@ def build_enemies():
             warn(f"{sheet_name} yok")
             continue
         folder = f"{ENEMY_DIR}/{name}"
-        books = {a: unreal.CIEditorTools.make_flipbook_from_sheet(sheet, folder, f"{name}_{a}", 64, 96, r, n, float(f), hold)
+        books = {a: unreal.CIEditorTools.make_flipbook_from_sheet(sheet, folder, f"{name}_{a}", 64 * ART_X, 96 * ART_X, r, n, float(f), hold)
                  for a, (r, n, f, hold) in BOSS_ROWS.items()}
         values = dict(stats)
+        values["body_scale"] = values["body_scale"] / ART_X
         values.update(walk_flipbook=books["Walk"], attack_flipbook=books["Attack"], ring_flipbook=books["Ring"],
                       slam_flipbook=books["Slam"], summon_flipbook=books["Summon"], pain_flipbook=books["Pain"], death_flipbook=books["Death"])
         set_defaults(make_blueprint(f"BP_Enemy_{name}", ENEMY_DIR, unreal.CIBoss), values)
@@ -358,6 +364,17 @@ class Kit:
         a = self.box(label, c, (L, thick, z1 - z0), mat, yaw=yaw, sub=sub)
         if cap:
             self.box(label + "_Kar", (c[0], c[1], z1 + 6), (L + 10, thick + 16, 12), cap, yaw=yaw, sub=sub)
+        if L >= 1500 and z1 - z0 >= 500:
+            # v0.9.3 detail: a stone plinth along the foot and pilasters every ~900 units break up the long flat faces
+            ux, uy = dx / L, dy / L
+            self.box(label + "_Kaide", (c[0], c[1], z0 + 35), (L, thick + 40, 70), mat, yaw=yaw, sub=sub + "/Detay")
+            n = int((L - 600) // 900)
+            for i in range(n + 1):
+                s = 300 + (L - 600) * (i / max(1, n))
+                px, py = p0[0] + ux * s, p0[1] + uy * s
+                self.box(f"{label}_Payanda{i}", (px, py, (z0 + z1) / 2), (90, thick + 50, z1 - z0), mat, yaw=yaw, sub=sub + "/Detay")
+                if cap:
+                    self.box(f"{label}_PayandaKar{i}", (px, py, z1 + 14), (110, thick + 66, 14), cap, yaw=yaw, sub=sub + "/Detay")
         return a
 
     def ramp(self, label, start, end, width, mat, sub="Geometri/Rampalar"):
@@ -715,8 +732,8 @@ def map04(k):
     scatter_city(k, -7600, -1300, -2600, 2600, 26, avoid=lambda x, y: abs(y) < 700)
     # secret 1 (D1): a faint rune on the chimney of the tall house; shooting it opens a timed door in the west wall
     k.box("Baca", (-3700, -3300, 1100), (120, 120, 500), "MI_Env_Wall_Stone_Frost", sub="Geometri/Evler")
-    cache_door = k.door("Gizli_Kapi_Pazar", (X0, -2600, 200), (300, 320, 400), "MI_Env_Wall_Stone_Frost", offset=(0, 0, -420), stay=12.0)
-    k.rune("Gizli_Run_Baca", (-3700, -3238, 1260), [cache_door], "Bat\u0131 surunda bir kap\u0131 a\u00e7\u0131ld\u0131...  12 saniye!")
+    cache_door = k.door("Gizli_Kapi_Pazar", (X0, -2600, 200), (300, 320, 400), "MI_Env_Wall_Stone_Frost", offset=(0, 0, -420))
+    k.rune("Gizli_Run_Baca", (-3700, -3238, 1260), [cache_door], "Bat\u0131 surunda bir kap\u0131 a\u00e7\u0131ld\u0131...")
     hollow(k, "Gizli_Oda_Pazar", X0 - 850, X0 - 150, -2900, -2300, 0, 500, "MI_Env_Wall_Stone", "MI_Env_Wood_Planks", opening=("E", -2600, 320, 400))
     k.pickup("BigArmor", (X0 - 500, -2700, 40)); k.pickup("Cells", (X0 - 500, -2480, 40))
     k.secret("Gizli_Alan_Pazar", (X0 - 500, -2600, 150), (300, 260, 140))
@@ -978,8 +995,8 @@ def map06(k):
     k.secret("Gizli_Alan_Saray", (H - 2100, 2000, 150), (300, 250, 120))
     k.light("Muhafiz_Isik", (H - 2100, 2000, 420), (1.0, 0.7, 0.4), 2000, 500)
     # secret 2: a rune under the north colonnade roof opens a loggia on the palace balcony for 10 s; a stair of crates leads up
-    loggia = k.door("Loca_Kapi", (H - 1850 - 100, -2320, 1650), (300, 40, 420), "MI_Env_Wall_Stone_Frost", offset=(0, 0, -440), stay=10.0)
-    k.rune("Revak_Run", (4300, 4800 - 140, 1150), [loggia], "Saray balkonunda bir loca a\u00e7\u0131ld\u0131...  10 saniye!", height=44)
+    loggia = k.door("Loca_Kapi", (H - 1850 - 100, -2320, 1650), (300, 40, 420), "MI_Env_Wall_Stone_Frost", offset=(0, 0, -440))
+    k.rune("Revak_Run", (4300, 4800 - 140, 1150), [loggia], "Saray balkonunda bir loca a\u00e7\u0131ld\u0131...", height=44)
     hollow(k, "Loca", H - 2400, H - 1800, -2300, -1700, 1440, 1900, "MI_Env_Wall_Stone", "MI_Env_Wood_Planks", opening=("S", H - 1950, 300, 420))
     for i in range(11):
         k.box(f"Balkon_Basamak_{i}", (H - 2050, -4700 + i * 170, 70 * (i + 1)), (300, 180, 140 * (i + 1)), "MI_Env_Wall_Stone_Frost", sub="Geometri/Gizli")
@@ -1006,8 +1023,9 @@ def map06(k):
 
 
 # ================================================================== dark maps
-def dark_atmo(k, ambient="S_Amb_Dark", fog=0.02, fog_col=(0.05, 0.04, 0.09), exposure=(-1.0, 0.5, 0.8)):
-    k.atmosphere(fog, fog_col, moon=None, exposure=exposure, vignette=0.6, ambient=ambient, saturation=0.85, sky_light=(0.5, (0.4, 0.35, 0.6)))
+def dark_atmo(k, ambient="S_Amb_Dark", fog=0.016, fog_col=(0.07, 0.06, 0.11), exposure=(-1.0, 0.7, 1.5)):
+    # dark, but readable: brighter auto exposure and a stronger sky light than v0.9 (maps 7-9)
+    k.atmosphere(fog, fog_col, moon=None, exposure=exposure, vignette=0.5, ambient=ambient, saturation=0.9, sky_light=(1.0, (0.45, 0.42, 0.65)))
 
 
 def torch(k, x, y, z, violet=False, power=5000):
@@ -1161,7 +1179,7 @@ def map07(k):
 
 
 def map08(k):
-    dark_atmo(k, fog=0.018, fog_col=(0.04, 0.07, 0.09), exposure=(-0.3, 0.5, 0.9))
+    dark_atmo(k, fog=0.014, fog_col=(0.05, 0.08, 0.1), exposure=(-0.3, 0.7, 1.6))
     for gx in range(-4500, 4600, 3000):
         for gy in range(-4500, 4600, 3000):
             k.light(f"Sarnic_Isik_{gx}_{gy}", (gx, gy, 1100), (0.45, 0.65, 0.95), 16000, 3200)
@@ -1233,7 +1251,7 @@ def map08(k):
 
 
 def map09(k):
-    dark_atmo(k, fog=0.02, fog_col=(0.06, 0.03, 0.09))
+    dark_atmo(k, fog=0.016, fog_col=(0.08, 0.05, 0.11))
     for gx in range(-6000, 6100, 2000):
         k.light(f"Nef_Isik_{gx}", (gx, 0, 1900), (0.6, 0.45, 1.0), 9000, 2800)
     L, Wd, Hh = 7000.0, 2600.0, 2400.0
@@ -1343,6 +1361,9 @@ def map10(k):
                     n += 1
             t += 600
     k.start((-15600, 0, 120), 0)
+    # the road's west end is a cliff edge: close it with a tall ice wall (and a low snow bank in front of it)
+    k.box("Kanyon_Bati_Duvar", (path[0][0] - W - 380, 0, 1400), (760, 2 * W + 1600, 2800), "MI_Env_Wall_Ice", sub="Geometri/Kanyon")
+    k.box("Kanyon_Bati_Kar", (path[0][0] - W + 60, 0, 40), (160, 2 * W, 80), "MI_Env_Snow_Cap", sub="Geometri/Kanyon")
     for i, (x, y) in enumerate(path[:-1]):
         k.decor("T_IcePillar", (x + 500, y + 600, 0), 420, light=5000, color=(0.6, 0.85, 1.0), radius=1600, flicker=0.05, block=40)
         k.decor("T_Stalagmite", (x - 500, y - 600, 0), 260, block=40)
@@ -1373,8 +1394,8 @@ def map10(k):
                       ("Belt", (-7000, 2000, 40)), ("Armor", (-6000, -2000, 40)), ("Health", (-4000, -2000, 40)), ("Cells", (-2500, -500, 40))]:
         k.pickup(name, loc)
     # road secret: a rune high on the canyon wall at the second turn opens an ice door into a side cave for 15 s
-    cave_door = k.door("Buz_Kapi", (-12000 - W - 300, 4000, 300), (600, 500, 600), "MI_Env_Wall_Ice", offset=(0, 0, -620), stay=15.0)
-    k.rune("Kanyon_Run", (-11300, 4000 + W + 10, 1500), [cave_door], "Kanyonda bir buz kap\u0131 eridi...  15 saniye!", height=48)
+    cave_door = k.door("Buz_Kapi", (-12000 - W - 300, 4000, 300), (600, 500, 600), "MI_Env_Wall_Ice", offset=(0, 0, -620))
+    k.rune("Kanyon_Run", (-11300, 4000 + W + 10, 1500), [cave_door], "Kanyonda bir buz kap\u0131 eridi...", height=48)
     k.slab("Magara_Zemin", -12000 - W - 1300, -12000 - W, 3500, 4500, 0, "MI_Env_Ice_Floor", thick=100)
     k.box("Magara_Tavan", (-12000 - W - 650, 4000, 640), (1300, 1000, 80), "MI_Env_Wall_Ice")
     for s in (-1, 1):

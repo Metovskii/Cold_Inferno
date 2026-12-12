@@ -36,6 +36,9 @@ public:
 	void GoToMainMenu();
 	void QuitToDesktop();
 	void ShowMessage(const FText& Message);
+
+	/** After a teleport: the fall guard must not pull the player back to where they were. */
+	void ForgetSafeSpot() { bHasSafeSpot = false; NextSafeSpotTime = 0.0f; }
 	/** Victory or death screen with restart / main menu buttons. */
 	void ShowEndScreen(bool bVictory);
 	/** Back to the last checkpoint (or the start) after dying. */
@@ -62,6 +65,8 @@ public:
 	static void ShakeAt(const UObject* WorldContext, const FVector& Location, float Strength, float Radius);
 	/** Hit marker (and kill sound) for the player's shots. */
 	static void ConfirmHit(const UObject* WorldContext, bool bKill);
+	/** A bullet hit an enemy's head: golden hit marker and a sharper click. */
+	static void NotifyHeadshot(const UObject* WorldContext);
 	/** Red edge flash pointing at whatever hurt the player. */
 	void OnPlayerDamaged(const FVector& FromLocation, float Amount);
 	void ApplyUserSettings();
@@ -86,10 +91,16 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void PlayerTick(float DeltaTime) override;
+	void GuardAgainstFalling();
+	FVector LastSafeSpot = FVector::ZeroVector;
+	bool bHasSafeSpot = false;
+	float NextSafeSpotTime = 0.0f;
 	virtual void UpdateRotation(float DeltaTime) override;
 
 private:
 	void BuildInput();
+	/** (Re)maps every action to the keys in the settings (also the legacy walk / look axes). */
+	void MapKeys();
 	void AttachEnemyAudio(AActor* Actor);
 	void OnActorSpawned(AActor* Actor);
 	void OnPlayerDied();

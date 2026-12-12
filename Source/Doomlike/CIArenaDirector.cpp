@@ -379,9 +379,11 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 				Announce(CILoc::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d"), Remaining.Num()));
 			}
 		}
-		else if (Now - LastProgressTime > 18.0f && Remaining.Num() <= 5)
+		else if (Now - LastProgressTime > (Remaining.Num() <= 5 ? 15.0f : 22.0f))
 		{
-			// Nothing died for a while: someone is stuck or hiding. Bring them back into the fight.
+			// Nothing died for a while: some are stuck (on a roof, behind a wall, outside the walls) or hiding.
+			// Bring them all back into the fight, however many there are.
+			Announce(CILoc::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d  \u00B7  sana do\u011Fru geliyorlar"), Remaining.Num()));
 			LastProgressTime = Now;
 			RescueStragglers(Remaining);
 		}

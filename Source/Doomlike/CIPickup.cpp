@@ -191,6 +191,25 @@ ACIPickup* ACIPickup::SpawnDrop(UWorld* World, ECIPickupType InType, const FVect
 		Pickup->Type = InType;
 		Pickup->Amount = InAmount;
 		Pickup->FinishSpawning(FTransform(Location));
+		// Loot falls to the floor below (pickups stand 40 above the ground, like the placed ones).
+		FHitResult Hit;
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(CIDropFloor), false, Pickup);
+		FCollisionObjectQueryParams Objects(ECC_WorldStatic);
+		const FVector From = Location + FVector(0.0f, 0.0f, 30.0f);
+		if (World->LineTraceSingleByObjectType(Hit, From, From - FVector(0.0f, 0.0f, 30000.0f), Objects, Query))
+		{
+			const float FloorZ = Hit.ImpactPoint.Z + 40.0f;
+			if (Location.Z > FloorZ + 15.0f)
+			{
+				Pickup->bFalling = true;
+				Pickup->FallFloorZ = FloorZ;
+				Pickup->FallSpeed = 0.0f;
+			}
+			else if (Location.Z < FloorZ - 15.0f && Location.Z > Hit.ImpactPoint.Z - 200.0f)
+			{
+				Pickup->SetActorLocation(FVector(Location.X, Location.Y, FloorZ));
+			}
+		}
 	}
 	return Pickup;
 }
@@ -233,6 +252,14 @@ ECIPickupType ACIPickup::RandomDropType(const UObject* WorldContext, int32& OutA
 void ACIPickup::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bFalling)
+	{
+		FallSpeed = FMath::Min(FallSpeed + 2600.0f * DeltaSeconds, 3000.0f);
+		FVector Loc = GetActorLocation();
+		Loc.Z = FMath::Max(FallFloorZ, Loc.Z - FallSpeed * DeltaSeconds);
+		SetActorLocation(Loc);
+		bFalling = Loc.Z > FallFloorZ;
+	}
 	Phase += DeltaSeconds * 3.0f;
 	FVector Loc = Sprite->GetRelativeLocation();
 	Loc.Z = BaseZ + FMath::Sin(Phase) * 6.0f;

@@ -283,6 +283,16 @@ protected:
 
 	/** The killing blow came from a player ability (chapter goals). */
 	bool bLastHitByAbility = false;
+
+	/** Damage multiplier for bullets that hit the head (top HeadShare of the hit box). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Combat")
+	float HeadshotMultiplier = 2.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Combat")
+	float HeadShare = 0.27f;
+
+	bool IsHeadHit(const FVector& Point) const;
+	float VisualHeight() const;
 	float StateTime = 0.0f;
 	float NextAttackTime = 0.0f;
 	float NextRepath = 0.0f;

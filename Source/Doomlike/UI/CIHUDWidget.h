@@ -24,6 +24,8 @@ public:
 	void SetPrompt(const FText& Prompt);
 	void SetKeys(bool bRed, bool bBlue);
 	void ShowHitMarker(bool bKill);
+	void ShowHeadshot();
+	float HeadshotTime = -10.0f;
 	/** RelativeYaw: 0 = attacker ahead, 90 = right, -90 = left, 180 = behind. */
 	void ShowDamageDirection(float RelativeYaw);
 

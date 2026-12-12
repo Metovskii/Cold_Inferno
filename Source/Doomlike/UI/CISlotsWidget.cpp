@@ -96,7 +96,7 @@ UWidget* UCISlotsWidget::MakeSlotCard(int32 Index)
 		Bind(B, *FString::Printf(TEXT("%s%d"), Prefix, Index));
 		if (OutLabel)
 		{
-			*OutLabel = Cast<UTextBlock>(B->GetChildAt(0));
+			*OutLabel = ButtonText(B);
 		}
 		AddCentered(Box, Entry, 8.0f);
 	};

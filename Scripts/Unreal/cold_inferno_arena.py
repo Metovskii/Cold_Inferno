@@ -153,8 +153,14 @@ def set_defaults(bp, values):
     EAL.save_loaded_asset(bp, False)
 
 
+# v0.9.3: the enemy sheets are drawn at twice the resolution (Tools/ColdInfernoUretici/v10/detail10.py):
+# cells are ART x bigger and body_scale ART x smaller, so the enemies keep their size in the world.
+ART_X = 2
+
+
 def build_enemies():
     for name, (sheet_name, (w, h), anims, stats) in ENEMIES.items():
+        w, h = w * ART_X, h * ART_X
         sheet = EAL.load_asset(f"{ROOT}/Textures/Enemies/{sheet_name}")
         if not sheet:
             warn(f"{sheet_name} bulunamadi")
@@ -164,6 +170,7 @@ def build_enemies():
         for anim, (row, frames, fps, hold) in anims.items():
             books[anim] = unreal.CIEditorTools.make_flipbook_from_sheet(sheet, folder, f"{name}_{anim}", w, h, row, frames, float(fps), hold)
         values = dict(stats)
+        values["body_scale"] = values["body_scale"] / ART_X
         sounds = values.pop("sounds", None)
         if sounds:
             for key, snd in zip(("growl_override", "attack_override", "death_override"), sounds):
@@ -174,12 +181,14 @@ def build_enemies():
                       pain_flipbook=books["Pain"], death_flipbook=books["Death"])
         set_defaults(make_blueprint(f"BP_Enemy_{name}", ENEMY_DIR, unreal.CIEnemy), values)
     sheet_name, (w, h), anims, stats = BOSS
+    w, h = w * ART_X, h * ART_X
     sheet = EAL.load_asset(f"{ROOT}/Textures/Enemies/{sheet_name}")
     if sheet:
         folder = f"{ENEMY_DIR}/Boss"
         books = {a: unreal.CIEditorTools.make_flipbook_from_sheet(sheet, folder, f"Boss_{a}", w, h, r, n, float(f), hold)
                  for a, (r, n, f, hold) in anims.items()}
         values = dict(stats)
+        values["body_scale"] = values["body_scale"] / ART_X
         values.update(walk_flipbook=books["Walk"], attack_flipbook=books["Attack"], ring_flipbook=books["Ring"],
                       slam_flipbook=books["Slam"], summon_flipbook=books["Summon"], pain_flipbook=books["Pain"],
                       death_flipbook=books["Death"])

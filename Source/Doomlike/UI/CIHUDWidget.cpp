@@ -206,6 +206,11 @@ void UCIHUDWidget::SetKeys(bool bRed, bool bBlue)
 	if (BlueKeyIcon) { BlueKeyIcon->SetVisibility(bBlue ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed); }
 }
 
+void UCIHUDWidget::ShowHeadshot()
+{
+	HeadshotTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+}
+
 void UCIHUDWidget::ShowHitMarker(bool bKill)
 {
 	HitMarkerTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
@@ -359,8 +364,8 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			const bool bReady = Remaining <= 0.0f;
 			AbilityIcons[i]->SetRenderOpacity(bReady ? 1.0f : 0.3f);
 			AbilityIcons[i]->SetColorAndOpacity(bReady ? FLinearColor(1.0f, 1.0f, 1.0f, 0.85f + 0.15f * FMath::Sin(Now * 4.0f + i)) : FLinearColor(0.5f, 0.6f, 0.7f, 1.0f));
-			AbilityTexts[i]->SetText(FText::FromString(bReady ? FString(UCIAbilityComponent::AbilityKey(i))
-				: FString::Printf(TEXT("%s %d"), UCIAbilityComponent::AbilityKey(i), FMath::CeilToInt(Remaining))));
+			AbilityTexts[i]->SetText(FText::FromString(bReady ? UCIAbilityComponent::AbilityKey(i)
+				: FString::Printf(TEXT("%s %d"), *UCIAbilityComponent::AbilityKey(i), FMath::CeilToInt(Remaining))));
 			AbilityTexts[i]->SetColorAndOpacity(FSlateColor(bReady ? CIColors::Cyan() : CIColors::Dim()));
 		}
 	}
@@ -375,8 +380,9 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		const float Age = Now - HitMarkerTime;
 		const float Life = bHitMarkerKill ? 0.35f : 0.15f;
 		HitMarker->SetRenderOpacity(Age < Life ? 1.0f - Age / Life : 0.0f);
-		HitMarker->SetColorAndOpacity(FSlateColor(bHitMarkerKill ? FLinearColor(1.0f, 0.25f, 0.2f) : FLinearColor::White));
-		HitMarker->SetRenderScale(FVector2D(bHitMarkerKill ? 1.5f : 1.0f));
+		const bool bHead = Now - HeadshotTime < 0.25f;
+		HitMarker->SetColorAndOpacity(FSlateColor(bHitMarkerKill ? FLinearColor(1.0f, 0.25f, 0.2f) : bHead ? FLinearColor(1.0f, 0.82f, 0.3f) : FLinearColor::White));
+		HitMarker->SetRenderScale(FVector2D(bHitMarkerKill ? 1.5f : bHead ? 1.3f : 1.0f));
 	}
 
 	const float MessageAge = Now - MessageTime;

@@ -4,6 +4,7 @@
 #include "CIGameSettings.h"
 #include "CIPlayerController.h"
 #include "CIRun.h"
+#include "UI/CIMenuSceneWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -64,8 +65,13 @@ UVerticalBox* UCIChapterReviewWidget::AddColumn(UHorizontalBox* Row, const TCHAR
 
 void UCIChapterReviewWidget::BuildWidget(UCanvasPanel* Root)
 {
+	// The title screen's animated winter scene behind the review, a little darkened for reading.
+	if (CIAssets::Texture(TEXT("UI"), TEXT("T_Menu_Sky")))
+	{
+		Fill(Root, WidgetTree->ConstructWidget<UCIMenuSceneWidget>(UCIMenuSceneWidget::StaticClass()));
+	}
 	UBorder* Dim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Dim->SetBrushColor(FLinearColor(0.0f, 0.02f, 0.05f, 0.82f));
+	Dim->SetBrushColor(FLinearColor(0.0f, 0.02f, 0.05f, CIAssets::Texture(TEXT("UI"), TEXT("T_Menu_Sky")) ? 0.38f : 0.82f));
 	Fill(Root, Dim);
 
 	UVerticalBox* Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());

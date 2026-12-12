@@ -53,6 +53,9 @@ protected:
 	/** Returns the sized wrapper to put in a layout; OutButton receives the button for click binding. */
 	USizeBox* MakeButton(const FText& Label, UButton*& OutButton, float Width = 380.0f, int32 FontSize = 26);
 
+	/** The label text of a button made by MakeButton. */
+	static UTextBlock* ButtonText(UButton* Button);
+
 	/** Framed panel (T_UI_Frame, or T_UI_FrameGold). */
 	UBorder* MakeFrame(bool bGold = false, FMargin InPadding = FMargin(32.0f, 24.0f));
 	/** Title on a ribbon (T_UI_Banner). */

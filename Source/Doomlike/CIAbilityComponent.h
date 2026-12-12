@@ -54,7 +54,8 @@ public:
 	bool IsInvulnerable() const;
 
 	static FText AbilityName(int32 Index);
-	static const TCHAR* AbilityKey(int32 Index);
+	/** The key the ability is bound to (settings), e.g. "Q". */
+	static FString AbilityKey(int32 Index);
 	static const TCHAR* AbilityIcon(int32 Index);
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;

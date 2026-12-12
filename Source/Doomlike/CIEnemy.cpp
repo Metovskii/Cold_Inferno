@@ -63,6 +63,20 @@ void ACIEnemy::OnConstruction(const FTransform& Transform)
 	UpdateSpritePlacement();
 }
 
+float ACIEnemy::VisualHeight() const
+{
+	// Height of the drawn body in the world (independent of the sheet's resolution).
+	if (WalkFlipbook)
+	{
+		const float H = WalkFlipbook->GetRenderBounds().BoxExtent.Z * 2.0f * BodyScale;
+		if (H > 1.0f)
+		{
+			return H;
+		}
+	}
+	return 48.0f * BodyScale;
+}
+
 void ACIEnemy::ApplyHitbox()
 {
 	float Radius = CollisionRadius;
@@ -591,6 +605,18 @@ void ACIEnemy::Freeze(float Seconds)
 	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Cryo_Hit")), GetActorLocation(), 1.0f, 1.0f);
 }
 
+bool ACIEnemy::IsHeadHit(const FVector& Point) const
+{
+	if (!ShotBox || Point.IsNearlyZero())
+	{
+		return false;
+	}
+	const FBoxSphereBounds Bounds = ShotBox->Bounds;
+	const float Top = Bounds.Origin.Z + Bounds.BoxExtent.Z;
+	const float Height = 2.0f * Bounds.BoxExtent.Z;
+	return Height > 1.0f && Point.Z >= Top - Height * HeadShare && Point.Z <= Top + 20.0f;
+}
+
 float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	// No friendly fire: enemy fireballs, stomps and boss rings only hurt the player.
@@ -601,6 +627,18 @@ float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
 	if (IsFrozen())
 	{
 		DamageAmount *= 1.5f;  // shatter bonus
+	}
+	if (!bDead && DamageEvent.IsOfType(FPointDamageEvent::ClassID))
+	{
+		const FPointDamageEvent& Point = static_cast<const FPointDamageEvent&>(DamageEvent);
+		if (IsHeadHit(Point.HitInfo.ImpactPoint))
+		{
+			DamageAmount *= HeadshotMultiplier;
+			if (EventInstigator && EventInstigator->IsPlayerController())
+			{
+				ACIPlayerController::NotifyHeadshot(this);
+			}
+		}
 	}
 	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	bLastHitByAbility = DamageEvent.DamageTypeClass && DamageEvent.DamageTypeClass->IsChildOf(UCIAbilityDamageType::StaticClass());
@@ -662,14 +700,14 @@ void ACIEnemy::Die()
 
 	if (bShatter)
 	{
-		ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), CIAssets::Frames(TEXT("FX"), TEXT("T_IceBurst_"), 6), 0.06f, 70.0f * BodyScale, FLinearColor(0.5f, 0.9f, 1.0f), 9000.0f);
+		ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), CIAssets::Frames(TEXT("FX"), TEXT("T_IceBurst_"), 6), 0.06f, 1.45f * VisualHeight(), FLinearColor(0.5f, 0.9f, 1.0f), 9000.0f);
 		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Ice_Shatter")), GetActorLocation(), 1.0f, 1.0f);
 	}
 	else
 	{
 		TArray<UTexture2D*> Ichor;
 		for (UTexture2D* Tex : IchorFrames) { Ichor.Add(Tex); }
-		ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), Ichor, 0.08f, 90.0f * BodyScale / 3.5f);
+		ACISpriteActor::SpawnFX(GetWorld(), GetActorLocation(), Ichor, 0.08f, 0.54f * VisualHeight());
 	}
 	FCIAudio::PlayAt(this, DeathSound, GetActorLocation(), 1.0f, VoicePitch);
 	DropLoot();

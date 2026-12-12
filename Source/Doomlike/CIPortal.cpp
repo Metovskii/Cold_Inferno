@@ -184,6 +184,10 @@ void ACIPortal::Tick(float DeltaSeconds)
 
 void ACIPortal::TeleportPlayer(APawn* Pawn, bool bFromCheckpoint)
 {
+	if (ACIPlayerController* TeleportPC = Pawn ? Cast<ACIPlayerController>(Pawn->GetController()) : nullptr)
+	{
+		TeleportPC->ForgetSafeSpot();
+	}
 	if (!Destination || !Pawn)
 	{
 		return;

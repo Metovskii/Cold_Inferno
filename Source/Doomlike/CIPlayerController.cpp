@@ -20,6 +20,8 @@
 #include "UI/CIChapterReviewWidget.h"
 #include "CIProgress.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/InputSettings.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/PlatformTime.h"
 #include "UI/CIPauseMenuWidget.h"
@@ -151,40 +153,17 @@ void ACIPlayerController::BuildInput()
 	InteractAction = MakeAction(TEXT("CI_Interact"));
 	JumpAction = MakeAction(TEXT("CI_Jump"));
 
-	InputContext->MapKey(FireAction, EKeys::LeftMouseButton);
-	InputContext->MapKey(NextAction, EKeys::MouseScrollUp);
-	InputContext->MapKey(PrevAction, EKeys::MouseScrollDown);
-	InputContext->MapKey(PauseAction, EKeys::Escape);
-	InputContext->MapKey(PauseAction, EKeys::P);
-	InputContext->MapKey(InteractAction, EKeys::E);
-	InputContext->MapKey(JumpAction, EKeys::SpaceBar);
-	// Gamepad (moving and looking come from the project's default mapping: left / right stick).
-	InputContext->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
-	InputContext->MapKey(NextAction, EKeys::Gamepad_RightShoulder);
-	InputContext->MapKey(PrevAction, EKeys::Gamepad_LeftShoulder);
-	InputContext->MapKey(PauseAction, EKeys::Gamepad_Special_Right);
-	InputContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
-	InputContext->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
-
-	const FKey AbilityKeys[] = { EKeys::Q, EKeys::F, EKeys::R };
-	const FKey AbilityPads[] = { EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_FaceButton_Right };
 	AbilityActions.Reset();
 	for (int32 i = 0; i < 3; ++i)
 	{
-		UInputAction* Ability = MakeAction(*FString::Printf(TEXT("CI_Ability%d"), i + 1));
-		InputContext->MapKey(Ability, AbilityKeys[i]);
-		InputContext->MapKey(Ability, AbilityPads[i]);
-		AbilityActions.Add(Ability);
+		AbilityActions.Add(MakeAction(*FString::Printf(TEXT("CI_Ability%d"), i + 1)));
 	}
-
-	const FKey SlotKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 	SlotActions.Reset();
 	for (int32 i = 0; i < 5; ++i)
 	{
-		UInputAction* Slot = MakeAction(*FString::Printf(TEXT("CI_Slot%d"), i + 1));
-		InputContext->MapKey(Slot, SlotKeys[i]);
-		SlotActions.Add(Slot);
+		SlotActions.Add(MakeAction(*FString::Printf(TEXT("CI_Slot%d"), i + 1)));
 	}
+	MapKeys();
 
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
@@ -324,7 +303,36 @@ void ACIPlayerController::PlayerTick(float DeltaTime)
 		NextFocusCheck = GetWorld()->GetTimeSeconds() + 0.1f;
 		UpdateFocus();
 	}
+	GuardAgainstFalling();
+}
 
+void ACIPlayerController::GuardAgainstFalling()
+{
+	ACharacter* Walker = Cast<ACharacter>(GetPawn());
+	if (!Walker || !Walker->GetCharacterMovement())
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Walker->GetCharacterMovement()->IsMovingOnGround())
+	{
+		if (Now >= NextSafeSpotTime)
+		{
+			// Remember where the player last stood firmly (a little after landing, not on the very edge).
+			NextSafeSpotTime = Now + 0.5f;
+			LastSafeSpot = Walker->GetActorLocation();
+			bHasSafeSpot = true;
+		}
+		return;
+	}
+	// Fell off the world: back to the last safe spot, with a small penalty.
+	if (bHasSafeSpot && Walker->GetActorLocation().Z < LastSafeSpot.Z - 2500.0f)
+	{
+		Walker->GetCharacterMovement()->StopMovementImmediately();
+		Walker->SetActorLocation(LastSafeSpot + FVector(0.0f, 0.0f, 20.0f), false, nullptr, ETeleportType::ResetPhysics);
+		UGameplayStatics::ApplyDamage(Walker, 10.0f, this, nullptr, UDamageType::StaticClass());
+		ShowMessage(FText::FromString(TEXT("Dikkat: u\u00E7urum!")));
+	}
 }
 
 bool ACIPlayerController::GiveKey(ECIKey Key)
@@ -437,6 +445,20 @@ void ACIPlayerController::ShakeAt(const UObject* WorldContext, const FVector& Lo
 	}
 }
 
+void ACIPlayerController::NotifyHeadshot(const UObject* WorldContext)
+{
+	ACIPlayerController* PC = WorldContext ? Cast<ACIPlayerController>(UGameplayStatics::GetPlayerController(WorldContext, 0)) : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+	if (PC->HUDWidget)
+	{
+		PC->HUDWidget->ShowHeadshot();
+	}
+	FCIAudio::Play2D(PC, CIAssets::Sound(TEXT("S_Hit_Confirm")), 0.6f, 1.45f);
+}
+
 void ACIPlayerController::ConfirmHit(const UObject* WorldContext, bool bKill)
 {
 	ACIPlayerController* PC = WorldContext ? Cast<ACIPlayerController>(UGameplayStatics::GetPlayerController(WorldContext, 0)) : nullptr;
@@ -498,7 +520,7 @@ void ACIPlayerController::UpdateFocus()
 	}
 	if (Found != Focused.Get() && HUDWidget)
 	{
-		HUDWidget->SetPrompt(Found ? FText::FromString(FString::Printf(TEXT("[E]  %s"), *CILoc::Tr(Found->Prompt.ToString()))) : FText::GetEmpty());
+		HUDWidget->SetPrompt(Found ? FText::FromString(FString::Printf(TEXT("[%s]  %s"), *UCIGameSettings::KeyName(UCIGameSettings::Get()->GetKey(6)), *CILoc::Tr(Found->Prompt.ToString()))) : FText::GetEmpty());
 	}
 	Focused = Found;
 }
@@ -546,8 +568,78 @@ void ACIPlayerController::UpdateRotation(float DeltaTime)
 	Super::UpdateRotation(DeltaTime);
 }
 
+void ACIPlayerController::MapKeys()
+{
+	if (!InputContext)
+	{
+		return;
+	}
+	const UCIGameSettings* Settings = UCIGameSettings::Get();
+	InputContext->UnmapAll();
+	InputContext->MapKey(FireAction, Settings->GetKey(5));
+	InputContext->MapKey(InteractAction, Settings->GetKey(6));
+	InputContext->MapKey(JumpAction, Settings->GetKey(4));
+	InputContext->MapKey(NextAction, Settings->GetKey(10));
+	InputContext->MapKey(PrevAction, Settings->GetKey(11));
+	InputContext->MapKey(PauseAction, EKeys::Escape);
+	InputContext->MapKey(PauseAction, EKeys::P);
+	// Gamepad
+	InputContext->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
+	InputContext->MapKey(NextAction, EKeys::Gamepad_RightShoulder);
+	InputContext->MapKey(PrevAction, EKeys::Gamepad_LeftShoulder);
+	InputContext->MapKey(PauseAction, EKeys::Gamepad_Special_Right);
+	InputContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+	InputContext->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
+	const FKey AbilityPads[] = { EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_FaceButton_Right };
+	for (int32 i = 0; i < AbilityActions.Num(); ++i)
+	{
+		InputContext->MapKey(AbilityActions[i], Settings->GetKey(7 + i));
+		InputContext->MapKey(AbilityActions[i], AbilityPads[i]);
+	}
+	const FKey SlotKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
+	for (int32 i = 0; i < SlotActions.Num(); ++i)
+	{
+		InputContext->MapKey(SlotActions[i], SlotKeys[i]);
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = GetLocalPlayer() ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()) : nullptr)
+	{
+		FModifyContextOptions Options;
+		Options.bForceImmediately = true;
+		Subsystem->RequestRebuildControlMappings(Options);
+	}
+
+	// Walking and looking come from the project's legacy axis mappings: rebind those too, and add the gamepad sticks.
+	if (UInputSettings* Input = UInputSettings::GetInputSettings())
+	{
+		struct FAxisKey { FKey Key; float Scale; };
+		auto Rebind = [Input](FName Axis, const TArray<FAxisKey>& Keys)
+		{
+			TArray<FInputAxisKeyMapping> Old;
+			Input->GetAxisMappingByName(Axis, Old);
+			for (const FInputAxisKeyMapping& M : Old)
+			{
+				Input->RemoveAxisMapping(M, false);
+			}
+			for (const FAxisKey& K : Keys)
+			{
+				Input->AddAxisMapping(FInputAxisKeyMapping(Axis, K.Key, K.Scale), false);
+			}
+		};
+		Rebind(TEXT("VerticalMovement"), TArray<FAxisKey>{ { Settings->GetKey(0), 1.0f }, { Settings->GetKey(1), -1.0f }, { EKeys::Gamepad_LeftY, 1.0f } });
+		Rebind(TEXT("HorizontalMovement"), TArray<FAxisKey>{ { Settings->GetKey(2), -1.0f }, { Settings->GetKey(3), 1.0f }, { EKeys::Gamepad_LeftX, 1.0f } });
+		Rebind(TEXT("MouseLookHorizontal"), TArray<FAxisKey>{ { EKeys::MouseX, 1.0f }, { EKeys::Gamepad_RightX, 4.0f } });
+		Rebind(TEXT("MouseLookVertical"), TArray<FAxisKey>{ { EKeys::MouseY, -1.0f }, { EKeys::Gamepad_RightY, -4.0f } });
+		Input->ForceRebuildKeymaps();
+		if (PlayerInput)
+		{
+			PlayerInput->ForceRebuildingKeyMaps(true);
+		}
+	}
+}
+
 void ACIPlayerController::ApplyUserSettings()
 {
+	MapKeys();
 	const UCIGameSettings* Settings = UCIGameSettings::Get();
 	if (APawn* MyPawn = GetPawn())
 	{
@@ -830,6 +922,7 @@ void ACIPlayerController::CompleteChapter(bool bLeavesLevel, TFunction<void()> T
 	ReviewWidget->NewAchievements = NewAchievements;
 	ReviewWidget->SaveSlot = Slot;
 	ReviewWidget->AddToViewport(85);
+	FCIAudio::PlayMusic(this, CIAssets::Sound(TEXT("S_Music_Review")), 2.5f);
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Rune_Activate")), 1.0f, 0.8f);
 	SetPause(true);
 	FInputModeUIOnly Mode;
@@ -841,6 +934,7 @@ void ACIPlayerController::CompleteChapter(bool bLeavesLevel, TFunction<void()> T
 
 void ACIPlayerController::ContinueAfterReview()
 {
+	FCIAudio::StopMusic(1.2f);
 	if (ReviewWidget)
 	{
 		ReviewWidget->RemoveFromParent();

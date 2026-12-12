@@ -245,12 +245,12 @@ void UCIMainMenuWidget::OnContinueClicked()
 
 void UCIMainMenuWidget::OnLanguageClicked()
 {
-	PlayClickSound();
-	UCIGameSettings* GameSettings = UCIGameSettings::Get();
-	GameSettings->Language = (GameSettings->Language + 1) % CILoc::NumLanguages;
-	GameSettings->Save();
-	// Every label is built in the language of the moment: rebuild the menu by reopening its level.
-	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+	// The language is picked from the list on the settings' DIL tab.
+	OnSettingsClicked();
+	if (Settings)
+	{
+		Settings->ShowTab(3);
+	}
 }
 
 void UCIMainMenuWidget::OnSettingsClicked()

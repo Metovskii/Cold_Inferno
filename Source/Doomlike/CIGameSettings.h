@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "InputCoreTypes.h"
 #include "CIGameSettings.generated.h"
 
 class USoundBase;
@@ -38,6 +39,26 @@ public:
 	UPROPERTY()
 	int32 LastSlot = -1;
 
+	UPROPERTY()
+	float MusicVolume = 0.7f;
+
+	/** Rebound keys by binding id (see BindingId); missing ids use the default key. */
+	UPROPERTY()
+	TMap<FName, FKey> KeyBindings;
+
+	// --- key bindings: Forward, Back, Left, Right, Jump, Fire, Use, Nova, Dash, Meteor, NextWeapon, PrevWeapon
+	static constexpr int32 NumBindings = 12;
+	static FName BindingId(int32 Index);
+	static FText BindingLabel(int32 Index);
+	static FKey DefaultKey(int32 Index);
+	FKey GetKey(int32 Index) const;
+	FKey GetKey(FName Id) const;
+	/** Binds Key to Index; an action that had Key gets Index's old key, so no key does two things. */
+	void SetKey(int32 Index, const FKey& Key);
+	void ResetKeys() { KeyBindings.Reset(); }
+	/** Short name of the key for prompts and the HUD ("E", "Sol tik"). */
+	static FString KeyName(const FKey& Key);
+
 	/** Incoming damage to the player. */
 	float DamageScale() const { static const float S[] = { 0.6f, 1.0f, 1.5f }; return S[FMath::Clamp(Difficulty, 0, 2)]; }
 	/** Enemy health. */
@@ -60,4 +81,9 @@ struct DOOMLIKE_API FCIAudio
 	static void Play2D(const UObject* WorldContext, USoundBase* Sound, float Volume = 1.0f, float Pitch = 1.0f);
 	static void PlayAt(const UObject* WorldContext, USoundBase* Sound, const FVector& Location, float Volume = 1.0f, float Pitch = 1.0f);
 	static USoundAttenuation* Attenuation();
+
+	/** One music track at a time (also while the game is paused); volume = master x music. */
+	static void PlayMusic(const UObject* WorldContext, USoundBase* Sound, float FadeIn = 2.0f);
+	static void StopMusic(float FadeOut = 1.0f);
+	static void UpdateMusicVolume();
 };

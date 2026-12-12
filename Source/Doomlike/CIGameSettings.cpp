@@ -3,6 +3,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
+#include "Components/AudioComponent.h"
 
 namespace
 {
@@ -52,7 +53,12 @@ void FCIAudio::Play2D(const UObject* WorldContext, USoundBase* Sound, float Volu
 {
 	if (Sound && WorldContext)
 	{
-		UGameplayStatics::PlaySound2D(WorldContext, Sound, Volume * UCIGameSettings::Get()->SfxMultiplier(), Pitch);
+		// A UI sound also plays while the game is paused (menus, the chapter review).
+		if (UAudioComponent* Comp = UGameplayStatics::CreateSound2D(WorldContext, Sound, Volume * UCIGameSettings::Get()->SfxMultiplier(), Pitch, 0.0f, nullptr, false, true))
+		{
+			Comp->bIsUISound = true;
+			Comp->Play();
+		}
 	}
 }
 
@@ -72,5 +78,125 @@ FText UCIGameSettings::DifficultyName(int32 Level)
 	case 0: return CILoc::T(TEXT("KOLAY"));
 	case 2: return CILoc::T(TEXT("KABUS"));
 	default: return FText::FromString(TEXT("NORMAL"));
+	}
+}
+
+namespace
+{
+	struct FCIBindingDef { const TCHAR* Id; const TCHAR* Label; };
+	const FCIBindingDef BindingDefs[UCIGameSettings::NumBindings] = {
+		{ TEXT("Forward"), TEXT("\u0130leri") }, { TEXT("Back"), TEXT("Geri git") }, { TEXT("Left"), TEXT("Sola kay") }, { TEXT("Right"), TEXT("Sa\u011Fa kay") },
+		{ TEXT("Jump"), TEXT("Z\u0131pla") }, { TEXT("Fire"), TEXT("Ate\u015F") }, { TEXT("Use"), TEXT("Kullan") },
+		{ TEXT("Nova"), TEXT("BUZ NOVASI") }, { TEXT("Dash"), TEXT("\u00C7I\u011E H\u00DCCUMU") }, { TEXT("Meteor"), TEXT("BUZ METEORU") },
+		{ TEXT("NextWeapon"), TEXT("Sonraki silah") }, { TEXT("PrevWeapon"), TEXT("\u00D6nceki silah") } };
+}
+
+FName UCIGameSettings::BindingId(int32 Index)
+{
+	return BindingDefs[FMath::Clamp(Index, 0, NumBindings - 1)].Id;
+}
+
+FText UCIGameSettings::BindingLabel(int32 Index)
+{
+	return CILoc::T(BindingDefs[FMath::Clamp(Index, 0, NumBindings - 1)].Label);
+}
+
+FKey UCIGameSettings::DefaultKey(int32 Index)
+{
+	switch (Index)
+	{
+	case 0: return EKeys::W;
+	case 1: return EKeys::S;
+	case 2: return EKeys::A;
+	case 3: return EKeys::D;
+	case 4: return EKeys::SpaceBar;
+	case 5: return EKeys::LeftMouseButton;
+	case 6: return EKeys::E;
+	case 7: return EKeys::Q;
+	case 8: return EKeys::F;
+	case 9: return EKeys::R;
+	case 10: return EKeys::MouseScrollUp;
+	default: return EKeys::MouseScrollDown;
+	}
+}
+
+FKey UCIGameSettings::GetKey(int32 Index) const
+{
+	const FKey* Found = KeyBindings.Find(BindingId(Index));
+	return Found && Found->IsValid() ? *Found : DefaultKey(Index);
+}
+
+FKey UCIGameSettings::GetKey(FName Id) const
+{
+	for (int32 i = 0; i < NumBindings; ++i)
+	{
+		if (BindingId(i) == Id)
+		{
+			return GetKey(i);
+		}
+	}
+	return EKeys::Invalid;
+}
+
+void UCIGameSettings::SetKey(int32 Index, const FKey& Key)
+{
+	const FKey Old = GetKey(Index);
+	for (int32 i = 0; i < NumBindings; ++i)
+	{
+		if (i != Index && GetKey(i) == Key)
+		{
+			KeyBindings.Add(BindingId(i), Old);
+		}
+	}
+	KeyBindings.Add(BindingId(Index), Key);
+}
+
+FString UCIGameSettings::KeyName(const FKey& Key)
+{
+	if (Key == EKeys::LeftMouseButton) { return CILoc::Tr(TEXT("Sol t\u0131k")); }
+	if (Key == EKeys::RightMouseButton) { return CILoc::Tr(TEXT("Sa\u011F t\u0131k")); }
+	if (Key == EKeys::MiddleMouseButton) { return CILoc::Tr(TEXT("Orta t\u0131k")); }
+	if (Key == EKeys::MouseScrollUp) { return CILoc::Tr(TEXT("Tekerlek yukar\u0131")); }
+	if (Key == EKeys::MouseScrollDown) { return CILoc::Tr(TEXT("Tekerlek a\u015Fa\u011F\u0131")); }
+	if (Key == EKeys::SpaceBar) { return CILoc::Tr(TEXT("Bo\u015Fluk")); }
+	return Key.GetDisplayName(false).ToString().ToUpper();
+}
+
+namespace { TWeakObjectPtr<UAudioComponent> GCIMusic; }
+
+void FCIAudio::PlayMusic(const UObject* WorldContext, USoundBase* Sound, float FadeIn)
+{
+	StopMusic(0.3f);
+	if (!Sound || !WorldContext)
+	{
+		return;
+	}
+	const UCIGameSettings* Settings = UCIGameSettings::Get();
+	UAudioComponent* Music = UGameplayStatics::CreateSound2D(WorldContext, Sound, 1.0f, 1.0f, 0.0f, nullptr, false, true);
+	if (!Music)
+	{
+		return;
+	}
+	Music->bIsUISound = true;  // keeps playing while the game is paused (review screen)
+	Music->SetVolumeMultiplier(Settings->MasterVolume * Settings->MusicVolume);
+	Music->FadeIn(FadeIn, 1.0f);
+	GCIMusic = Music;
+}
+
+void FCIAudio::StopMusic(float FadeOut)
+{
+	if (UAudioComponent* Music = GCIMusic.Get())
+	{
+		Music->FadeOut(FadeOut, 0.0f);
+	}
+	GCIMusic.Reset();
+}
+
+void FCIAudio::UpdateMusicVolume()
+{
+	if (UAudioComponent* Music = GCIMusic.Get())
+	{
+		const UCIGameSettings* Settings = UCIGameSettings::Get();
+		Music->SetVolumeMultiplier(Settings->MasterVolume * Settings->MusicVolume);
 	}
 }

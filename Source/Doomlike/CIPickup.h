@@ -93,5 +93,9 @@ private:
 	int32 AmountOr(int32 Default) const { return Amount > 0 ? Amount : Default; }
 
 	float BaseZ = 0.0f;
+	/** Dropped above the floor (enemy killed on a roof, a bat in the air): falls to FallFloorZ. */
+	float FallFloorZ = 0.0f;
+	float FallSpeed = 0.0f;
+	bool bFalling = false;
 	float Phase = 0.0f;
 };

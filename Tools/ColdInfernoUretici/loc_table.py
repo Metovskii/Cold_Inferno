@@ -167,7 +167,7 @@ T = [
     ("ÜÇÜNCÜ KAT", "THIRD FLOOR", "TERCER PISO", "DRITTER STOCK"),
     ("ZIRVE  ·  SOĞUK KARDİNAL", "THE SUMMIT  ·  THE COLD CARDINAL", "LA CIMA  ·  EL CARDENAL GÉLIDO", "DER GIPFEL  ·  DER KALTE KARDINAL"),
     # ---- map 4
-    ("Batı surunda bir kapı açıldı...  12 saniye!", "A door opened in the west wall...  12 seconds!", "Se abrió una puerta en la muralla oeste...  ¡12 segundos!", "In der Westmauer öffnete sich eine Tür...  12 Sekunden!"),
+    ("Batı surunda bir kapı açıldı...", "A door opened in the west wall...", "Se abrió una puerta en la muralla oeste...", "In der Westmauer öffnete sich eine Tür..."),
     ("Şehir temizlendi! Portal surlara açılıyor.", "Town cleared! The portal leads to the ramparts.", "¡Ciudad despejada! El portal lleva a las murallas.", "Stadt gesäubert! Das Portal führt zu den Wällen."),
     ("PAZAR TEMİZLENDİ! Kapı açıldı.", "MARKET CLEARED! The gate is open.", "¡MERCADO DESPEJADO! La puerta está abierta.", "MARKT GESÄUBERT! Das Tor ist offen."),
     ("SOKAKLAR TEMİZLENDİ! Kilise kapısı açıldı.", "STREETS CLEARED! The church gate is open.", "¡CALLES DESPEJADAS! La puerta de la iglesia está abierta.", "GASSEN GESÄUBERT! Das Kirchentor ist offen."),
@@ -182,7 +182,7 @@ T = [
     ("İÇ AVLU DÜŞTÜ!", "THE INNER YARD HAS FALLEN!", "¡EL PATIO INTERIOR HA CAÍDO!", "DER INNENHOF IST GEFALLEN!"),
     ("İÇ AVLU", "INNER YARD", "PATIO INTERIOR", "INNENHOF"),
     # ---- map 6
-    ("Saray balkonunda bir loca açıldı...  10 saniye!", "A loggia opened on the palace balcony...  10 seconds!", "Se abrió una logia en el balcón del palacio...  ¡10 segundos!", "Auf dem Palastbalkon öffnete sich eine Loggia...  10 Sekunden!"),
+    ("Saray balkonunda bir loca açıldı...", "A loggia opened on the palace balcony...", "Se abrió una logia en el balcón del palacio...", "Auf dem Palastbalkon öffnete sich eine Loggia..."),
     ("KAR KOLOSU YIKILDI! Portal mahzenlere iniyor.", "THE SNOW COLOSSUS HAS FALLEN! The portal leads down to the catacombs.", "¡EL COLOSO DE NIEVE HA CAÍDO! El portal baja a las catacumbas.", "DER SCHNEEKOLOSS IST GEFALLEN! Das Portal führt in die Katakomben."),
     ("KAR KOLOSU YIKILDI!", "THE SNOW COLOSSUS HAS FALLEN!", "¡EL COLOSO DE NIEVE HA CAÍDO!", "DER SCHNEEKOLOSS IST GEFALLEN!"),
     # ---- map 7
@@ -210,7 +210,7 @@ T = [
     ("KANYON YOLU", "CANYON ROAD", "CAMINO DEL CAÑÓN", "SCHLUCHTWEG"),
     ("BUZ GEÇİDİ", "ICE PASS", "PASO DE HIELO", "EISPASS"),
     ("TAHTIN EŞİĞİ", "THRESHOLD OF THE THRONE", "UMBRAL DEL TRONO", "SCHWELLE DES THRONS"),
-    ("Kanyonda bir buz kapı eridi...  15 saniye!", "An ice door melted in the canyon...  15 seconds!", "Una puerta de hielo se derritió en el cañón...  ¡15 segundos!", "In der Schlucht schmolz eine Eistür...  15 Sekunden!"),
+    ("Kanyonda bir buz kapı eridi...", "An ice door melted in the canyon...", "Una puerta de hielo se derritió en el cañón...", "In der Schlucht schmolz eine Eistür..."),
     ("KIŞ KRALI DÜŞTÜ!  Kale senin.", "THE WINTER KING HAS FALLEN!  The castle is yours.", "¡EL REY DEL INVIERNO HA CAÍDO!  El castillo es tuyo.", "DER WINTERKÖNIG IST GEFALLEN!  Die Burg gehört dir."),
     ("KIŞ KRALI DÜŞTÜ!", "THE WINTER KING HAS FALLEN!", "¡EL REY DEL INVIERNO HA CAÍDO!", "DER WINTERKÖNIG IST GEFALLEN!"),
     ("KIŞ KRALININ TAHTI  ·  Yeteneklerin hazır olsun!", "THRONE OF THE WINTER KING  ·  Have your abilities ready!", "TRONO DEL REY DEL INVIERNO  ·  ¡Ten tus habilidades listas!", "THRON DES WINTERKÖNIGS  ·  Halte deine Fähigkeiten bereit!"),
@@ -289,6 +289,35 @@ T = [
     ("Henüz bitmedi", "Not cleared yet", "Aún sin superar", "Noch nicht geschafft"),
     ("KİLİTLİ", "LOCKED", "BLOQUEADO", "GESPERRT"),
     ("GİZLİ  %d / %d", "SECRETS  %d / %d", "SECRETOS  %d / %d", "GEHEIM  %d / %d"),
+
+    # ---- v0.9.3: settings tabs, key bindings, fall guard
+    ("İleri", "Forward", "Avanzar", "Vorwärts"),
+    ("Geri git", "Back", "Retroceder", "Rückwärts"),
+    ("Sola kay", "Strafe left", "Izquierda", "Links"),
+    ("Sağa kay", "Strafe right", "Derecha", "Rechts"),
+    ("Zıpla", "Jump", "Saltar", "Springen"),
+    ("Ateş", "Fire", "Disparar", "Feuern"),
+    ("Sonraki silah", "Next weapon", "Arma siguiente", "Nächste Waffe"),
+    ("Önceki silah", "Previous weapon", "Arma anterior", "Vorherige Waffe"),
+    ("Sol tık", "Left click", "Clic izq.", "Linksklick"),
+    ("Sağ tık", "Right click", "Clic der.", "Rechtsklick"),
+    ("Orta tık", "Middle click", "Clic central", "Mittelklick"),
+    ("Tekerlek yukarı", "Wheel up", "Rueda arriba", "Mausrad hoch"),
+    ("Tekerlek aşağı", "Wheel down", "Rueda abajo", "Mausrad runter"),
+    ("Boşluk", "Space", "Espacio", "Leertaste"),
+    ("Dikkat: uçurum!", "Careful: a cliff!", "¡Cuidado: un precipicio!", "Vorsicht: Abgrund!"),
+    ("GÖRÜNTÜ", "DISPLAY", "PANTALLA", "ANZEIGE"),
+    ("TUŞLAR", "KEYS", "TECLAS", "TASTEN"),
+    ("DİL", "LANGUAGE", "IDIOMA", "SPRACHE"),
+    ("Müzik", "Music", "Música", "Musik"),
+    ("Bir tuşa tıkla, sonra yeni tuşa bas. Esc vazgeçer. Aynı tuş iki işe atanmaz.",
+     "Click a key, then press the new one. Esc cancels. A key can't do two things.",
+     "Haz clic en una tecla y pulsa la nueva. Esc cancela. Una tecla no puede hacer dos cosas.",
+     "Klicke eine Taste und drücke die neue. Esc bricht ab. Eine Taste kann nicht zwei Dinge tun."),
+    ("VARSAYILAN", "DEFAULTS", "PREDETERMINADO", "STANDARD"),
+    ("Açık", "On", "Sí", "An"),
+    ("Kapalı", "Off", "No", "Aus"),
+    ("Bir tuşa bas...", "Press a key...", "Pulsa una tecla...", "Taste drücken..."),
 
 ]
 

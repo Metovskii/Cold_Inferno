@@ -230,3 +230,22 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 - Gamepad: sağ tetik ateş, LB/RB silah, X kullan, A zıpla, Y Nova, sol tetik Çığ Hücumu, B Meteor, Menu duraklat.
 - Test konsol komutları (oyun içi): `CIAllAbilities`, `CIDropScore <sıra>` (rekor tablosundan kayıt siler).
 
+## v0.9.3 — Ayarlar, tuşlar, müzik, detaylı çizimler
+
+- **Ayarlar dört sekmeli:** GENEL (ana ses, müzik, efektler, fare, FOV), GÖRÜNTÜ (çözünürlük, ekran modu, kalite, VSync;
+  her değer `<` `>` ile kendi kutusunda), TUŞLAR (12 eylem yeniden atanabilir; tuşa tıkla → yeni tuşa bas, Esc vazgeçer,
+  aynı tuş iki işe atanmaz, VARSAYILAN sıfırlar), DİL (listeden seç; ekran hemen o dile geçer). Uzun yazılar kutusuna
+  sığacak kadar küçülür. Ana menüdeki DİL düğmesi bu sekmeyi açar.
+- Yürüme / bakış eski "axis" eşlemelerinden geliyor; tuş ataması bunları da günceller (gamepad çubukları da eklendi).
+- **Bölüm sonu ekranı:** arkada ana menünün hareketli kış manzarası, `S_Music_Review` ortam müziği
+  (`Tools/ColdInfernoUretici/v10/music10.py`, kesintisiz döngü). Müzik sesi ayarlardan.
+- **Kafadan vuruş:** isabet kutusunun üst %27'si kafa: x2 hasar (bosslarda x1.5), altın vuruş işareti.
+- **Ganimet düşer:** yüksekte ölen düşmanın bıraktığı eşyalar zemine düşer.
+- **Uçurum koruması:** oyuncu haritadan düşerse son sağlam yere döner (10 hasar). Bölüm 10'un başına buz duvar eklendi.
+- **Takılan dalgalar:** bir süre kimse ölmezse kalan düşmanlar (kaç tane olursa olsun) oyuncuya doğru getirilir.
+- **Gizli alanlar:** süreli kapılar artık kapanmıyor; kırılan duvarlar patlamalarla (kristal, plazma, meteor) ve
+  yeteneklerle gerçekten kırılıyor (önceden radyal hasar duvarı hiç bulamıyordu).
+- Bölüm 7–9 daha aydınlık. Uzun duvarlara kaide ve payandalar eklendi.
+- **Çizimler:** `Tools/ColdInfernoUretici/v10/detail10.py` çevre dokularını, dekorları ve düşman sayfalarını iki kat
+  çözünürlüğe çıkarır, ışık / gölge / doku ekler (kaynak: `v10/base`). Düşman hücreleri bu yüzden 2 kat, `body_scale` yarı.
+

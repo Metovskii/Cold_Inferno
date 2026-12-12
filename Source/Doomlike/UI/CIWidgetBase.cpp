@@ -9,6 +9,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/ScaleBox.h"
 #include "Components/Border.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
@@ -45,6 +46,16 @@ FSlateBrush CIBrush::Image(UTexture2D* Texture, float Scale)
 		Brush.ImageSize = CIAssets::TexSize(Texture) * Scale;
 	}
 	return Brush;
+}
+
+UTextBlock* UCIWidgetBase::ButtonText(UButton* Button)
+{
+	UWidget* Child = Button ? Button->GetChildAt(0) : nullptr;
+	if (UScaleBox* Fit = Cast<UScaleBox>(Child))
+	{
+		Child = Fit->GetChildAt(0);
+	}
+	return Cast<UTextBlock>(Child);
 }
 
 UBorder* UCIWidgetBase::MakeFrame(bool bGold, FMargin InPadding)
@@ -148,7 +159,12 @@ USizeBox* UCIWidgetBase::MakeButton(const FText& Label, UButton*& OutButton, flo
 
 	UTextBlock* Text = MakeText(Label, FontSize, CIColors::Ice());
 	Text->SetJustification(ETextJustify::Center);
-	if (UButtonSlot* TextSlot = Cast<UButtonSlot>(Button->AddChild(Text)))
+	// The label shrinks to fit the button (long translations never spill out of the box).
+	UScaleBox* Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
+	Fit->SetStretch(EStretch::ScaleToFit);
+	Fit->SetStretchDirection(EStretchDirection::DownOnly);
+	Fit->AddChild(Text);
+	if (UButtonSlot* TextSlot = Cast<UButtonSlot>(Button->AddChild(Fit)))
 	{
 		TextSlot->SetHorizontalAlignment(HAlign_Center);
 		TextSlot->SetVerticalAlignment(VAlign_Center);

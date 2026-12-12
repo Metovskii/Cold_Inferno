@@ -23,6 +23,7 @@ TWeakObjectPtr<ACIBoss> ACIBoss::Active;
 ACIBoss::ACIBoss()
 {
 	MaxHealth = 4000.0f;
+	HeadshotMultiplier = 1.5f;  // bosses: a smaller bonus
 	WalkSpeed = 260.0f;
 	AttackType = ECIEnemyAttack::Projectile;
 	AttackRange = 4000.0f;

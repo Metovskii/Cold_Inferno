@@ -1,5 +1,6 @@
 #include "CIInteractable.h"
 #include "CIRun.h"
+#include "CIAbilityComponent.h"
 #include "CILoc.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
@@ -571,6 +572,8 @@ ACIBreakableWall::ACIBreakableWall()
 		Mesh->SetStaticMesh(Cube.Object);
 	}
 	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+	// Radial damage (crystals, plasma splash, meteor) only finds dynamic objects: a WorldStatic wall was never hit.
+	Mesh->SetCollisionObjectType(ECC_WorldDynamic);
 }
 
 float ACIBreakableWall::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
@@ -579,7 +582,8 @@ float ACIBreakableWall::TakeDamage(float DamageAmount, FDamageEvent const& Damag
 	{
 		return 0.0f;
 	}
-	const bool bRadial = DamageEvent.IsOfType(FRadialDamageEvent::ClassID);
+	const bool bRadial = DamageEvent.IsOfType(FRadialDamageEvent::ClassID)
+		|| (DamageEvent.DamageTypeClass && DamageEvent.DamageTypeClass->IsChildOf(UCIAbilityDamageType::StaticClass()));
 	const float Now = GetWorld()->GetTimeSeconds();
 	if (bExplosiveOnly && !bRadial)
 	{

@@ -44,10 +44,9 @@ FText UCIAbilityComponent::AbilityName(int32 Index)
 	}
 }
 
-const TCHAR* UCIAbilityComponent::AbilityKey(int32 Index)
+FString UCIAbilityComponent::AbilityKey(int32 Index)
 {
-	static const TCHAR* Keys[] = { TEXT("Q"), TEXT("F"), TEXT("R") };
-	return Index >= 0 && Index < 3 ? Keys[Index] : TEXT("");
+	return Index >= 0 && Index < 3 ? UCIGameSettings::KeyName(UCIGameSettings::Get()->GetKey(7 + Index)) : FString();
 }
 
 const TCHAR* UCIAbilityComponent::AbilityIcon(int32 Index)
@@ -268,7 +267,7 @@ void UCIAbilityComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (bReady && !bWasReady[i] && FCIRun::HasAbility(i))
 		{
 			FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Ability_Ready")), 0.8f, 1.0f + 0.1f * i);
-			Say(FText::FromString(CILoc::Printf(TEXT("%s HAZIR  [%s]"), *AbilityName(i).ToString(), AbilityKey(i))));
+			Say(FText::FromString(CILoc::Printf(TEXT("%s HAZIR  [%s]"), *AbilityName(i).ToString(), *AbilityKey(i))));
 		}
 		bWasReady[i] = bReady;
 	}
