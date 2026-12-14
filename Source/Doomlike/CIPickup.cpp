@@ -216,10 +216,11 @@ ACIPickup* ACIPickup::SpawnDrop(UWorld* World, ECIPickupType InType, const FVect
 
 ECIPickupType ACIPickup::RandomDropType(const UObject* WorldContext, int32& OutAmount)
 {
-	// 90% ammo, 6% health, 4% armour.
+	// v0.10 balance (Tools/ci_balance.py): 75% ammo, 15% health, 10% armour. Before, 90% ammo flooded the
+	// later chapters with ammo while health ran short.
 	const float Roll = FMath::FRand();
-	if (Roll >= 0.96f) { OutAmount = 15; return ECIPickupType::Armor; }
-	if (Roll >= 0.90f) { OutAmount = 15; return ECIPickupType::Health; }
+	if (Roll >= 0.90f) { OutAmount = 15; return ECIPickupType::Armor; }
+	if (Roll >= 0.75f) { OutAmount = 20; return ECIPickupType::Health; }
 
 	// Weight each ammo type by how empty it is, counting only ammo for weapons the player owns.
 	float WBullets = 1.0f, WShells = 0.0f, WCells = 0.0f, WBelt = 0.0f;
@@ -242,10 +243,10 @@ ECIPickupType ACIPickup::RandomDropType(const UObject* WorldContext, int32& OutA
 		WCells = 0.3f;
 	}
 	float Pick = FMath::FRand() * (WBullets + WShells + WBelt + WCells);
-	if ((Pick -= WBullets) < 0.0f) { OutAmount = 20; return ECIPickupType::Bullets; }
-	if ((Pick -= WShells) < 0.0f) { OutAmount = 6; return ECIPickupType::Shells; }
-	if ((Pick -= WBelt) < 0.0f) { OutAmount = 35; return ECIPickupType::Belt; }
-	OutAmount = 25;
+	if ((Pick -= WBullets) < 0.0f) { OutAmount = 24; return ECIPickupType::Bullets; }
+	if ((Pick -= WShells) < 0.0f) { OutAmount = 5; return ECIPickupType::Shells; }
+	if ((Pick -= WBelt) < 0.0f) { OutAmount = 30; return ECIPickupType::Belt; }
+	OutAmount = 12;  // cells: the plasma deals the most damage per unit of ammo
 	return ECIPickupType::Cells;
 }
 
@@ -293,7 +294,7 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Shells, AmountOr(8));
 	case ECIPickupType::Cells:
 		OutMessage = FText::FromString(TEXT("Enerji h\u00FCcresi al\u0131nd\u0131"));
-		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Cells, AmountOr(40));
+		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Cells, AmountOr(25));
 	case ECIPickupType::Shotgun:
 		OutMessage = FText::FromString(TEXT("Kesik namlu al\u0131nd\u0131!"));
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WShotgun, AmountOr(8));
@@ -302,7 +303,7 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WMachineGun, AmountOr(80));
 	case ECIPickupType::Plasma:
 		OutMessage = FText::FromString(TEXT("Plazma topu al\u0131nd\u0131!"));
-		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPlasma, AmountOr(40));
+		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPlasma, AmountOr(30));
 	case ECIPickupType::Pistol:
 		OutMessage = FText::FromString(TEXT("Tabanca al\u0131nd\u0131"));
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPistol, AmountOr(12));
@@ -311,7 +312,7 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Belt, AmountOr(60));
 	case ECIPickupType::Cryo:
 		OutMessage = FText::FromString(TEXT("Kriyo topu al\u0131nd\u0131! (5)  Dondur ve parampar\u00E7a et."));
-		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WCryo, AmountOr(40));
+		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WCryo, AmountOr(30));
 	case ECIPickupType::KeyRed:
 	case ECIPickupType::KeyBlue:
 	{

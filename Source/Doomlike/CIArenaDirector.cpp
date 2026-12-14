@@ -99,24 +99,39 @@ TArray<AActor*> ACIArenaDirector::RemainingEnemies()
 
 void ACIArenaDirector::RescueStragglers(const TArray<AActor*>& Remaining)
 {
+	// v0.10.1: only stragglers are rescued - never a boss (a long boss fight is not a stuck boss: before this a boss
+	// that took over a minute died on the spot), and never an enemy near the player (it is already in the fight).
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	TArray<ACIEnemy*> Stuck;
+	for (AActor* A : Remaining)
+	{
+		ACIEnemy* Enemy = Cast<ACIEnemy>(A);
+		if (!Enemy || Enemy->IsA<ACIBoss>())
+		{
+			continue;
+		}
+		if (Player && FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation()) < 2500.0f)
+		{
+			continue;
+		}
+		Stuck.Add(Enemy);
+	}
+	if (Stuck.Num() == 0)
+	{
+		return;
+	}
 	++Rescues;
 	if (Rescues > 3)
 	{
 		// Still stuck after three tries: finish them so the arena can go on.
-		for (AActor* A : Remaining)
+		for (ACIEnemy* Enemy : Stuck)
 		{
-			UGameplayStatics::ApplyDamage(A, 1.0e6f, nullptr, nullptr, UDamageType::StaticClass());
+			UGameplayStatics::ApplyDamage(Enemy, 1.0e6f, nullptr, nullptr, UDamageType::StaticClass());
 		}
 		return;
 	}
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	for (AActor* A : Remaining)
+	for (ACIEnemy* Enemy : Stuck)
 	{
-		ACIEnemy* Enemy = Cast<ACIEnemy>(A);
-		if (!Enemy)
-		{
-			continue;
-		}
 		// Move it to the spawn point closest to the player (but not on top of them) and wake it up.
 		AActor* Best = nullptr;
 		float BestDist = TNumericLimits<float>::Max();
@@ -144,7 +159,7 @@ void ACIArenaDirector::RescueStragglers(const TArray<AActor*>& Remaining)
 
 void ACIArenaDirector::Resupply()
 {
-	ResupplyAt(GetActorLocation(), ResupplyPerWave, 2.0f);
+	ResupplyAt(GetActorLocation(), ResupplyPerWave, 1.2f);  // v0.10: was 2.0, see Tools/ci_balance.py
 }
 
 void ACIArenaDirector::ResupplyAt(const FVector& Where, int32 Count, float AmountScale)
@@ -162,7 +177,21 @@ void ACIArenaDirector::ResupplyAt(const FVector& Where, int32 Count, float Amoun
 		const float A = 2.0f * PI * i / FMath::Max(1, Count);
 		int32 Amount = 0;
 		const ECIPickupType Type = ACIPickup::RandomDropType(this, Amount);
-		ACIPickup::SpawnDrop(GetWorld(), Type, Floor + FVector(FMath::Cos(A) * 260.0f, FMath::Sin(A) * 260.0f, 40.0f),
+		// v0.10.1: every pickup finds its own floor (a ring around a catwalk or a ledge used to leave them hanging in
+		// the air); where there is no floor within a step of the centre, the pickup moves in toward the centre.
+		FVector Spot = Floor + FVector(0, 0, 40.0f);
+		for (const float Radius : {260.0f, 150.0f, 60.0f})
+		{
+			const FVector Probe = Floor + FVector(FMath::Cos(A) * Radius, FMath::Sin(A) * Radius, 120.0f);
+			FHitResult Ground;
+			if (GetWorld()->LineTraceSingleByChannel(Ground, Probe, Probe - FVector(0, 0, 200.0f), ECC_WorldStatic, Params)
+				&& !Ground.bStartPenetrating)
+			{
+				Spot = Ground.ImpactPoint + FVector(0, 0, 40.0f);
+				break;
+			}
+		}
+		ACIPickup::SpawnDrop(GetWorld(), Type, Spot,
 			FMath::Max(1, FMath::RoundToInt(Amount * AmountScale * UCIGameSettings::Get()->SupplyScale())));
 	}
 	TArray<UTexture2D*> Frames;
@@ -374,6 +403,7 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 		{
 			LastRemaining = Remaining.Num();
 			LastProgressTime = Now;
+			Rescues = 0;   // something died: the count of failed rescues starts again
 			if (Remaining.Num() <= 3)
 			{
 				Announce(CILoc::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d"), Remaining.Num()));
@@ -382,8 +412,7 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 		else if (Now - LastProgressTime > (Remaining.Num() <= 5 ? 15.0f : 22.0f))
 		{
 			// Nothing died for a while: some are stuck (on a roof, behind a wall, outside the walls) or hiding.
-			// Bring them all back into the fight, however many there are.
-			Announce(CILoc::Printf(TEXT("KALAN D\u00DC\u015EMAN: %d  \u00B7  sana do\u011Fru geliyorlar"), Remaining.Num()));
+			// Bring the far ones back into the fight (RescueStragglers announces it).
 			LastProgressTime = Now;
 			RescueStragglers(Remaining);
 		}

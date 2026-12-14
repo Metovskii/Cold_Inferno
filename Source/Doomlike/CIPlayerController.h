@@ -86,12 +86,35 @@ public:
 	UFUNCTION(Exec)
 	void CIDropScore(int32 Rank);
 
+	/** Test / screenshots: all weapons with full ammo, then holds the given weapon. */
+	UFUNCTION(Exec)
+	void CIArm(int32 Weapon);
+
+	/** Test / screenshots: 1 holds the trigger, 0 lets go. */
+	UFUNCTION(Exec)
+	void CIFire(int32 bOn);
+
+	/** Test / screenshots: spawns BP_Enemy_<Name> Dist units ahead, Angle degrees off the view direction. */
+	UFUNCTION(Exec)
+	void CISpawn(const FString& Name, float Dist, float Angle);
+
+	/** True when started with -CIDemo (trailer recorder). */
+	static bool IsDemoMode();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void PlayerTick(float DeltaTime) override;
 	void LimitLightDistance();
+	/** Trailer recorder (-CIDemo): scripted fights in every map, frames to Saved/Demo. See CIDemo.cpp. */
+	void TickDemo(float DeltaTime);
+	void CaptureDemoFrame();
+	float DemoTime = 0.0f;
+	float DemoYaw = 0.0f;
+	bool bDemoSetup = false;
+	bool bDemoFiring = false;
+	bool bDemoAbility = false;
 	void GuardAgainstFalling();
 	FVector LastSafeSpot = FVector::ZeroVector;
 	bool bHasSafeSpot = false;

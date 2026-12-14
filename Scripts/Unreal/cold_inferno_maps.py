@@ -247,7 +247,7 @@ BOSSES = {
 }
 
 
-ART_X = 2  # v0.9.3: enemy sheets at twice the resolution (cells ART x bigger, body_scale ART x smaller)
+ART_X = 4  # v0.10: Blender-rendered sheets at 4x the design size (cells ART x bigger, body_scale ART x smaller)
 
 
 def build_enemies():

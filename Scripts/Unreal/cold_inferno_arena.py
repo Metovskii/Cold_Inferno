@@ -155,7 +155,7 @@ def set_defaults(bp, values):
 
 # v0.9.3: the enemy sheets are drawn at twice the resolution (Tools/ColdInfernoUretici/v10/detail10.py):
 # cells are ART x bigger and body_scale ART x smaller, so the enemies keep their size in the world.
-ART_X = 2
+ART_X = 4  # v0.10: Blender-rendered sheets at 4x the design size
 
 
 def build_enemies():

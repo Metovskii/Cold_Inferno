@@ -113,7 +113,7 @@ UCIWeaponComponent::UCIWeaponComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 
-	FCIWeaponDef Pistol = MakeWeapon(TEXT("Pistol"), TEXT("Tabanca"), ECIFireType::Hitscan, ECIAmmoType::Bullets, 15.0f, 0.32f, 3, 0.06f, TEXT("S_Pistol_Fire"));
+	FCIWeaponDef Pistol = MakeWeapon(TEXT("Pistol"), TEXT("Tabanca"), ECIFireType::Hitscan, ECIAmmoType::Bullets, 18.0f, 0.32f, 3, 0.06f, TEXT("S_Pistol_Fire"));
 	Pistol.SpreadDegrees = 0.8f;
 	Pistol.Range = 6000.0f;
 	Pistol.Kick = 0.3f;
@@ -154,7 +154,7 @@ UCIWeaponComponent::UCIWeaponComponent()
 
 	Weapons = { Pistol, Shotgun, MachineGun, Plasma, Cryo };
 	Owned = { true, false, false, false, false };
-	Ammo = { 0, 60, 0, 0, 0 };
+	Ammo = { 0, 80, 0, 0, 0 };
 	MaxAmmo = { 0, 150, 50, 120, 300 };
 }
 

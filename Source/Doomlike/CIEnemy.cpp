@@ -8,6 +8,7 @@
 #include "CIPlayerController.h"
 #include "CISpriteActor.h"
 #include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/BoxComponent.h"
@@ -373,7 +374,11 @@ void ACIEnemy::ChasePlayer(APawn* Player, float Distance, bool bCanSee)
 		return;
 	}
 
-	if (bCanSee)
+	// v0.10.1: seeing the player is not enough to walk at them - on another level (a gallery, a bridge, a roof walk)
+	// the straight line runs into the wall under it, so the nav mesh finds the stairs instead.
+	const float Rise = FMath::Abs(Player->GetActorLocation().Z - GetActorLocation().Z);
+	const bool bSameLevel = Rise < 160.0f;
+	if (bCanSee && bSameLevel)
 	{
 		if (AI)
 		{
@@ -392,12 +397,18 @@ void ACIEnemy::ChasePlayer(APawn* Player, float Distance, bool bCanSee)
 		return;
 	}
 
-	// Out of sight: walk around obstacles on the nav mesh.
+	// Out of sight (or on another level): walk around obstacles on the nav mesh.
 	const float Now = GetWorld()->GetTimeSeconds();
 	if (AI && Now >= NextRepath)
 	{
 		NextRepath = Now + 0.5f;
-		AI->MoveToActor(Player, 60.0f, true, true, true);
+		const EPathFollowingRequestResult::Type Result = AI->MoveToActor(Player, 60.0f, true, true, true);
+		bNoPath = Result == EPathFollowingRequestResult::Failed;
+	}
+	if (bNoPath && bCanSee)
+	{
+		// No path at all (no nav mesh yet, or the player stands where no one can walk): at least close in.
+		AddMovementInput(ToPlayer, 1.0f);
 	}
 }
 
@@ -498,6 +509,12 @@ bool ACIEnemy::TryTeleportNear(const APawn* Player, float MinDist, float MaxDist
 		FHitResult Floor;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(CIBlink), false, this);
 		if (!GetWorld()->LineTraceSingleByChannel(Floor, Spot + FVector(0, 0, 200), Spot - FVector(0, 0, 600), ECC_WorldStatic, Params))
+		{
+			continue;
+		}
+		// v0.10.1: stay on the player's level - no blinking onto a roof or a gallery the player is not on
+		const float PlayerFeet = Player->GetActorLocation().Z - Player->GetSimpleCollisionHalfHeight();
+		if (FMath::Abs(Floor.ImpactPoint.Z - PlayerFeet) > 120.0f)
 		{
 			continue;
 		}

@@ -1,5 +1,8 @@
 #include "UI/CIHUDWidget.h"
 #include "CILoc.h"
+#include "CIPlayerController.h"
+#include "CIGameSettings.h"
+#include "Misc/App.h"
 #include "CIAssets.h"
 #include "CIHealthComponent.h"
 #include "CIWeaponComponent.h"
@@ -80,6 +83,8 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 
 	SecretText = MakeText(FText::GetEmpty(), 18, CIColors::Gold(), false);
 	Place(Root, SecretText, FVector2D(1.0f, 0.0f), FVector2D(1.0f, 0.0f), FVector2D(-28.0f, 22.0f));
+	FpsText = MakeText(FText::GetEmpty(), 16, CIColors::Dim(), false);
+	Place(Root, FpsText, FVector2D(0.0f, 0.0f), FVector2D(0.0f, 0.0f), FVector2D(18.0f, 14.0f));
 
 	{
 		UBorder* Card = MakeFrame(false, FMargin(36.0f, 18.0f));
@@ -252,6 +257,23 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
+	if (FpsText)
+	{
+		// FPS counter (settings): averaged over half a second so it is readable.
+		const bool bShow = UCIGameSettings::Get()->bShowFPS;
+		FpsText->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (bShow)
+		{
+			++FpsFrames;
+			FpsTime += FApp::GetDeltaTime();
+			if (FpsTime >= 0.5f)
+			{
+				SetTextIfChanged(FpsText, FText::FromString(FString::Printf(TEXT("FPS %d"), FMath::RoundToInt(FpsFrames / FpsTime))));
+				FpsFrames = 0;
+				FpsTime = 0.0f;
+			}
+		}
+	}
 	const APlayerController* PC = GetOwningPlayer();
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	const UWorld* World = GetWorld();
@@ -281,7 +303,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (ChapterCard)
 	{
 		const float T = Now - ChapterCardTime;
-		ChapterCard->SetRenderOpacity(T < 0.0f ? 0.0f : FMath::Clamp(FMath::Min(T / 0.6f, (7.5f - T) / 1.2f), 0.0f, 1.0f));
+		ChapterCard->SetRenderOpacity(T < 0.0f || ACIPlayerController::IsDemoMode() ? 0.0f : FMath::Clamp(FMath::Min(T / 0.6f, (7.5f - T) / 1.2f), 0.0f, 1.0f));
 	}
 	const UCIWeaponComponent* Weapons = Pawn->FindComponentByClass<UCIWeaponComponent>();
 	const UCIHealthComponent* Health = Pawn->FindComponentByClass<UCIHealthComponent>();

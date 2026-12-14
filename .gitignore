@@ -3,7 +3,11 @@ Binaries/
 Intermediate/
 Saved/
 DerivedDataCache/
-Build/
+Build/*
+!Build/Windows/
+Build/Windows/*
+!Build/Windows/Application.ico
+Packaged/
 Platforms/
 */Binaries/
 */Intermediate/

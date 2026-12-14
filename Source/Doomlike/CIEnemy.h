@@ -296,6 +296,7 @@ protected:
 	float StateTime = 0.0f;
 	float NextAttackTime = 0.0f;
 	float NextRepath = 0.0f;
+	bool bNoPath = false;   // last MoveToActor found no path
 	float NextGrowl = 0.0f;
 	float NextSightCheck = 0.0f;
 	float BobTime = 0.0f;
