@@ -261,6 +261,22 @@ void ACIPickup::Tick(float DeltaSeconds)
 		SetActorLocation(Loc);
 		bFalling = Loc.Z > FallFloorZ;
 	}
+	// v0.10.1: overlap fires once on entry. A player who stood on it while full (health, ammo) got nothing when the
+	// need came later without stepping off and back on; check again twice a second.
+	NextRetry -= DeltaSeconds;
+	if (NextRetry <= 0.0f && !IsActorBeingDestroyed())
+	{
+		NextRetry = 0.5f;
+		APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+		if (Player && Trigger->IsOverlappingActor(Player))
+		{
+			OnOverlap(Trigger, Player, nullptr, 0, false, FHitResult());
+			if (IsActorBeingDestroyed())
+			{
+				return;
+			}
+		}
+	}
 	Phase += DeltaSeconds * 3.0f;
 	FVector Loc = Sprite->GetRelativeLocation();
 	Loc.Z = BaseZ + FMath::Sin(Phase) * 6.0f;

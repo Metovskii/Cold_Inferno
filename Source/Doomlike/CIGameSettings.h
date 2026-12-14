@@ -67,6 +67,8 @@ public:
 	float DamageScale() const { static const float S[] = { 0.6f, 1.0f, 1.35f }; return S[FMath::Clamp(Difficulty, 0, 2)]; }
 	/** Enemy health. */
 	float EnemyHealthScale() const { static const float S[] = { 0.8f, 1.0f, 1.2f }; return S[FMath::Clamp(Difficulty, 0, 2)]; }
+	/** Number of enemies in arena waves and the cap on how many are alive at once (bosses are never scaled). */
+	float EnemyCountScale() const { static const float S[] = { 0.75f, 1.0f, 1.2f }; return S[FMath::Clamp(Difficulty, 0, 2)]; }
 	/** Resupply amounts and enemy drop chances. */
 	float SupplyScale() const { static const float S[] = { 1.4f, 1.0f, 0.8f }; return S[FMath::Clamp(Difficulty, 0, 2)]; }
 	static FText DifficultyName(int32 Level);

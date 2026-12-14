@@ -304,7 +304,7 @@ void ACIBoss::LaunchOrbs(APawn* Player, int32 Count)
 void ACIBoss::Blink(APawn* Player)
 {
 	const FVector From = GetActorLocation();
-	for (int32 Try = 0; Try < 8; ++Try)
+	for (int32 Try = 0; Try < 14; ++Try)
 	{
 		const float A = FMath::FRandRange(0.0f, 2.0f * PI);
 		const FVector Spot = Player->GetActorLocation() + FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * FMath::FRandRange(1000.0f, 1500.0f);
@@ -314,7 +314,19 @@ void ACIBoss::Blink(APawn* Player)
 		{
 			continue;
 		}
+		// v0.10.1: land on the player's level only (not on a gallery roof or in a pit out of reach), and in sight
+		const float PlayerFeet = Player->GetActorLocation().Z - Player->GetSimpleCollisionHalfHeight();
+		if (FMath::Abs(Floor.ImpactPoint.Z - PlayerFeet) > 250.0f)
+		{
+			continue;
+		}
 		const FVector Dest = Floor.ImpactPoint + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 10.0f);
+		FCollisionQueryParams SightParams(SCENE_QUERY_STAT(CIBossBlinkSight), false, this);
+		SightParams.AddIgnoredActor(Player);
+		if (GetWorld()->LineTraceTestByChannel(Dest, Player->GetActorLocation(), ECC_Visibility, SightParams))
+		{
+			continue;
+		}
 		if (TeleportTo(Dest, GetActorRotation(), false, false))
 		{
 			const TArray<UTexture2D*> Smoke = CIAssets::Frames(TEXT("FX"), TEXT("T_ShadowBurst_"), 5);

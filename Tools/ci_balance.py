@@ -21,11 +21,12 @@ import sys
 PROJECT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 # ------------------------------------------------------------------ tables (mirror the game)
-DIFFICULTY = {  # name: (DamageScale, EnemyHealthScale, SupplyScale)
-    "Kolay": (0.6, 0.8, 1.4),
-    "Normal": (1.0, 1.0, 1.0),
-    "Zor": (1.35, 1.2, 0.8),
+DIFFICULTY = {  # name: (DamageScale, EnemyHealthScale, SupplyScale, EnemyCountScale)
+    "Kolay": (0.6, 0.8, 1.4, 0.75),
+    "Normal": (1.0, 1.0, 1.0, 1.0),
+    "Zor": (1.35, 1.2, 0.8, 1.2),
 }
+BOSS_NAMES = ("Boss", "Kolos", "Rahibe", "KisKrali")
 ENEMY = {  # max_health, drop_chance, drop_rolls
     "Kultist": (60, 0.12, 1), "Kosucu": (90, 0.10, 1), "PasDevi": (600, 0.5, 1), "PasRahibi": (280, 0.3, 1),
     "Yarasa": (30, 0.04, 1), "Bombaci": (45, 0.06, 1), "Golge": (110, 0.10, 1),
@@ -93,7 +94,7 @@ def drop_value(chapter):
 
 
 def chapter_report(dump, chapter, diff):
-    dmg_scale, hp_scale, supply = DIFFICULTY[diff]
+    dmg_scale, hp_scale, supply, count_scale = DIFFICULTY[diff]
     map_name, labels = CHAPTERS[chapter]
     m = dump[map_name]
     directors = [d for d in m["directors"] if labels is None or d["label"] in labels]
@@ -101,7 +102,7 @@ def chapter_report(dump, chapter, diff):
     resupplies = 0
     for d in directors:
         for k, v in parse_waves(d["waves"]).items():
-            enemies[k] = enemies.get(k, 0) + v
+            enemies[k] = enemies.get(k, 0) + (v if k in BOSS_NAMES else max(1, round(v * count_scale)))
         resupplies += d["resupply"] * len(d["waves"])
         if d["resupply_interval"] > 0:      # periodic drops during the final arena (about two minutes)
             resupplies += 3 * int(120 / d["resupply_interval"])

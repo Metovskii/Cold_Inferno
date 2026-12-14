@@ -300,6 +300,11 @@ UTexture2D* UCIWeaponComponent::GetCurrentFrame() const
 
 void UCIWeaponComponent::SelectWeapon(int32 Index)
 {
+	if (Index == Current && Pending != INDEX_NONE)
+	{
+		Pending = INDEX_NONE;   // v0.10.1: changing your mind mid-switch goes back to the weapon in hand
+		return;
+	}
 	if (!IsOwned(Index) || Index == Current || Index == Pending)
 	{
 		return;
@@ -421,8 +426,9 @@ void UCIWeaponComponent::Fire()
 	}
 	if (W.Kick > 0.0f)
 	{
+		// v0.10.1: SetControlRotation skips the camera's pitch clamp; looking straight up, a kick flipped the view
 		FRotator Rot = Controller->GetControlRotation();
-		Rot.Pitch += W.Kick;
+		Rot.Pitch = FMath::Min(FRotator::NormalizeAxis(Rot.Pitch) + W.Kick, 88.0f);
 		Controller->SetControlRotation(Rot);
 	}
 }
@@ -523,7 +529,14 @@ void UCIWeaponComponent::FireProjectile(const FCIWeaponDef& W, const FVector& St
 	SpawnParams.Instigator = Cast<APawn>(GetOwner());
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	const FVector SpawnLocation = Start + Aim.Vector() * 60.0f + FVector(0.0f, 0.0f, -12.0f);
+	FVector SpawnLocation = Start + Aim.Vector() * 60.0f + FVector(0.0f, 0.0f, -12.0f);
+	// v0.10.1: pressed against a wall the muzzle point lies inside or behind it, and the shot went through the wall
+	FHitResult Block;
+	FCollisionQueryParams BlockParams(SCENE_QUERY_STAT(CIMuzzle), false, GetOwner());
+	if (GetWorld()->LineTraceSingleByChannel(Block, Start, SpawnLocation, ECC_Visibility, BlockParams))
+	{
+		SpawnLocation = Block.ImpactPoint - (SpawnLocation - Start).GetSafeNormal() * 8.0f;
+	}
 	if (ACIProjectile* Projectile = GetWorld()->SpawnActor<ACIProjectile>(ACIProjectile::StaticClass(), SpawnLocation, Aim, SpawnParams))
 	{
 		if (W.FreezeSeconds > 0.0f)

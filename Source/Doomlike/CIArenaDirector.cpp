@@ -223,7 +223,13 @@ void ACIArenaDirector::QueueFrom(const FString& Spec, int32 Limit)
 			UE_LOG(LogTemp, Warning, TEXT("[ColdInferno] Arena: enemy class not found: %s"), *ClassPath);
 			continue;
 		}
-		for (int32 i = 0; i < FCString::Atoi(*CountText); ++i)
+		// v0.10.1: wave sizes follow the difficulty; a boss stays a single boss
+		int32 Count = FCString::Atoi(*CountText);
+		if (!Class->IsChildOf(ACIBoss::StaticClass()))
+		{
+			Count = FMath::Max(1, FMath::RoundToInt(Count * UCIGameSettings::Get()->EnemyCountScale()));
+		}
+		for (int32 i = 0; i < Count; ++i)
 		{
 			Added.Add(Class);
 		}
@@ -389,7 +395,8 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 
 	if (Queue.Num() > 0)
 	{
-		if (Now >= NextSpawnTime && (MaxAlive <= 0 || Alive.Num() < MaxAlive))
+		const int32 Cap = MaxAlive <= 0 ? 0 : FMath::Max(6, FMath::RoundToInt(MaxAlive * UCIGameSettings::Get()->EnemyCountScale()));
+		if (Now >= NextSpawnTime && (Cap <= 0 || Alive.Num() < Cap))
 		{
 			NextSpawnTime = Now + SpawnInterval;
 			SpawnNext();

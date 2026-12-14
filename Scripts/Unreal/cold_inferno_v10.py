@@ -21,6 +21,7 @@ What it does:
 Results go to Saved/ci_v10_log.txt (unreal.log does not reach the console in commandlet mode).
 """
 import math
+import random
 import os
 import sys
 import traceback
@@ -498,6 +499,113 @@ def v10_map10(k):
         k.pickup(name, loc)
 
 
+# ================================================================== v0.10.1: arena cover and pacing
+# Every arena gets cover in its open floor: low walls to duck behind, full pillars that break sight lines and broken
+# stumps. A piece goes only where the floor is the arena's own floor and nothing else stands within CLEAR cm, so no
+# corridor, stair, door or spawn is ever blocked and the brutes (60 cm capsule) can walk round every piece.
+CLEAR = 480.0
+COVER_GAP = 750.0
+
+
+def _open_spot(geo, pts, x, y, z_floor, placed):
+    """True when (x, y) on the floor at z_floor has nothing standing up within CLEAR cm, and floor all round the piece.
+    Probes sit 100 cm over the floor, so slabs below it (moats, pits, the floor itself) never count as obstacles."""
+    if any(math.hypot(q["loc"][0] - x, q["loc"][1] - y) < 380 for q in pts):
+        return False
+    if not all(math.hypot(px - x, py - y) > COVER_GAP for px, py in placed):
+        return False
+    near = geo.near([x, y, z_floor + 100.0], CLEAR + 80)
+    for r in (0.0, 220.0, CLEAR - 60):
+        for i in range(1 if r == 0 else 8):
+            a = 2 * math.pi * i / 8
+            q = [x + math.cos(a) * r, y + math.sin(a) * r, z_floor + 100.0]
+            if geo.inside(q, 60.0, near):
+                return False
+            if r <= 220.0:
+                fl = geo.floor(q, 300.0, near)
+                if fl is None or abs(fl[0] - 100.0) > 30.0:
+                    return False      # an edge, a step or a pit right next to the piece
+    return True
+
+
+def _arena_floor(geo, c, radius):
+    """Floor height of the arena: the most common floor top under a ring of samples (a fountain or an altar under the
+    director must not lift the whole arena)."""
+    tops = {}
+    for ring in (0.0, 0.3, 0.5):
+        for i in range(1 if ring == 0 else 12):
+            a = 2 * math.pi * i / 12
+            q = [c.x + math.cos(a) * radius * ring, c.y + math.sin(a) * radius * ring, c.z]
+            fl = geo.floor(q, 1500.0)
+            if fl is not None and fl[0] > 0:
+                key = round((c.z - fl[0]) / 20.0) * 20.0
+                tops[key] = tops.get(key, 0) + 1
+    return max(tops, key=tops.get) if tops else None
+
+
+def dress_arenas(k, name):
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    data, _ = CHK.collect(world)
+    geo = G.World(data["solids"])
+    rng = random.Random(name)
+    mat = k.theme["Slot0"]
+    trim = k.theme["Slot1"]
+    total = 0
+    everywhere = []                       # covers of every arena, so two overlapping arenas never stack pieces
+    for d in ACT.get_all_level_actors():
+        if not isinstance(d, unreal.CIArenaDirector):
+            continue
+        c = d.get_actor_location()
+        radius = min(d.get_editor_property("arena_radius"), 4200.0)
+        z0 = _arena_floor(geo, c, radius)
+        if z0 is None:
+            continue
+        want = 6 if radius < 3000 else 9
+        placed = []
+        label = d.get_actor_label()
+        for ring in (0.35, 0.55, 0.75, 0.9):
+            n = 10
+            off = rng.uniform(0, 2 * math.pi)
+            for i in range(n):
+                if len(placed) >= want:
+                    break
+                a = off + 2 * math.pi * i / n
+                x, y = c.x + math.cos(a) * radius * ring, c.y + math.sin(a) * radius * ring
+                if not _open_spot(geo, data["points"], x, y, z0, everywhere):
+                    continue
+                placed.append((x, y))
+                everywhere.append((x, y))
+                kind = len(placed) % 3
+                yaw = math.degrees(a) + 90.0       # walls face the arena centre
+                tag = f"{label}_Siper_{len(placed)}"
+                with k.raw():
+                    if kind == 0:                  # pillar: breaks sight lines
+                        k.mesh("Column", tag, (x, y, z0), yaw, (0.9, 0.9, 0.75), sub="Geometri/Siper")
+                    elif kind == 1:                # low wall with a cap: duck behind it
+                        k.box(tag, (x, y, z0 + 70), (380, 80, 140), mat, yaw=yaw, sub="Geometri/Siper")
+                        k.box(tag + "_Kapak", (x, y, z0 + 146), (400, 100, 12), trim, yaw=yaw, sub="Geometri/Siper")
+                    else:                          # broken stump plus rubble
+                        k.mesh("Column", tag, (x, y, z0), yaw, (1.0, 1.0, 0.3), sub="Geometri/Siper")
+                        k.box(tag + "_Moloz", (x + 140, y - 90, z0 + 30), (110, 90, 60), mat, yaw=yaw + 25, sub="Geometri/Siper")
+        total += len(placed)
+    flog(f"  {name}: {total} siper")
+
+
+# Pacing: big arenas stream their waves instead of dumping 30 enemies at once, and give a longer breather after
+# each cleared wave (resupply comes then). Enemy counts follow the difficulty in C++ (ACIArenaDirector::QueueFrom).
+def pace_directors():
+    for d in ACT.get_all_level_actors():
+        if not isinstance(d, unreal.CIArenaDirector):
+            continue
+        waves = [str(w) for w in d.get_editor_property("waves")]
+        boss = any(b in w for w in waves for b in ("Kolos", "Rahibe", "KisKrali", "Boss:"))
+        cap = 22 if boss else 18
+        ma = d.get_editor_property("max_alive")
+        d.set_editor_property("max_alive", cap if ma <= 0 else min(ma, cap))
+        d.set_editor_property("time_between_waves", 8.0 if len(waves) >= 3 else 6.0)
+        d.set_editor_property("spawn_interval", 0.45)
+
+
 MAPS10 = {4: (1.25, "snow", v10_map04), 5: (1.2, "snow", v10_map05), 6: (1.2, "snow", v10_map06), 7: (1.25, "crypt", v10_map07),
           8: (1.2, "dark", v10_map08), 9: (1.25, "church", v10_map09), 10: (1.1, "ice", v10_map10)}
 
@@ -516,6 +624,8 @@ def build_maps(only=None):
             k = ScaledKit(classes, S, theme)
             fn(k)
             extra(k)
+            dress_arenas(k, name)
+            pace_directors()
             fix_placements(name)
             save_map()
             flog(f"{name}: x{S} genis, ust kat + ikmal eklendi")
@@ -579,6 +689,8 @@ def patch_arena():
     for name, loc in (("Belt", (1200, 1500, f[0] + 40)), ("Shells", (-1200, -1500, f[0] + 40)), ("Belt", (1200, 1600, f[1] + 40)),
                       ("Shells", (-1200, -1500, f[1] + 40)), ("Health", (-1200, 1500, f[2] + 40)), ("Health", (1500, 1800, f[3] + 40))):
         k.pickup(name, (OX2 + loc[0], loc[1], loc[2]))
+    dress_arenas(k, "MAP_Arena")
+    pace_directors()
     fix_placements("MAP_Arena")
     save_map()
     flog(f"MAP_Arena: {n} yonetici resupply=7, kopru + ek ikmal")

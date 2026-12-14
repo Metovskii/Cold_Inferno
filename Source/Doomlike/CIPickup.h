@@ -98,4 +98,5 @@ private:
 	float FallSpeed = 0.0f;
 	bool bFalling = false;
 	float Phase = 0.0f;
+	float NextRetry = 0.0f;   // re-check a player standing on the pickup (it was full when they stepped on it)
 };
