@@ -149,7 +149,7 @@ void FCIRun::StartChapter(const UObject* WorldContext, int32 Chapter)
 		Kit.Ammo[static_cast<int32>(ECIAmmoType::Bullets)] = 80;
 		Kit.Ammo[static_cast<int32>(ECIAmmoType::Shells)] = Chapter >= 2 ? 24 : 0;
 		Kit.Ammo[static_cast<int32>(ECIAmmoType::Belt)] = Chapter >= 3 ? 160 : 0;
-		Kit.Ammo[static_cast<int32>(ECIAmmoType::Cells)] = Chapter >= 7 ? 160 : Chapter >= 4 ? 100 : 0;
+		Kit.Ammo[static_cast<int32>(ECIAmmoType::Cells)] = Chapter >= 7 ? 250 : Chapter >= 4 ? 160 : 0;   // v0.10.2: lighter plasma
 		Kit.Weapon = Chapter >= 4 ? 3 : Chapter >= 3 ? 2 : 1;
 		Kit.Health = 100.0f;
 		Kit.Armor = Chapter >= 7 ? 100.0f : Chapter >= 4 ? 50.0f : 0.0f;

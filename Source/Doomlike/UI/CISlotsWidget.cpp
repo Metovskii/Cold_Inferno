@@ -250,8 +250,8 @@ void UCISlotsWidget::ShowAchievements(int32 InSlot)
 		const bool bHave = Save->HasAchievement(i);
 		UBorder* Tile = MakeFrame(bHave, FMargin(16.0f, 12.0f));
 		USizeBox* Sized = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-		Sized->SetWidthOverride(420.0f);
-		Sized->SetHeightOverride(104.0f);
+		Sized->SetWidthOverride(345.0f);   // v0.10.2: 20 achievements in a 4 x 5 grid
+		Sized->SetHeightOverride(88.0f);
 		Sized->AddChild(Tile);
 		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		Tile->SetContent(Row);
@@ -265,7 +265,7 @@ void UCISlotsWidget::ShowAchievements(int32 InSlot)
 		Desc->SetAutoWrapText(true);
 		Text->AddChildToVerticalBox(Desc);
 		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Text)) { S->SetVerticalAlignment(VAlign_Center); S->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); }
-		Grid->AddChildToUniformGrid(Sized, i / 3, i % 3);
+		Grid->AddChildToUniformGrid(Sized, i / 4, i % 4);
 	}
 	AddCentered(Content, Grid, 18.0f);
 	UButton* Back = nullptr;

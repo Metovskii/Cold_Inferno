@@ -333,6 +333,7 @@ void ACIExplosiveCrystal::Explode(AController* By)
 {
 	bExploded = true;
 	FCIRun::OnCrystal();
+	ACIPlayerController::CheckLiveAchievements(this);
 	const FVector Center = GetActorLocation();
 	SetActorEnableCollision(false);
 	SetActorHiddenInGame(true);

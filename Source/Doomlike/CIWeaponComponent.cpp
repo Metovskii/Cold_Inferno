@@ -131,10 +131,12 @@ UCIWeaponComponent::UCIWeaponComponent()
 	MachineGun.Range = 5000.0f;
 	MachineGun.Kick = 0.25f;
 
-	FCIWeaponDef Plasma = MakeWeapon(TEXT("Plasma"), TEXT("Plazma Topu"), ECIFireType::Projectile, ECIAmmoType::Cells, 75.0f, 0.5f, 3, 0.08f, TEXT("S_Plasma_Fire"));
+	// v0.10.2: was 75 direct + 80 splash in 480 cm every 0.5 s: one shot killed every Kultist and Kosucu in a crowd.
+	// Now a faster stream of smaller bursts: 2 hits for a Kultist, 3 for a Kosucu, splash only softens the crowd.
+	FCIWeaponDef Plasma = MakeWeapon(TEXT("Plasma"), TEXT("Plazma Topu"), ECIFireType::Projectile, ECIAmmoType::Cells, 42.0f, 0.34f, 3, 0.06f, TEXT("S_Plasma_Fire"));
 	// Area weapon: every shot bursts and hurts everything around the impact (full damage near the centre).
-	Plasma.SplashDamage = 80.0f;
-	Plasma.SplashRadius = 480.0f;
+	Plasma.SplashDamage = 30.0f;
+	Plasma.SplashRadius = 300.0f;
 	Plasma.ProjectileSpeed = 2600.0f;
 	Plasma.Kick = 0.6f;
 
@@ -155,7 +157,7 @@ UCIWeaponComponent::UCIWeaponComponent()
 	Weapons = { Pistol, Shotgun, MachineGun, Plasma, Cryo };
 	Owned = { true, false, false, false, false };
 	Ammo = { 0, 80, 0, 0, 0 };
-	MaxAmmo = { 0, 150, 50, 120, 300 };
+	MaxAmmo = { 0, 150, 50, 200, 300 };   // v0.10.2: cells 120 -> 200 (lighter plasma)
 }
 
 void UCIWeaponComponent::BeginPlay()

@@ -219,24 +219,74 @@ int32 CIProgress::StarCount(int32 Mask)
 
 FText CIProgress::AchievementName(int32 Index)
 {
+	// 0-11 keep their v0.9 order (saved bit masks); 12-19 are new in v0.10.2
 	static const TCHAR* Names[] = {
-		TEXT("\u0130LK ADIM"), TEXT("KARD\u0130NAL D\u00DC\u015ET\u00DC"), TEXT("KOLOS YIKICI"), TEXT("G\u00D6LGE AVCISI"),
-		TEXT("KI\u015EIN SONU"), TEXT("YILDIZ TOPLAYICI"), TEXT("PARLAYAN TA\u00C7"), TEXT("SIR AVCISI"),
-		TEXT("\u00D6L\u00DCMS\u00DCZ"), TEXT("KATL\u0130AM"), TEXT("BUZ USTASI"), TEXT("KABUS ZAFER\u0130") };
+		TEXT("İLK ADIM"), TEXT("KARDİNAL DÜŞTÜ"), TEXT("KOLOS YIKICI"), TEXT("GÖLGE AVCISI"),
+		TEXT("KIŞIN SONU"), TEXT("YILDIZ TOPLAYICI"), TEXT("PARLAYAN TAÇ"), TEXT("SIR AVCISI"),
+		TEXT("ÖLÜMSÜZ"), TEXT("KATLİAM"), TEXT("BUZ USTASI"), TEXT("KABUS ZAFERİ"),
+		TEXT("KASAP ÇIRAĞI"), TEXT("SOĞUK KASAP"), TEXT("KAFA AVCISI"), TEXT("PARAMPARÇA"),
+		TEXT("KRİSTAL AVCISI"), TEXT("KEÇİ ÇOBANI"), TEXT("DOKUNULMAZ"), TEXT("TAM CEPHANELİK") };
+	static_assert(UE_ARRAY_COUNT(Names) == UCISaveSlot::NumAchievements, "achievement names");
 	return CILoc::T(Names[FMath::Clamp(Index, 0, UCISaveSlot::NumAchievements - 1)]);
 }
 
 FText CIProgress::AchievementDesc(int32 Index)
 {
 	static const TCHAR* Descs[] = {
-		TEXT("Buzlu \u00C7ukur'u bitir"), TEXT("So\u011Fuk Kardinal'i yen"), TEXT("Kar Kolosu'nu yen"), TEXT("G\u00F6lge Rahibe'yi yen"),
-		TEXT("K\u0131\u015F Kral\u0131'n\u0131 yen ve oyunu bitir"), TEXT("15 y\u0131ld\u0131z topla"), TEXT("30 y\u0131ld\u0131z\u0131n hepsini topla"),
-		TEXT("10 gizli alan bul"), TEXT("Bir b\u00F6l\u00FCm\u00FC hi\u00E7 \u00F6lmeden bitir"), TEXT("1000 d\u00FC\u015Fman \u00F6ld\u00FCr"),
-		TEXT("Yeteneklerle 100 d\u00FC\u015Fman \u00F6ld\u00FCr"), TEXT("KABUS zorlukta bir boss b\u00F6l\u00FCm\u00FCn\u00FC bitir") };
+		TEXT("Buzlu Çukur'u bitir"), TEXT("Soğuk Kardinal'i yen"), TEXT("Kar Kolosu'nu yen"), TEXT("Gölge Rahibe'yi yen"),
+		TEXT("Kış Kralı'nı yen ve oyunu bitir"), TEXT("12 yıldız topla"), TEXT("24 yıldız topla"),
+		TEXT("8 gizli alan bul"), TEXT("Bir bölümü hiç ölmeden bitir"), TEXT("1000 düşman öldür"),
+		TEXT("Yeteneklerle 50 düşman öldür"), TEXT("KABUS zorlukta bir boss bölümünü bitir"),
+		TEXT("100 düşman öldür"), TEXT("500 düşman öldür"), TEXT("75 kafadan vuruş yap"),
+		TEXT("25 donmuş düşmanı paramparça et"), TEXT("10 buz kristali patlat"), TEXT("15 Pas Rahibi'ni yok et"),
+		TEXT("Bir bölümü 100'den az hasar alarak bitir"), TEXT("5 silahın hepsini topla") };
+	static_assert(UE_ARRAY_COUNT(Descs) == UCISaveSlot::NumAchievements, "achievement texts");
 	return CILoc::T(Descs[FMath::Clamp(Index, 0, UCISaveSlot::NumAchievements - 1)]);
 }
 
-int32 CIProgress::CheckAchievements(UCISaveSlot* Slot, const FCIChapterStats& Stats)
+namespace
+{
+	/** v0.10.2: about 1-1.5 hours for every achievement (one campaign plus a few replays for stars). */
+	void LiveEarned(const UCISaveSlot* Slot, bool* Earned)
+	{
+		Earned[7] = Slot->Secrets >= 8;
+		Earned[9] = Slot->Kills >= 1000;
+		Earned[10] = Slot->AbilityKills >= 50;
+		Earned[12] = Slot->Kills >= 100;
+		Earned[13] = Slot->Kills >= 500;
+		Earned[14] = Slot->Headshots >= 75;
+		Earned[15] = Slot->Shatters >= 25;
+		Earned[16] = Slot->Crystals >= 10;
+		Earned[17] = Slot->PriestKills >= 15;
+	}
+
+	int32 Grant(UCISaveSlot* Slot, const bool* Earned)
+	{
+		int32 New = 0;
+		for (int32 i = 0; i < UCISaveSlot::NumAchievements; ++i)
+		{
+			if (Earned[i] && !Slot->HasAchievement(i))
+			{
+				New |= 1 << i;
+			}
+		}
+		Slot->Achievements |= New;
+		return New;
+	}
+}
+
+int32 CIProgress::CheckLiveAchievements(UCISaveSlot* Slot)
+{
+	if (!Slot)
+	{
+		return 0;
+	}
+	bool Earned[UCISaveSlot::NumAchievements] = {};
+	LiveEarned(Slot, Earned);
+	return Grant(Slot, Earned);
+}
+
+int32 CIProgress::CheckAchievements(UCISaveSlot* Slot, const FCIChapterStats& Stats, bool bAllWeapons)
 {
 	if (!Slot)
 	{
@@ -245,20 +295,20 @@ int32 CIProgress::CheckAchievements(UCISaveSlot* Slot, const FCIChapterStats& St
 	auto Cleared = [Slot](int32 C) { const FCIChapterRecord* R = Slot->FindRecord(C); return R && R->Clears > 0; };
 	const int32 Stars = Slot->TotalStars();
 	const bool bBossChapter = Stats.Chapter == 3 || Stats.Chapter == 6 || Stats.Chapter == 9 || Stats.Chapter == 10;
-	const bool Earned[UCISaveSlot::NumAchievements] = {
-		Cleared(1), Cleared(3), Cleared(6), Cleared(9), Cleared(10),
-		Stars >= 15, Stars >= 30, Slot->Secrets >= 10, Stats.Deaths == 0,
-		Slot->Kills >= 1000, Slot->AbilityKills >= 100, Slot->Difficulty >= 2 && bBossChapter };
-	int32 New = 0;
-	for (int32 i = 0; i < UCISaveSlot::NumAchievements; ++i)
-	{
-		if (Earned[i] && !Slot->HasAchievement(i))
-		{
-			New |= 1 << i;
-		}
-	}
-	Slot->Achievements |= New;
-	return New;
+	bool Earned[UCISaveSlot::NumAchievements] = {};
+	LiveEarned(Slot, Earned);
+	Earned[0] = Cleared(1);
+	Earned[1] = Cleared(3);
+	Earned[2] = Cleared(6);
+	Earned[3] = Cleared(9);
+	Earned[4] = Cleared(10);
+	Earned[5] = Stars >= 12;
+	Earned[6] = Stars >= 24;
+	Earned[8] = Stats.Deaths == 0;
+	Earned[11] = Slot->Difficulty >= 2 && bBossChapter;
+	Earned[18] = Stats.DamageTaken < 100.0f;
+	Earned[19] = bAllWeapons;
+	return Grant(Slot, Earned);
 }
 
 FString CIProgress::FormatTime(float Seconds)

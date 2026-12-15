@@ -241,7 +241,7 @@ void ACIBoss::Volley(APawn* Player)
 	const int32 Count = bEnraged ? 7 : 5;
 	for (int32 i = 0; i < Count; ++i)
 	{
-		Shot(Muzzle, Aim.RotateAngleAxis((i - (Count - 1) * 0.5f) * 7.0f, FVector::UpVector), 1500.0f, VolleyDamage, 44.0f);
+		Shot(Muzzle, Aim.RotateAngleAxis((i - (Count - 1) * 0.5f) * 7.0f, FVector::UpVector), 1150.0f, VolleyDamage, 44.0f);   // v0.10.2: 1500 -> 1150, dodgeable at 950
 	}
 }
 
@@ -461,7 +461,7 @@ void ACIBoss::SpiralStep()
 	{
 		const float Yaw = FMath::DegreesToRadians(SpiralAngle + 360.0f * a / Arms);
 		const FVector Dir = FVector(FMath::Cos(Yaw) * FMath::Cos(Pitch), FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch));
-		Shot(Center + Dir * (GetCapsuleComponent()->GetUnscaledCapsuleRadius() + 40.0f), Dir, 1050.0f, SpiralDamage, 32.0f, 0.2f);
+		Shot(Center + Dir * (GetCapsuleComponent()->GetUnscaledCapsuleRadius() + 40.0f), Dir, 900.0f, SpiralDamage, 32.0f, 0.2f);
 	}
 	SpiralAngle += bEnraged ? 13.0f : 17.0f;
 }

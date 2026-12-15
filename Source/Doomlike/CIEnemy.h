@@ -143,6 +143,24 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
 	float ProjectileSpreadDegrees = 8.0f;
 
+	/** v0.10.2: cycles through three ranged patterns (wide fan, quick aimed burst, homing orbs) instead of one volley. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+	bool bPatternAttacks = false;
+
+	/** v0.10.2 summoner: every HelperInterval seconds while alive and awake, calls HelperCount enemies of HelperTypes
+	 *  (BP_Enemy_<name>) next to itself, as long as fewer than HelperMax of its own are alive. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Summon")
+	TArray<FString> HelperTypes;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Summon")
+	int32 HelperCount = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Summon")
+	float HelperInterval = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Summon")
+	int32 HelperMax = 6;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
 	float StompRadius = 320.0f;
 
@@ -242,6 +260,11 @@ protected:
 	void ApplyHitbox();
 	void Blast(float Damage);
 	bool TryTeleportNear(const APawn* Player, float MinDist, float MaxDist);
+	/** v0.10.2: a chaser that has not got anywhere for a while reappears out of sight on the player's nav mesh. */
+	bool Regroup(const APawn* Player);
+	void SummonHelpers();
+	void PatternAttack(APawn* Player);
+	void BurstShot();
 	void DropLoot();
 
 	enum class EState : uint8 { Chase, Attack, Pain, Dead };
@@ -297,6 +320,15 @@ protected:
 	float NextAttackTime = 0.0f;
 	float NextRepath = 0.0f;
 	bool bNoPath = false;   // last MoveToActor found no path
+	float NextStuckCheck = 0.0f;
+	float NextSummonTime = 0.0f;
+	int32 PatternStep = 0;
+	int32 BurstLeft = 0;
+	FTimerHandle BurstTimer;
+	TWeakObjectPtr<APawn> BurstTarget;
+	TArray<TWeakObjectPtr<class ACIEnemy>> Summoned;
+	FVector LastCheckLocation = FVector::ZeroVector;
+	int32 StuckChecks = 0;
 	float NextGrowl = 0.0f;
 	float NextSightCheck = 0.0f;
 	float BobTime = 0.0f;

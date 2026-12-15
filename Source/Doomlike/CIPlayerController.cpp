@@ -242,6 +242,11 @@ void ACIPlayerController::OnPossess(APawn* InPawn)
 		UCharacterMovementComponent* Move = PlayerChar->GetCharacterMovement();
 		Move->JumpZVelocity = FMath::Max(Move->JumpZVelocity, 560.0f);
 		Move->AirControl = FMath::Max(Move->AirControl, 0.45f);
+		// v0.10.2 classic feel: the player outruns every fireball sideways and starts / stops almost at once
+		Move->MaxWalkSpeed = 950.0f;
+		Move->MaxAcceleration = 9000.0f;
+		Move->BrakingDecelerationWalking = 7000.0f;
+		Move->GroundFriction = 12.0f;
 	}
 
 	bDead = false;
@@ -403,6 +408,59 @@ void ACIPlayerController::NotifyKill(bool bByAbility, bool bBoss)
 	FCIRun::OnKill(bByAbility, bBoss);
 }
 
+void ACIPlayerController::CheckLiveAchievements(const UObject* WorldContext)
+{
+	UCISaveSlot* Slot = UCISaveSlot::Active();
+	const int32 New = CIProgress::CheckLiveAchievements(Slot);
+	if (!New)
+	{
+		return;
+	}
+	UCISaveSlot::SaveActive();
+	ACIPlayerController* PC = WorldContext ? Cast<ACIPlayerController>(UGameplayStatics::GetPlayerController(WorldContext, 0)) : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+	for (int32 i = 0; i < UCISaveSlot::NumAchievements; ++i)
+	{
+		if (New & (1 << i))
+		{
+			PC->GrantAchievementReward(i, true);
+		}
+	}
+}
+
+void ACIPlayerController::GrantAchievementReward(int32 Index, bool bAnnounce)
+{
+	APawn* MyPawn = GetPawn();
+	if (UCIHealthComponent* Health = MyPawn ? MyPawn->FindComponentByClass<UCIHealthComponent>() : nullptr)
+	{
+		Health->Heal(25.0f, 200.0f);
+		Health->AddArmor(25.0f, 200.0f);
+	}
+	if (UCIWeaponComponent* Weapons = GetWeapons())
+	{
+		for (const ECIAmmoType T : { ECIAmmoType::Bullets, ECIAmmoType::Shells, ECIAmmoType::Cells, ECIAmmoType::Belt })
+		{
+			const bool bUsable = T == ECIAmmoType::Bullets
+				|| (T == ECIAmmoType::Shells && Weapons->IsOwned(UCIWeaponComponent::WShotgun))
+				|| (T == ECIAmmoType::Belt && Weapons->IsOwned(UCIWeaponComponent::WMachineGun))
+				|| (T == ECIAmmoType::Cells && (Weapons->IsOwned(UCIWeaponComponent::WPlasma) || Weapons->IsOwned(UCIWeaponComponent::WCryo)));
+			if (bUsable)
+			{
+				Weapons->GiveAmmo(T, FMath::Max(1, Weapons->GetMaxAmmo(T) / 4));
+			}
+		}
+	}
+	if (bAnnounce)
+	{
+		FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Rune_Activate")), 1.0f, 1.1f);
+		ShowMessage(FText::FromString(CILoc::Tr(TEXT("BA\u015EARIM A\u00C7ILDI")) + TEXT(":  ") + CIProgress::AchievementName(Index).ToString()
+			+ TEXT("   \u00B7   ") + CILoc::Tr(TEXT("\u00D6d\u00FCl: +25 can, +25 z\u0131rh, cephane"))));
+	}
+}
+
 void ACIPlayerController::CountChapterSecrets()
 {
 	if (FCIRun::Stats.SecretsTotal >= 0)
@@ -429,6 +487,7 @@ void ACIPlayerController::FoundSecret(FName InId, int32 Chapter)
 	FCIRun::OnSecret(Chapter > 0 ? Chapter : FCIRun::Stats.Chapter);
 	FCIAudio::Play2D(this, CIAssets::Sound(TEXT("S_Secret_Found")), 1.0f, 1.0f);
 	ShowMessage(FText::FromString(CILoc::Printf(TEXT("G\u0130ZL\u0130 ALAN BULUNDU!  %d / %d"), FoundSecrets.Num(), FMath::Max(SecretsTotal, FoundSecrets.Num()))));
+	CheckLiveAchievements(this);
 }
 
 void ACIPlayerController::AddShake(float Amount)
@@ -463,6 +522,11 @@ void ACIPlayerController::NotifyHeadshot(const UObject* WorldContext)
 		PC->HUDWidget->ShowHeadshot();
 	}
 	FCIAudio::Play2D(PC, CIAssets::Sound(TEXT("S_Hit_Confirm")), 0.6f, 1.45f);
+	if (UCISaveSlot* Slot = UCISaveSlot::Active())
+	{
+		++Slot->Headshots;
+		CheckLiveAchievements(PC);
+	}
 }
 
 void ACIPlayerController::ConfirmHit(const UObject* WorldContext, bool bKill)
@@ -947,6 +1011,21 @@ void ACIPlayerController::CompleteChapter(bool bLeavesLevel, TFunction<void()> T
 		Slot->Unlocked = FMath::Max(Slot->Unlocked, Next);
 		Slot->Chapter = Next;
 		Slot->bFinished = Slot->bFinished || Chapter >= UCISaveSlot::NumChapters;
+		// v0.10.2: achievements first, so their reward is in the kit the next chapter starts with
+		const UCIWeaponComponent* Arsenal = GetWeapons();
+		bool bAllWeapons = Arsenal != nullptr;
+		for (int32 W = 0; Arsenal && W <= UCIWeaponComponent::WCryo; ++W)
+		{
+			bAllWeapons &= Arsenal->IsOwned(W);
+		}
+		NewAchievements = CIProgress::CheckAchievements(Slot, Done, bAllWeapons);
+		for (int32 i = 0; i < UCISaveSlot::NumAchievements; ++i)
+		{
+			if (NewAchievements & (1 << i))
+			{
+				GrantAchievementReward(i, false);
+			}
+		}
 		FCIPlayerSnapshot Kit;
 		Kit.Capture(GetPawn());
 		Slot->bHasKit = Kit.bValid && Chapter < UCISaveSlot::NumChapters;
@@ -956,7 +1035,6 @@ void ACIPlayerController::CompleteChapter(bool bLeavesLevel, TFunction<void()> T
 		Slot->KitHealth = Kit.Health;
 		Slot->KitArmor = Kit.Armor;
 		Slot->KitAbilities = int32(FCIRun::Abilities);
-		NewAchievements = CIProgress::CheckAchievements(Slot, Done);
 		UCISaveSlot::SaveActive();
 	}
 

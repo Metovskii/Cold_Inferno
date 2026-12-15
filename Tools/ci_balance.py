@@ -24,7 +24,7 @@ PROJECT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__
 DIFFICULTY = {  # name: (DamageScale, EnemyHealthScale, SupplyScale, EnemyCountScale)
     "Kolay": (0.6, 0.8, 1.4, 0.75),
     "Normal": (1.0, 1.0, 1.0, 1.0),
-    "Zor": (1.35, 1.2, 0.8, 1.2),
+    "Zor": (1.35, 1.25, 1.05, 1.05),
 }
 BOSS_NAMES = ("Boss", "Kolos", "Rahibe", "KisKrali")
 ENEMY = {  # max_health, drop_chance, drop_rolls
@@ -42,7 +42,7 @@ BOSS_DROPS = {"Boss": ["BIG_HEALTH", "BIG_ARMOR", "CELLS", "SHELLS"], "Kolos": [
               "Rahibe": ["BIG_HEALTH", "BIG_ARMOR", "SHELLS"], "KisKrali": []}
 # damage per unit of ammo for the weapon that uses it (Bullets: pistol, Shells: 8 pellets, Belt: machine gun,
 # Cells: plasma direct hit + splash on an average of ~0.5 extra targets)
-AMMO_DAMAGE = {"Bullets": 18.0, "Shells": 88.0, "Belt": 13.0, "Cells": 75.0 + 80.0 * 0.5}
+AMMO_DAMAGE = {"Bullets": 18.0, "Shells": 88.0, "Belt": 13.0, "Cells": 42.0 + 30.0 * 0.6}   # v0.10.2 plasma
 ACCURACY = 0.6
 RESUPPLY_SCALE = 1.2   # ACIArenaDirector::Resupply amount scale (v0.10: was 2.0)
 PICKUP = {  # static pickup type: (kind, amount)
@@ -50,14 +50,15 @@ PICKUP = {  # static pickup type: (kind, amount)
     "BULLETS": ("Bullets", 25), "SHELLS": ("Shells", 8), "CELLS": ("Cells", 25), "BELT": ("Belt", 60),
     "SHOTGUN": ("Shells", 8), "MACHINE_GUN": ("Belt", 80), "PLASMA": ("Cells", 30), "PISTOL": ("Bullets", 12), "CRYO": ("Cells", 30),
 }
-DROP_AMMO = {"Bullets": 24, "Shells": 5, "Belt": 30, "Cells": 12}
+DROP_AMMO = {"Bullets": 24, "Shells": 5, "Belt": 30, "Cells": 20}
+CELL_X = 1.6   # every placed cell pickup and cell weapon gives 1.6x (v0.10.2)
 DROP_WEIGHT = {"Bullets": 0.7, "Shells": 1.0, "Belt": 1.0, "Cells": 0.7}   # need-weighting, at half-full ammo
 OWNED_FROM = {"Bullets": 1, "Shells": 2, "Belt": 3, "Cells": 4}          # chapter the weapon is found in
 START_KIT = {  # chapter: ammo carried in (CIRun fresh-start kit), health + armour
     1: ({"Bullets": 80}, 100), 2: ({"Bullets": 80, "Shells": 24}, 100), 3: ({"Bullets": 80, "Shells": 24, "Belt": 160}, 100),
 }
 for ch in range(4, 11):
-    START_KIT[ch] = ({"Bullets": 80, "Shells": 24, "Belt": 160, "Cells": 160 if ch >= 7 else 100}, 200 if ch >= 7 else 150)
+    START_KIT[ch] = ({"Bullets": 80, "Shells": 24, "Belt": 160, "Cells": 250 if ch >= 7 else 160}, 200 if ch >= 7 else 150)
 
 CHAPTERS = {  # chapter: (map, director labels or None for all)
     1: ("MAP_Arena", ["Arena_Yonetici"]), 2: ("MAP_Arena", ["Arena2_Yonetici"]),
@@ -109,6 +110,16 @@ def chapter_report(dump, chapter, diff):
         if d["refill_pool"]:                 # endless horde: count roughly one extra pool over the fight
             for k, v in parse_waves([d["refill_pool"]]).items():
                 enemies[k] = enemies.get(k, 0) + v * 3
+    # v0.10.2 placed ambush groups (BP_Enemy_<type>_C), outside the arenas; not scaled by difficulty
+    if labels is None:
+        for e in m.get("enemies", []):
+            t = e["class"].replace("BP_Enemy_", "").replace("_C", "")
+            if t in ENEMY:
+                enemies[t] = enemies.get(t, 0) + 1
+    # v0.10.2 the Rust Priest calls two helpers every 9 s; it lives ~20 s under fire: about four helpers each
+    if "PasRahibi" in enemies:
+        enemies["Kultist"] = enemies.get("Kultist", 0) + 2 * enemies["PasRahibi"]
+        enemies["Kosucu"] = enemies.get("Kosucu", 0) + 2 * enemies["PasRahibi"]
     for boss, (types, per, interval, fight) in BOSS_MINIONS.items():
         if boss in enemies:
             n = int(fight / interval) * per
@@ -130,7 +141,7 @@ def chapter_report(dump, chapter, diff):
         if kind in ("hp", "ap"):
             heal += amount
         elif kind:
-            ammo[kind] = ammo.get(kind, 0) + amount
+            ammo[kind] = ammo.get(kind, 0) + amount * (CELL_X if kind == "Cells" else 1)
     for boss, drops in BOSS_DROPS.items():
         if boss in enemies:
             for t in drops:

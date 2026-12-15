@@ -79,7 +79,7 @@ class DOOMLIKE_API UCISaveSlot : public USaveGame
 public:
 	static constexpr int32 NumSlots = 3;
 	static constexpr int32 NumChapters = 10;
-	static constexpr int32 NumAchievements = 12;
+	static constexpr int32 NumAchievements = 20;
 
 	UPROPERTY() int32 SlotIndex = 0;
 	UPROPERTY() bool bUsed = false;
@@ -110,6 +110,10 @@ public:
 	UPROPERTY() int32 BossKills = 0;
 	UPROPERTY() int32 ChaptersCleared = 0;
 	UPROPERTY() int32 Achievements = 0;
+	/** v0.10.2 counters for the new achievements. */
+	UPROPERTY() int32 Headshots = 0;
+	UPROPERTY() int32 Shatters = 0;
+	UPROPERTY() int32 PriestKills = 0;
 
 	UPROPERTY() TArray<FCIChapterRecord> Chapters;
 
@@ -150,7 +154,9 @@ namespace CIProgress
 	DOOMLIKE_API FText AchievementName(int32 Index);
 	DOOMLIKE_API FText AchievementDesc(int32 Index);
 	/** Updates the slot's achievements after Stats' chapter was cleared; returns the newly earned ones (bit mask). */
-	DOOMLIKE_API int32 CheckAchievements(UCISaveSlot* Slot, const FCIChapterStats& Stats);
+	DOOMLIKE_API int32 CheckAchievements(UCISaveSlot* Slot, const FCIChapterStats& Stats, bool bAllWeapons);
+	/** Achievements that can be earned in the middle of a chapter (kills, headshots...); returns the new ones. */
+	DOOMLIKE_API int32 CheckLiveAchievements(UCISaveSlot* Slot);
 
 	DOOMLIKE_API FString FormatTime(float Seconds);
 }

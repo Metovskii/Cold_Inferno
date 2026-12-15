@@ -246,7 +246,7 @@ ECIPickupType ACIPickup::RandomDropType(const UObject* WorldContext, int32& OutA
 	if ((Pick -= WBullets) < 0.0f) { OutAmount = 24; return ECIPickupType::Bullets; }
 	if ((Pick -= WShells) < 0.0f) { OutAmount = 5; return ECIPickupType::Shells; }
 	if ((Pick -= WBelt) < 0.0f) { OutAmount = 30; return ECIPickupType::Belt; }
-	OutAmount = 12;  // cells: the plasma deals the most damage per unit of ammo
+	OutAmount = 20;  // cells (v0.10.2: 12 -> 20 with the lighter plasma): the plasma deals the most damage per unit of ammo
 	return ECIPickupType::Cells;
 }
 
@@ -310,7 +310,8 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Shells, AmountOr(8));
 	case ECIPickupType::Cells:
 		OutMessage = FText::FromString(TEXT("Enerji h\u00FCcresi al\u0131nd\u0131"));
-		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Cells, AmountOr(25));
+		// v0.10.2: plasma deals about half per cell now, so every cell source gives 1.6x (Tools/ci_balance.py CELL_X)
+		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Cells, FMath::RoundToInt(AmountOr(25) * 1.6f));
 	case ECIPickupType::Shotgun:
 		OutMessage = FText::FromString(TEXT("Kesik namlu al\u0131nd\u0131!"));
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WShotgun, AmountOr(8));
@@ -319,7 +320,7 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WMachineGun, AmountOr(80));
 	case ECIPickupType::Plasma:
 		OutMessage = FText::FromString(TEXT("Plazma topu al\u0131nd\u0131!"));
-		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPlasma, AmountOr(30));
+		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPlasma, FMath::RoundToInt(AmountOr(30) * 1.6f));
 	case ECIPickupType::Pistol:
 		OutMessage = FText::FromString(TEXT("Tabanca al\u0131nd\u0131"));
 		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WPistol, AmountOr(12));
@@ -328,7 +329,7 @@ bool ACIPickup::TryApply(APawn* Pawn, FText& OutMessage) const
 		return Weapons && Weapons->GiveAmmo(ECIAmmoType::Belt, AmountOr(60));
 	case ECIPickupType::Cryo:
 		OutMessage = FText::FromString(TEXT("Kriyo topu al\u0131nd\u0131! (5)  Dondur ve parampar\u00E7a et."));
-		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WCryo, AmountOr(30));
+		return Weapons && Weapons->GiveWeapon(UCIWeaponComponent::WCryo, FMath::RoundToInt(AmountOr(30) * 1.6f));
 	case ECIPickupType::KeyRed:
 	case ECIPickupType::KeyBlue:
 	{

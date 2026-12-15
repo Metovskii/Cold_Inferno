@@ -499,6 +499,87 @@ def v10_map10(k):
         k.pickup(name, loc)
 
 
+# ================================================================== v0.10.2: ambushes between the arenas
+# Small groups of sleeping enemies (they wake on sight, like the old games' placed monsters) guard the supplies that
+# lie outside every arena, so the walk from one fight to the next is a fight too. Never inside an arena's radius:
+# its director would wait for them before the wave could end.
+FODDER = ("Kultist", "Kosucu", "Bombaci", "Golge", "Yarasa")
+
+
+def _stand_spot(geo, x, y, z_floor):
+    q = [x, y, z_floor + 100.0]
+    near = geo.near(q, 200.0)
+    if geo.inside(q, 70.0, near):
+        return False
+    fl = geo.floor(q, 300.0, near)
+    return fl is not None and abs(fl[0] - 100.0) <= 30.0
+
+
+def place_ambushes(k, name, groups=6):
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    data, _ = CHK.collect(world)
+    geo = G.World(data["solids"])
+    rng = random.Random("pusu" + name)
+    arenas, kinds = [], []
+    for d in ACT.get_all_level_actors():
+        if isinstance(d, unreal.CIArenaDirector):
+            c = d.get_actor_location()
+            arenas.append((c.x, c.y, d.get_editor_property("arena_radius") + 300.0))
+            for w in d.get_editor_property("waves"):
+                for part in str(w).split(","):
+                    t = part.split(":")[0].strip()
+                    if t in FODDER and t not in kinds:
+                        kinds.append(t)
+    kinds = kinds or ["Kultist", "Kosucu"]
+    classes = {t: EAL.load_blueprint_class(f"{M.ENEMY_DIR}/BP_Enemy_{t}") for t in kinds}
+    starts = [q["loc"] for q in data["points"] if q["kind"] == "start"]
+    # supplies first (a guarded prize), then lights and props along the corridors between the fights
+    seeds = []
+    for kind in ("pickup", "decor"):
+        group = [q["loc"] for q in data["points"] if q["kind"] == kind]
+        rng.shuffle(group)
+        seeds += group
+    chosen = []
+    for loc in seeds:
+        if len(chosen) >= groups:
+            break
+        if not all(math.hypot(loc[0] - ax, loc[1] - ay) > ar for ax, ay, ar in arenas):
+            continue
+        if any(math.hypot(loc[0] - st[0], loc[1] - st[1]) < 1800 for st in starts):
+            continue
+        if not all(math.hypot(loc[0] - cx, loc[1] - cy) > 2500 for cx, cy, _ in chosen):
+            continue
+        top = [loc[0], loc[1], loc[2] + 60.0]
+        fl = geo.floor(top, 900.0)
+        if fl is None:
+            continue
+        chosen.append((loc[0], loc[1], top[2] - fl[0]))
+    placed = 0
+    for gi, (sx, sy, sz) in enumerate(chosen):
+        size = rng.randint(3, 5)
+        n = 0
+        for tries in range(40):
+            if n >= size:
+                break
+            a = rng.uniform(0, 2 * math.pi)
+            r = rng.uniform(350, 950)
+            x, y = sx + math.cos(a) * r, sy + math.sin(a) * r
+            if not all(math.hypot(x - ax, y - ay) > ar - 200.0 for ax, ay, ar in arenas):
+                continue
+            if not _stand_spot(geo, x, y, sz):
+                continue
+            t = kinds[rng.randrange(len(kinds))]
+            cls = classes.get(t)
+            if not cls:
+                continue
+            e = ACT.spawn_actor_from_class(cls, unreal.Vector(x, y, sz + 120.0), unreal.Rotator(0.0, 0.0, math.degrees(a) + 180.0))
+            if e:
+                k.place(e, f"Pusu_{gi}_{n}_{t}", "Pusu")
+                n += 1
+        placed += n
+    flog(f"  {name}: {len(chosen)} pusu, {placed} dusman")
+
+
 # ================================================================== v0.10.1: arena cover and pacing
 # Every arena gets cover in its open floor: low walls to duck behind, full pillars that break sight lines and broken
 # stumps. A piece goes only where the floor is the arena's own floor and nothing else stands within CLEAR cm, so no
@@ -602,12 +683,15 @@ def pace_directors():
         cap = 22 if boss else 18
         ma = d.get_editor_property("max_alive")
         d.set_editor_property("max_alive", cap if ma <= 0 else min(ma, cap))
-        d.set_editor_property("time_between_waves", 8.0 if len(waves) >= 3 else 6.0)
-        d.set_editor_property("spawn_interval", 0.45)
+        # v0.10.2 classic tempo: a short breath after a wave (the resupply lands then), no long wait before the first
+        d.set_editor_property("time_between_waves", 3.0 if len(waves) >= 3 else 2.5)
+        d.set_editor_property("first_wave_delay", 1.5)
+        d.set_editor_property("spawn_interval", 0.4)
 
 
-MAPS10 = {4: (1.25, "snow", v10_map04), 5: (1.2, "snow", v10_map05), 6: (1.2, "snow", v10_map06), 7: (1.25, "crypt", v10_map07),
-          8: (1.2, "dark", v10_map08), 9: (1.25, "church", v10_map09), 10: (1.1, "ice", v10_map10)}
+# v0.10.2: tighter again (was 1.1-1.25): less walking between fights, closer to the old maps' density
+MAPS10 = {4: (1.1, "snow", v10_map04), 5: (1.05, "snow", v10_map05), 6: (1.05, "snow", v10_map06), 7: (1.1, "crypt", v10_map07),
+          8: (1.05, "dark", v10_map08), 9: (1.1, "church", v10_map09), 10: (1.0, "ice", v10_map10)}
 
 
 def build_maps(only=None):
@@ -626,6 +710,7 @@ def build_maps(only=None):
             extra(k)
             dress_arenas(k, name)
             pace_directors()
+            place_ambushes(k, name)
             fix_placements(name)
             save_map()
             flog(f"{name}: x{S} genis, ust kat + ikmal eklendi")
@@ -697,13 +782,29 @@ def patch_arena():
 
 
 # ================================================================== main
+def patch_enemy_bps():
+    """v0.10.2 stat changes on the existing enemy Blueprints (the full sprite rebuild is not needed for them)."""
+    arena = load_arena_module()
+    for t in ("Kultist", "PasRahibi"):
+        stats = dict(arena["ENEMIES"][t][3])
+        keys = ("projectile_speed", "attack_cooldown", "pattern_attacks", "helper_types", "helper_count", "helper_interval", "helper_max")
+        values = {key: stats[key] for key in keys if key in stats}
+        bp = EAL.load_asset(f"{M.ENEMY_DIR}/BP_Enemy_{t}")
+        if bp:
+            M.set_defaults(bp, values)
+            EAL.save_loaded_asset(bp, False)
+            flog(f"  BP_Enemy_{t}: {sorted(values)}")
+
+
 def main(argv):
     with open(LOG_PATH, "w", encoding="utf-8") as f:
         f.write("Cold Inferno v0.10\n")
     only = next((int(a) for a in argv if a.isdigit()), None)
     maps_only = "maps" in argv
     steps = [("Sprite + dusmanlar", rebuild_sprites)] if not maps_only else []
-    steps += [("Kit", import_kit)]
+    if maps_only:
+        steps.append(("UI dokulari", lambda: flog(f"  {M.import_folder('UI')} UI dokusu")))   # v0.10.2 achievement icons
+    steps += [("Kit", import_kit), ("Dusman BP", patch_enemy_bps)]
     if only is None:
         steps.append(("Arena", patch_arena))
     steps.append(("Haritalar", lambda: build_maps(only)))

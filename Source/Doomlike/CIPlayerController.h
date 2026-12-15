@@ -47,6 +47,10 @@ public:
 	void RestartFromBeginning();
 	/** Counts a kill for the end screen. */
 	static void NotifyKill(bool bByAbility = false, bool bBoss = false);
+	/** v0.10.2: earns achievements the moment their counter is reached (kills, headshots...) and pays the reward. */
+	static void CheckLiveAchievements(const UObject* WorldContext);
+	/** Reward of one achievement: +25 health and armour (up to 200) and a quarter of every owned weapon's ammo. */
+	void GrantAchievementReward(int32 Index, bool bAnnounce);
 
 	// --- keys (red / blue doors in the tower)
 	bool GiveKey(ECIKey Key);

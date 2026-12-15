@@ -6,9 +6,12 @@
 #include "CIProjectile.h"
 #include "CIPickup.h"
 #include "CIPlayerController.h"
+#include "CIProgress.h"
 #include "CISpriteActor.h"
 #include "AIController.h"
 #include "Navigation/PathFollowingComponent.h"
+#include "NavigationSystem.h"
+#include "TimerManager.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/BoxComponent.h"
@@ -116,10 +119,16 @@ void ACIEnemy::BeginPlay()
 {
 	Super::BeginPlay();
 
-	MaxHealth *= UCIGameSettings::Get()->EnemyHealthScale();
+	const UCIGameSettings* Settings = UCIGameSettings::Get();
+	MaxHealth *= Settings->EnemyHealthScale();
 	Health = MaxHealth;
+	// v0.10.2: Kabus is faster and more aggressive rather than only tougher (like the old Nightmare skill)
+	WalkSpeed *= Settings->EnemySpeedScale();
+	AttackCooldown /= Settings->EnemyAggroScale();
+	ProjectileSpeed *= Settings->EnemySpeedScale();
 	ApplyHitbox();
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+	NextSummonTime = GetWorld()->GetTimeSeconds() + HelperInterval * 0.5f;
 
 	GrowlSound = CIAssets::Sound(TEXT("S_Enemy_Growl"));
 	AttackSound = CIAssets::Sound(TEXT("S_Enemy_Attack"));
@@ -298,6 +307,12 @@ void ACIEnemy::Tick(float DeltaSeconds)
 		FCIAudio::PlayAt(this, GrowlSound, GetActorLocation(), 1.0f, VoicePitch);
 	}
 
+	if (HelperCount > 0 && Now >= NextSummonTime && State != EState::Pain)
+	{
+		NextSummonTime = Now + HelperInterval;
+		SummonHelpers();
+	}
+
 	switch (State)
 	{
 	case EState::Chase:
@@ -318,6 +333,22 @@ void ACIEnemy::Tick(float DeltaSeconds)
 			}
 		}
 		ChasePlayer(Player, Distance, bCachedSight);
+		// v0.10.2: progress check. An enemy that is out of reach (on the far side of a wall, on a gallery with no
+		// way down, behind cover the nav mesh cannot cross) and has not moved for two checks in a row comes back
+		// into the fight out of the player's sight. Ranged ones that see the player and are in range do not count.
+		if (Now >= NextStuckCheck)
+		{
+			NextStuckCheck = Now + 2.5f;
+			const float Moved = FVector::Dist2D(GetActorLocation(), LastCheckLocation);
+			LastCheckLocation = GetActorLocation();
+			const bool bEngaged = bCachedSight && Distance <= FMath::Max(AttackRange, 700.0f)
+				&& FMath::Abs(Player->GetActorLocation().Z - GetActorLocation().Z) < 400.0f;
+			StuckChecks = (!bFlyer && !IsA<ACIBoss>() && !bEngaged && Moved < 150.0f) ? StuckChecks + 1 : 0;
+			if (StuckChecks >= 2 && Distance > 1200.0f && Regroup(Player))
+			{
+				StuckChecks = 0;
+			}
+		}
 		if (Now >= NextGrowl)
 		{
 			NextGrowl = Now + FMath::FRandRange(5.0f, 11.0f);
@@ -405,9 +436,9 @@ void ACIEnemy::ChasePlayer(APawn* Player, float Distance, bool bCanSee)
 		const EPathFollowingRequestResult::Type Result = AI->MoveToActor(Player, 60.0f, true, true, true);
 		bNoPath = Result == EPathFollowingRequestResult::Failed;
 	}
-	if (bNoPath && bCanSee)
+	if (bNoPath)
 	{
-		// No path at all (no nav mesh yet, or the player stands where no one can walk): at least close in.
+		// No path at all (nav mesh not built yet, or no way round): at least close in, sliding along the walls.
 		AddMovementInput(ToPlayer, 1.0f);
 	}
 }
@@ -429,6 +460,11 @@ void ACIEnemy::PerformAttack(APawn* Player)
 
 	case ECIEnemyAttack::Projectile:
 	{
+		if (bPatternAttacks)
+		{
+			PatternAttack(Player);
+			break;
+		}
 		const FVector Target = PlayerAimPoint(Player);
 		const FVector Muzzle = MuzzleLocation(Target);
 		const FVector Aim = (Target - Muzzle).GetSafeNormal();
@@ -525,6 +561,140 @@ bool ACIEnemy::TryTeleportNear(const APawn* Player, float MinDist, float MaxDist
 			ACISpriteActor::SpawnFX(GetWorld(), From, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.2f, 0.8f), 6000.0f);
 			ACISpriteActor::SpawnFX(GetWorld(), Dest, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.2f, 0.8f), 6000.0f);
 			FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Shade_Blink")), Dest, 1.0f, FMath::FRandRange(0.9f, 1.1f));
+			return true;
+		}
+	}
+	return false;
+}
+
+void ACIEnemy::PatternAttack(APawn* Player)
+{
+	const FVector Target = PlayerAimPoint(Player);
+	const FVector Muzzle = MuzzleLocation(Target);
+	const FVector Aim = (Target - Muzzle).GetSafeNormal();
+	switch (PatternStep++ % 3)
+	{
+	case 0:   // wide fan: step sideways through the gaps
+		for (int32 i = 0; i < 5; ++i)
+		{
+			LaunchFireball(Muzzle, Aim.RotateAngleAxis((i - 2) * 13.0f, FVector::UpVector), ProjectileSpeed, AttackDamage);
+		}
+		break;
+	case 1:   // four quick aimed shots that lead the player: keep moving
+		BurstTarget = Player;
+		BurstLeft = 4;
+		BurstShot();
+		GetWorldTimerManager().SetTimer(BurstTimer, this, &ACIEnemy::BurstShot, 0.22f, true);
+		break;
+	default:  // two slow homing orbs from either side
+		for (int32 s = -1; s <= 1; s += 2)
+		{
+			const FVector Dir = (Aim.RotateAngleAxis(s * 35.0f, FVector::UpVector) + FVector(0.0f, 0.0f, 0.3f)).GetSafeNormal();
+			if (ACIProjectile* Orb = LaunchFireball(Muzzle, Dir, ProjectileSpeed * 0.65f, AttackDamage * 1.2f, 48.0f, 0.3f))
+			{
+				Orb->SetHoming(Player->GetRootComponent(), 1300.0f);
+				Orb->SetLife(5.0f);
+			}
+		}
+		break;
+	}
+}
+
+void ACIEnemy::BurstShot()
+{
+	APawn* Player = BurstTarget.Get();
+	if (bDead || IsFrozen() || !Player || --BurstLeft < 0)
+	{
+		GetWorldTimerManager().ClearTimer(BurstTimer);
+		return;
+	}
+	FVector Target = PlayerAimPoint(Player);
+	const FVector Muzzle = MuzzleLocation(Target);
+	const float Flight = FVector::Dist(Muzzle, Target) / FMath::Max(100.0f, ProjectileSpeed);
+	Target += Player->GetVelocity() * Flight * 0.6f;
+	LaunchFireball(Muzzle, (Target - Muzzle).GetSafeNormal(), ProjectileSpeed * 1.1f, AttackDamage * 0.7f, 30.0f);
+}
+
+void ACIEnemy::SummonHelpers()
+{
+	Summoned.RemoveAll([](const TWeakObjectPtr<ACIEnemy>& E) { return !E.IsValid() || E->IsDead(); });
+	const int32 Count = FMath::Min(HelperCount, HelperMax - Summoned.Num());
+	if (Count <= 0 || HelperTypes.Num() == 0)
+	{
+		return;
+	}
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	const TArray<UTexture2D*> Burst = CIAssets::Frames(TEXT("FX"), TEXT("T_PlasmaBurst_"), 6);
+	const float Feet = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const FString& Name = HelperTypes[FMath::RandRange(0, HelperTypes.Num() - 1)];
+		UClass* Class = LoadClass<ACIEnemy>(nullptr, *FString::Printf(TEXT("/Game/ColdInferno/Enemies/BP_Enemy_%s.BP_Enemy_%s_C"), *Name, *Name));
+		if (!Class)
+		{
+			continue;
+		}
+		const float A = FMath::FRandRange(0.0f, 2.0f * PI);
+		FVector Loc = GetActorLocation() + FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * 300.0f;
+		Loc.Z = Feet + 100.0f;
+		FNavLocation OnNav;
+		if (Nav && Nav->ProjectPointToNavigation(Loc, OnNav, FVector(250.0f, 250.0f, 300.0f)))
+		{
+			Loc = OnNav.Location + FVector(0.0f, 0.0f, 100.0f);
+		}
+		if (ACIEnemy* Helper = GetWorld()->SpawnActor<ACIEnemy>(Class, Loc, GetActorRotation(), Params))
+		{
+			Helper->bStartAwake = true;
+			Helper->DropChance *= 0.4f;   // a summoner must not turn into a loot fountain
+			if (!Helper->GetController())
+			{
+				Helper->SpawnDefaultController();
+			}
+			Summoned.Add(Helper);
+			ACISpriteActor::SpawnFX(GetWorld(), Loc, Burst, 0.07f, 200.0f, FLinearColor(0.4f, 1.0f, 0.4f), 9000.0f);
+		}
+	}
+	FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Portal_Open")), GetActorLocation(), 0.8f, 1.8f);
+}
+
+bool ACIEnemy::Regroup(const APawn* Player)
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Nav)
+	{
+		return false;
+	}
+	FVector ViewLoc = Player->GetActorLocation();
+	FRotator ViewRot = Player->GetControlRotation();
+	if (const AController* C = Player->GetController())
+	{
+		C->GetPlayerViewPoint(ViewLoc, ViewRot);
+	}
+	const FVector ViewDir = ViewRot.Vector().GetSafeNormal2D();
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector From = GetActorLocation();
+	for (int32 Try = 0; Try < 10; ++Try)
+	{
+		FNavLocation Point;
+		if (!Nav->GetRandomReachablePointInRadius(Player->GetActorLocation(), 2200.0f, Point))
+		{
+			return false;      // no nav mesh around the player (yet)
+		}
+		const FVector To = Point.Location - Player->GetActorLocation();
+		if (To.Size2D() < 900.0f || FVector::DotProduct(To.GetSafeNormal2D(), ViewDir) > 0.25f)
+		{
+			continue;          // too close, or in front of the player: nobody should pop in under their nose
+		}
+		const FVector Dest = Point.Location + FVector(0.0f, 0.0f, Half + 5.0f);
+		if (TeleportTo(Dest, GetActorRotation(), false, false))
+		{
+			const TArray<UTexture2D*> Smoke = CIAssets::Frames(TEXT("FX"), TEXT("T_ShadowBurst_"), 5);
+			ACISpriteActor::SpawnFX(GetWorld(), From, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.6f, 1.0f), 0.0f);
+			ACISpriteActor::SpawnFX(GetWorld(), Dest, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.6f, 1.0f), 0.0f);
+			bAwake = true;
+			NextRepath = 0.0f;
 			return true;
 		}
 	}
@@ -682,6 +852,7 @@ float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
 
 void ACIEnemy::Die()
 {
+	GetWorldTimerManager().ClearTimer(BurstTimer);
 	const bool bShatter = IsFrozen();
 	if (AttackType == ECIEnemyAttack::Explode && !bBlasted)
 	{
@@ -707,7 +878,9 @@ void ACIEnemy::Die()
 		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		GetCharacterMovement()->StopMovementImmediately();
 		GetCharacterMovement()->DisableMovement();
+		GetCharacterMovement()->SetComponentTickEnabled(false);   // v0.10.2: corpses pile up; they need no movement
 	}
+	SetActorTickInterval(0.05f);   // a corpse only turns to the camera
 	if (AController* C = GetController())
 	{
 		C->StopMovement();
@@ -740,6 +913,12 @@ void ACIEnemy::Die()
 		FCIAudio::PlayAt(this, CIAssets::Sound(TEXT("S_Health_Burst")), Feet, 1.0f, 1.0f);
 	}
 	ACIPlayerController::NotifyKill(bLastHitByAbility, IsA(ACIBoss::StaticClass()));
+	if (UCISaveSlot* Slot = UCISaveSlot::Active())
+	{
+		Slot->Shatters += bShatter ? 1 : 0;
+		Slot->PriestKills += GetClass()->GetName().Contains(TEXT("PasRahibi")) ? 1 : 0;
+	}
+	ACIPlayerController::CheckLiveAchievements(this);
 
 	OnDied.Broadcast(this);
 }
