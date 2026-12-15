@@ -267,3 +267,21 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
   Bölüm 4'te kare süresi 22.4 → 16.5 ms (ışık 144 → 5, çizim çağrısı 1010 → 306).
 - **Mağaza görselleri:** `Marketing/` (kapak, Steam/itch boyutları, ekran görüntüleri);
   üretici `Tools/ColdInfernoUretici/v10/cover10.py`.
+
+## v0.9.6 — Paketleme, FPS göstergesi, mağaza paketi
+
+- **Paketleme:** Platforms → Windows → Package Project (Shipping, `Packaged/` klasörüne). Proje adı "Cold Inferno",
+  sürüm 0.9.6, exe simgesi `Build/Windows/Application.ico`. Paket ~330 MB. Shipping derlemesini bozan editöre özel
+  `InsertChildAt` çağrısı kaldırıldı.
+- **FPS göstergesi:** Ayarlar → GÖRÜNTÜ → "FPS göstergesi" (sol üst köşe, yarım saniyelik ortalama).
+- **Test komutları (yalnız geliştirme):** `CIArm <silah 0-4>`, `CIFire 1/0`, `CISpawn <Düşman> <mesafe> <açı>`.
+- Plazma patlama efekti alan yarıçapının yarısına indirildi (büyük boyutta piksel deseni bozuluyordu).
+- **Mağaza:** `Marketing/Screenshots` aksiyonlu 8 görüntü + ana menü; `ColdInferno_Teaser.mp4` (30 sn,
+  üretici `Tools/ColdInfernoUretici/v10/teaser10.py`).
+
+## v0.9.7 (derlenmedi) — Menü sadeleşti, trailer kaydedici
+
+- Ana menü altı yalnız sürüm (v0.9.6); başlıktaki alt yazı kaldırıldı.
+- `-CIDemo` trailer kaydedici (`Source/Doomlike/CIDemo.cpp`, `Tools/record_trailer.bat`), kurgu ve müzik:
+  `Tools/ColdInfernoUretici/v10/trailer/`. yeni kapak `Marketing/ColdInferno_Cover_1920x1080.png` (eski piksel kapaklar `Marketing/PixelArt/`).
+- Not: bu sürüm laptop bağlantısı koptuğu için derlenmeden push'landı; ilk iş editörü derleyip hataları düzeltmek.
