@@ -6,7 +6,12 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W, H, FPS = 1920, 1080, 30
 DEMO = sys.argv[1]
 OUT = sys.argv[2]
-ROOT = "/home/claude/ci_push"
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+try:
+    import imageio_ffmpeg
+    FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+except ImportError:
+    FFMPEG = "ffmpeg"
 FONT = ROOT + "/Tools/ColdInfernoUretici/v10/fonts/Anton-Regular.ttf"
 cues = json.load(open("cues.json"))
 TOTAL = 47.0
@@ -16,8 +21,10 @@ scenes = {}
 lines = [l.split() for l in open(os.path.join(DEMO, "scenes.txt")).read().split("\n") if l.strip()]
 for (a, name), (b, _) in zip(lines, lines[1:]):
     scenes[name] = (int(a), int(b))
+# the recorder tags scenes S01_Arena .. S11_Taht; the edit below names them by their short place name
+alias = {n.split("_", 1)[1]: n for n in scenes}
 def sframe(name, k):
-    a, b = scenes[name]
+    a, b = scenes[alias.get(name, name)]
     i = min(b - 1, a + k)
     return os.path.join(DEMO, "f%05d.jpg" % i)
 
@@ -36,21 +43,20 @@ def clip(s, e, scene, offset, speed=1.0, punch=False):
     edit.append((s, e, "clip", dict(scene=scene, offset=offset, speed=speed, punch=punch)))
 def black(s, e): edit.append((s, e, "black", {}))
 black(0.0, 3.0)
-clip(3.0, 6.0, "MAP_Arena", 30, 0.6)
+clip(3.0, 6.0, "Taht", 60, 0.6)
 black(6.0, 9.0)
-build = ["MAP_04_Sehir", "MAP_05_Surlar", "MAP_06_Meydan", "MAP_07_Mahzen"]
+build = ["Pazar", "Surlar", "Kilise", "Kolos"]
 t = 9.0
 for i, sc in enumerate(build):
     clip(t, t + B, sc, 40, 0.9, True); t += B
 # fast build tail: half bars until the drop
-fast = ["MAP_08_Sarnic", "MAP_09_Katedral"]
+fast = ["Sarnic", "Katedral"]
 while t < drop - 0.01:
     sc = fast[int((t - 18.6) * 10) % 2]
     clip(t, min(drop, t + 0.3), sc, 60 + int(t * 7) % 40, 1.0); t += 0.3
 # drop: cuts every half bar
-order = ["MAP_10_Taht", "MAP_Arena", "MAP_04_Sehir", "MAP_07_Mahzen", "MAP_06_Meydan", "MAP_08_Sarnic", "MAP_05_Surlar",
-         "MAP_09_Katedral", "MAP_10_Taht", "MAP_06_Meydan", "MAP_04_Sehir", "MAP_07_Mahzen", "MAP_Arena", "MAP_08_Sarnic",
-         "MAP_09_Katedral", "MAP_05_Surlar", "MAP_10_Taht"]
+order = ["Taht", "Arena", "Kilise", "Kripta", "Meydan", "Sarnic", "Kardinal", "Katedral", "Kolos", "Pazar",
+         "Surlar", "Taht", "Kripta", "Kilise", "Katedral", "Kardinal", "Taht"]
 t = drop; i = 0
 while t < send - 0.01:
     d = B / 2 if i % 4 != 3 else B
@@ -159,7 +165,7 @@ for n in (ONLY or range(nframes)):
         frame *= min(1.0, lt * 3)
         if lt > 1.2:
             layer = text_layer("COMING SOON", 70, "fire")
-            composite(frame, layer, 1.0, min(1.0, (lt - 1.2) * 2), cy=0.93)
+            composite(frame, layer, 1.0, min(1.0, (lt - 1.2) * 2), cy=0.14)
     # hit: shake + flash + chromatic split
     near = [t - h for h in hits if 0 <= t - h < 0.5]
     if near:
@@ -189,7 +195,7 @@ for n in (ONLY or range(nframes)):
     cv2.imwrite("out/t%05d.jpg" % n, np.clip(frame, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
     if n % 150 == 0: print(n, "/", nframes, flush=True)
 if ONLY: sys.exit(0)
-subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", "out/t%05d.jpg", "-i", "trailer_music.wav",
-                "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+subprocess.run([FFMPEG, "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", "out/t%05d.jpg", "-i", "trailer_music.wav",
+                "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k", "-shortest", OUT], check=True)
 print("done", OUT)

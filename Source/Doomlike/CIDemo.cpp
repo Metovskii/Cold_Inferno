@@ -4,6 +4,10 @@
 #include "CIPlayerController.h"
 #include "CIWeaponComponent.h"
 #include "CIRun.h"
+#include "CIArenaDirector.h"
+#include "CIEnemy.h"
+#include "EngineUtils.h"
+#include "NavigationSystem.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
@@ -19,29 +23,38 @@
 
 namespace
 {
+	/** One shot of the trailer: a real arena of a map, started for real, plus optional extra enemies (bosses). */
 	struct FDemoScene
 	{
+		const TCHAR* Tag;       // scene name in scenes.txt
 		const TCHAR* Map;
+		const TCHAR* Director;  // part of the arena director's label; empty = stay at the player start
 		int32 Weapon;
-		const TCHAR* Enemies;   // comma separated BP_Enemy_ names
+		const TCHAR* Extra;     // comma separated BP_Enemy_ names spawned in front of the player
 		float Length;           // seconds of footage
 		int32 Ability;          // -1 none, else ability index used mid-scene
 	};
 
+	// v0.10.2 trailer: real waves in the real arenas, the player aims at the nearest enemy and strafes.
 	const FDemoScene Scenes[] = {
-		{ TEXT("MAP_Arena"),       3, TEXT("Kultist,PasDevi,Kultist,Kultist"), 6.5f, -1 },
-		{ TEXT("MAP_04_Sehir"),    1, TEXT("Kosucu,Kosucu,Kultist,Kosucu,Kosucu"), 6.0f, -1 },
-		{ TEXT("MAP_05_Surlar"),   2, TEXT("Bombaci,Kultist,Bombaci,Kultist"), 6.0f, -1 },
-		{ TEXT("MAP_06_Meydan"),   3, TEXT("Golge,PasDevi,Golge,Kultist,Golge"), 6.5f, 0 },
-		{ TEXT("MAP_07_Mahzen"),   4, TEXT("Yarasa,Rahibe,Yarasa"), 6.5f, -1 },
-		{ TEXT("MAP_08_Sarnic"),   3, TEXT("Golge,PasRahibi,Golge,PasRahibi"), 6.0f, 1 },
-		{ TEXT("MAP_09_Katedral"), 2, TEXT("Kultist,Kolos,Kultist"), 6.5f, -1 },
-		{ TEXT("MAP_10_Taht"),     4, TEXT("Golge,KisKrali,Golge"), 8.0f, 2 },
+		{ TEXT("S01_Arena"),    TEXT("MAP_Arena"),       TEXT("Arena_Yonetici"),     1, TEXT("Kosucu,Kultist"),                 7.0f, -1 },
+		{ TEXT("S02_Pazar"),    TEXT("MAP_04_Sehir"),    TEXT("Pazar_Yonetici"),     2, TEXT(""),                 7.0f, -1 },
+		{ TEXT("S03_Kilise"),   TEXT("MAP_04_Sehir"),    TEXT("Kilise_Yonetici"),    3, TEXT("PasRahibi"),        7.0f, -1 },
+		{ TEXT("S04_Surlar"),   TEXT("MAP_05_Surlar"),   TEXT("Dis_Halka"),          1, TEXT("Kosucu,Bombaci,Kultist"),                 7.0f, 0 },
+		{ TEXT("S05_Meydan"),   TEXT("MAP_06_Meydan"),   TEXT("Meydan_Yonetici"),    2, TEXT(""),                 7.0f, -1 },
+		{ TEXT("S06_Kolos"),    TEXT("MAP_06_Meydan"),   TEXT("Meydan_Yonetici"),    3, TEXT("Kolos"),            8.0f, 2 },
+		{ TEXT("S07_Kripta"),   TEXT("MAP_07_Mahzen"),   TEXT("Kripta_Yonetici"),    4, TEXT(""),                 7.0f, -1 },
+		{ TEXT("S08_Sarnic"),   TEXT("MAP_08_Sarnic"),   TEXT("Sarnic_Yonetici"),    3, TEXT("PasRahibi"),        7.0f, 1 },
+		{ TEXT("S09_Katedral"), TEXT("MAP_09_Katedral"), TEXT("Katedral_Yonetici"),  2, TEXT("Rahibe"),           8.0f, -1 },
+		{ TEXT("S10_Kardinal"), TEXT("MAP_Arena"),       TEXT("Arena2_Yonetici"),    3, TEXT("Boss"),             7.0f, 0 },
+		{ TEXT("S11_Taht"),     TEXT("MAP_10_Taht"),     TEXT("Taht_Yonetici"),      4, TEXT("KisKrali"),         9.0f, 2 },
 	};
 
 	int32 DemoScene = -1;      // survives level loads
 	int32 DemoFrame = 0;
 	FString DemoLog;
+	TWeakObjectPtr<AActor> DemoTarget;
+	float DemoRetarget = 0.0f;
 }
 
 bool ACIPlayerController::IsDemoMode()
@@ -60,45 +73,125 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 	}
 	const FString Level = FCIRun::LevelName(this);
 	constexpr int32 NumScenes = UE_ARRAY_COUNT(Scenes);
-	if (DemoScene < 0 || !Level.Equals(Scenes[DemoScene].Map, ESearchCase::IgnoreCase))
+	if (DemoScene < 0)
 	{
-		// First tick ever, or a level we did not ask for (main menu): go to the next scene's map.
-		if (DemoScene < 0)
-		{
-			DemoScene = 0;
-		}
-		if (!Level.Equals(Scenes[DemoScene].Map, ESearchCase::IgnoreCase))
-		{
-			ConsoleCommand(FString::Printf(TEXT("open %s"), Scenes[DemoScene].Map));
-			return;
-		}
+		DemoScene = 0;
 	}
 	const FDemoScene& Scene = Scenes[DemoScene];
+	if (!Level.Equals(Scene.Map, ESearchCase::IgnoreCase))
+	{
+		ConsoleCommand(FString::Printf(TEXT("open %s"), Scene.Map));
+		return;
+	}
 	DemoTime += DeltaTime;
 	Walker->SetCanBeDamaged(false);
 
 	if (!bDemoSetup && DemoTime > 0.3f)
 	{
 		bDemoSetup = true;
-		DemoYaw = GetControlRotation().Yaw;
 		for (int32 i = 0; i < FCIRun::NumAbilities; ++i)
 		{
 			FCIRun::UnlockAbility(i);
 		}
 		CIArm(Scene.Weapon);
+		// Into the arena: stand a little off its centre on the navmesh and start its waves for real.
+		if (FCString::Strlen(Scene.Director) > 0)
+		{
+			for (TActorIterator<ACIArenaDirector> It(World); It; ++It)
+			{
+#if WITH_EDITOR
+				const FString Label = It->GetActorLabel();
+#else
+				const FString Label = It->GetName();
+#endif
+				if (!Label.Contains(Scene.Director))
+				{
+					continue;
+				}
+				const FVector Center = It->GetActorLocation();
+				FVector Spot = Center + FVector(-650.0f, 0.0f, 0.0f);
+				if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
+				{
+					FNavLocation OnNav;
+					if (Nav->ProjectPointToNavigation(Spot, OnNav, FVector(900.0f, 900.0f, 600.0f)))
+					{
+						Spot = OnNav.Location;
+					}
+				}
+				Walker->TeleportTo(Spot + FVector(0.0f, 0.0f, 100.0f), FRotator(0.0f, (Center - Spot).Rotation().Yaw, 0.0f));
+				SetControlRotation(FRotator(0.0f, (Center - Spot).Rotation().Yaw, 0.0f));
+				It->StartArena();
+				break;
+			}
+		}
+		DemoYaw = GetControlRotation().Yaw;
 		TArray<FString> Names;
-		FString(Scene.Enemies).ParseIntoArray(Names, TEXT(","));
+		FString(Scene.Extra).ParseIntoArray(Names, TEXT(","));
 		for (int32 i = 0; i < Names.Num(); ++i)
 		{
-			CISpawn(Names[i], 1250.0f + (i % 2) * 220.0f, (i - (Names.Num() - 1) * 0.5f) * 11.0f);
+			CISpawn(Names[i], 1500.0f + i * 200.0f, (i - (Names.Num() - 1) * 0.5f) * 20.0f);
+		}
+		DemoTarget = nullptr;
+		DemoRetarget = 0.0f;
+	}
+	if (!bDemoSetup)
+	{
+		return;
+	}
+
+	// Footage starts once the first wave is in; the player turns to the nearest enemy in sight and strafes.
+	const float Lead = 3.2f;
+	const float T = DemoTime - Lead;
+	const FVector Eye = Walker->GetPawnViewLocation();
+	DemoRetarget -= DeltaTime;
+	ACIEnemy* Current = Cast<ACIEnemy>(DemoTarget.Get());
+	if (!Current || Current->IsDead() || DemoRetarget <= 0.0f)
+	{
+		DemoRetarget = 0.6f;
+		ACIEnemy* Best = nullptr;
+		float BestScore = TNumericLimits<float>::Max();
+		const FVector Forward = GetControlRotation().Vector();
+		for (TActorIterator<ACIEnemy> It(World); It; ++It)
+		{
+			if (It->IsDead())
+			{
+				continue;
+			}
+			const FVector To = It->GetActorLocation() - Eye;
+			const float Dist = To.Size();
+			if (Dist > 4500.0f || !LineOfSightTo(*It))
+			{
+				continue;
+			}
+			// Prefer what is already in front, so the camera does not whip around every half second.
+			const float Score = Dist * (2.0f - FVector::DotProduct(Forward, To.GetSafeNormal()));
+			if (Score < BestScore)
+			{
+				BestScore = Score;
+				Best = *It;
+			}
+		}
+		if (Best)
+		{
+			DemoTarget = Best;
+			Current = Best;
 		}
 	}
-	// Footage starts once the level and enemies have settled; the camera drifts across the group.
-	const float Lead = 2.8f;
-	const float T = DemoTime - Lead;
-	const float Sweep = FMath::Sin(T * 0.9f) * 14.0f;
-	SetControlRotation(FRotator(-2.0f + FMath::Sin(T * 1.7f) * 1.5f, DemoYaw + Sweep, 0.0f));
-	const bool bFire = (T > 0.6f && T < 2.4f) || (T > 3.0f && T < Scene.Length - 0.4f);
+	FRotator Want(-2.0f, DemoYaw + FMath::Sin(DemoTime * 0.6f) * 25.0f, 0.0f);
+	if (Current)
+	{
+		Want = (Current->GetActorLocation() + FVector(0.0f, 0.0f, 30.0f) - Eye).Rotation();
+		DemoYaw = Want.Yaw;
+	}
+	const FRotator Now = FMath::RInterpTo(GetControlRotation(), Want, DeltaTime, 6.0f);
+	SetControlRotation(FRotator(FMath::Clamp(FRotator::NormalizeAxis(Now.Pitch), -30.0f, 30.0f), Now.Yaw, 0.0f));
+	// Circle-strafe: sideways with a slow change of direction, a little forward and back.
+	const FRotator Flat(0.0f, Now.Yaw, 0.0f);
+	Walker->AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y), 0.6f * FMath::Sin(DemoTime * 0.8f));
+	Walker->AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::X), 0.35f * FMath::Sin(DemoTime * 0.5f));
+
+	const float AimError = Current ? FMath::Abs(FRotator::NormalizeAxis(Want.Yaw - Now.Yaw)) : 180.0f;
+	const bool bFire = T > -0.5f && Current && AimError < 8.0f;
 	if (bFire != bDemoFiring)
 	{
 		bDemoFiring = bFire;
@@ -114,7 +207,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 	{
 		if (DemoFrame == 0 || T < DeltaTime)
 		{
-			DemoLog += FString::Printf(TEXT("%d %s\n"), DemoFrame, Scene.Map);
+			DemoLog += FString::Printf(TEXT("%d %s\n"), DemoFrame, Scene.Tag);
 		}
 		CaptureDemoFrame();
 	}
@@ -133,6 +226,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 			FPlatformMisc::RequestExit(false);
 			return;
 		}
+		// Same map again (another arena or a boss): reload it so every scene starts clean.
 		ConsoleCommand(FString::Printf(TEXT("open %s"), Scenes[DemoScene].Map));
 	}
 }
