@@ -88,7 +88,8 @@ void ACIMenuGameMode::Tick(float DeltaSeconds)
 	ACIPlayerController::SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour") / FString::Printf(TEXT("%02d_menu.jpg"), TourStep + 1));
 	if (++TourStep > 7)
 	{
-		FCIRun::StartChapter(this, 1);
+		if (FCIRun::IsDemoBuild()) { FCIRun::StartShowcase(this); }
+		else { FCIRun::StartChapter(this, 1); }
 		return;
 	}
 	Menu->TourOpen(TourStep);

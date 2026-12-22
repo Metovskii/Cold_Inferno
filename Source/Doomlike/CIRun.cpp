@@ -5,6 +5,8 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "HAL/PlatformTime.h"
 
 uint32 FCIRun::Abilities = 0;
@@ -21,6 +23,12 @@ FCIRun::FCheckpoint FCIRun::Checkpoint;
 bool FCIRun::bEndless = false;
 int32 FCIRun::EndlessWave = 0;
 bool FCIRun::bShowcase = false;
+
+bool FCIRun::IsDemoBuild()
+{
+	static const bool bDemo = FParse::Param(FCommandLine::Get(), TEXT("CIDemoBuild")) || !FPackageName::DoesPackageExist(FirstMap());
+	return bDemo;
+}
 
 void FCIRun::StartEndless(const UObject* WorldContext)
 {

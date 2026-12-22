@@ -395,6 +395,7 @@ T = [
     ("DEMO · Buz Kıyameti", "DEMO · Ice Apocalypse", "DEMO · Apocalipsis de hielo", "DEMO · Eis-Apokalypse"),
     ("KIŞ KRALI'NIN YANSIMASI", "REFLECTION OF THE WINTER KING", "REFLEJO DEL REY DEL INVIERNO", "SPIEGELBILD DES WINTERKÖNIGS"),
     ("Yansıma parçalandı. Asıl Kral tahtında bekliyor.", "The reflection is shattered. The real King waits on his throne.", "El reflejo se ha hecho añicos. El verdadero Rey espera en su trono.", "Das Spiegelbild ist zersplittert. Der wahre König wartet auf seinem Thron."),
+    ("OYNA", "PLAY", "JUGAR", "SPIELEN"),
     ("TAM OYUN", "FULL GAME", "JUEGO COMPLETO", "VOLLVERSION"),
     ("10 bölüm  ·  4 boss  ·  sonsuz arena", "10 chapters  ·  4 bosses  ·  endless arena", "10 capítulos  ·  4 jefes  ·  arena sin fin", "10 Kapitel  ·  4 Bosse  ·  endlose Arena"),
     ("Demo bölümü kayıtlara işlenmez", "The demo chapter does not touch your saves", "El capítulo demo no afecta a tus partidas", "Das Demo-Kapitel ändert keine Spielstände"),

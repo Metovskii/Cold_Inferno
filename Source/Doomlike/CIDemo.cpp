@@ -60,7 +60,14 @@ namespace
 		{ TEXT("S09_Katedral"), TEXT("MAP_09_Katedral"), TEXT("Katedral_Yonetici"),  2, TEXT("Rahibe"),           8.0f, -1 },
 		{ TEXT("S10_Kardinal"), TEXT("MAP_Arena"),       TEXT("Arena2_Yonetici"),    3, TEXT("Boss"),             7.0f, 0 },
 		{ TEXT("S11_Taht"),     TEXT("MAP_10_Taht"),     TEXT("Taht_Yonetici"),      4, TEXT("KisKrali"),         9.0f, 2 },
+		// the demo chapter, for the website: -CIDemoFrom=12 -CIDemoTo=16
+		{ TEXT("D1_Avlu"),      TEXT("MAP_Demo"),        TEXT("Demo_1_Avlu"),        1, TEXT("Kosucu,Kultist"),   6.0f, 0 },
+		{ TEXT("D2_Mahzen"),    TEXT("MAP_Demo"),        TEXT("Demo_2_Mahzen"),      4, TEXT("PasRahibi"),        6.0f, -1 },
+		{ TEXT("D3_Katedral"),  TEXT("MAP_Demo"),        TEXT("Demo_3_Katedral"),    3, TEXT("Bombaci,Golge"),    6.0f, 1 },
+		{ TEXT("D4_Suru"),      TEXT("MAP_Demo"),        TEXT("Demo_4_Taht"),        2, TEXT("PasDevi"),          6.0f, 2 },
+		{ TEXT("D5_Yansima"),   TEXT("MAP_Demo"),        TEXT("Demo_4_Taht"),        4, TEXT("KisKrali"),         8.0f, 2 },
 	};
+	constexpr int32 TrailerScenes = 11;   // filmed when no range is given
 
 	// Match-cut shot: before its fight every scene films the same move with the same weapon (walk in, slow drift,
 	// one shot on the same frame), so the edit can cut from map to map on an identical frame.
@@ -102,7 +109,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 		return;
 	}
 	const FString Level = FCIRun::LevelName(this);
-	int32 NumScenes = UE_ARRAY_COUNT(Scenes);
+	int32 NumScenes = TrailerScenes;
 	FParse::Value(FCommandLine::Get(), TEXT("CIDemoTo="), NumScenes);
 	NumScenes = FMath::Clamp(NumScenes, 1, int32(UE_ARRAY_COUNT(Scenes)));
 	if (DemoScene < 0)

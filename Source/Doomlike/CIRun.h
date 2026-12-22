@@ -37,6 +37,8 @@ struct DOOMLIKE_API FCIRun
 	static void TravelTo(const UObject* WorldContext, const FString& Level, const APawn* Pawn);
 
 	/** First map of the campaign (new game, "play again"). */
+	/** The free demo package: it holds only MAP_MainMenu and MAP_Demo (Tools/ci_package_demo.ps1). -CIDemoBuild tries it in the editor. */
+	static bool IsDemoBuild();
 	static const TCHAR* FirstMap() { return TEXT("/Game/ColdInferno/Maps/MAP_Arena"); }
 
 	/** Chapter select: 10 chapters, 1-3 live in MAP_Arena (first arena, castle hall, inner tower). */

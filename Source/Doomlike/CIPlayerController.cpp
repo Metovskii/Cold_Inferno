@@ -1051,7 +1051,7 @@ void ACIPlayerController::RestartFromBeginning()
 {
 	SetPause(false);
 	ACIPortal::ClearCheckpoint();
-	if (FCIRun::bShowcase)
+	if (FCIRun::bShowcase || FCIRun::IsDemoBuild())
 	{
 		FCIRun::StartShowcase(this);
 		return;

@@ -21,7 +21,7 @@ Takvim:
 | Alan | Değer |
 | --- | --- |
 | Ad | Cold Inferno |
-| Geliştirici, yayıncı | Metovskii (`Config/DefaultGame.ini` içinden; sözleşmedeki adla uyumunu kontrol et) |
+| Geliştirici, yayıncı | Eye Bridge Studios (`Config/DefaultGame.ini` içinden; sözleşmedeki adla uyumunu kontrol et) |
 | Tür | Action, Indie |
 | Platform | Windows |
 | Oyuncu | Single-player |

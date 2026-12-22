@@ -40,10 +40,10 @@ void UCICreditsWidget::BuildWidget(UCanvasPanel* Root)
 		Add(MakeText(FText::FromString(Who), 28, CIColors::Ice()), 34.0f);
 	};
 	Add(MakeIcon(TEXT("T_Logo"), 3.0f), 60.0f);
-	Role(TEXT("Oyun tasar\u0131m\u0131 ve y\u00F6netim"), TEXT("Metovskii"));
-	Role(TEXT("Programlama"), TEXT("Metovskii"));
-	Role(TEXT("Karakterler, silahlar ve d\u00FCnya"), TEXT("Metovskii"));
-	Role(TEXT("M\u00FCzik ve ses"), TEXT("Metovskii"));
+	Role(TEXT("Oyun tasar\u0131m\u0131 ve y\u00F6netim"), TEXT("Eye Bridge Studios"));
+	Role(TEXT("Programlama"), TEXT("Eye Bridge Studios"));
+	Role(TEXT("Karakterler, silahlar ve d\u00FCnya"), TEXT("Eye Bridge Studios"));
+	Role(TEXT("M\u00FCzik ve ses"), TEXT("Eye Bridge Studios"));
 	Role(TEXT("Yap\u0131m deste\u011Fi"), TEXT("Claude  \u00B7  Anthropic"));
 	Add(MakeDivider(420.0f), 34.0f);
 	Role(TEXT("Oyun motoru"), TEXT("Unreal Engine 5"));
@@ -58,7 +58,7 @@ void UCICreditsWidget::BuildWidget(UCanvasPanel* Root)
 	LegalSize->AddChild(Legal);
 	Add(LegalSize, 80.0f);
 	Add(MakeText(FText::FromString(TEXT("Oynad\u0131\u011F\u0131n i\u00E7in te\u015Fekk\u00FCrler.")), 30, CIColors::Gold()), 40.0f);
-	Add(MakeText(FText::FromString(TEXT("\u00A9 2026 Metovskii")), 18, CIColors::Ice(), false), 0.0f);
+	Add(MakeText(FText::FromString(TEXT("\u00A9 2026 Eye Bridge Studios")), 18, CIColors::Ice(), false), 0.0f);
 
 	Place(Root, MakeText(FText::FromString(TEXT("Kapatmak i\u00E7in bir tu\u015Fa bas")), 15, CIColors::Dim(), false),
 		FVector2D(1.0f, 1.0f), FVector2D(1.0f, 1.0f), FVector2D(-28.0f, -20.0f));

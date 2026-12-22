@@ -189,13 +189,15 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	UButton* CreditsButton = nullptr;
 	const float W = 360.0f;
 	const int32 F = 22;
+	// The demo package has no campaign: play, difficulty, language, settings, credits and quit are all there is.
+	const bool bDemoBuild = FCIRun::IsDemoBuild();
 	USizeBox* EndlessBox = MakeButton(FText::GetEmpty(), EndlessButton, W, F);
 	USizeBox* DifficultyBox = MakeButton(FText::GetEmpty(), DifficultyButton, W, F);
 	USizeBox* LanguageBox = MakeButton(FText::GetEmpty(), LanguageButton, W, F);
 	// "Devam et": the save slot played last, if it still exists.
 	const int32 LastSlot = UCIGameSettings::Get()->LastSlot;
 	const UCISaveSlot* Last = LastSlot >= 0 && LastSlot < UCISaveSlot::NumSlots ? UCISaveSlot::Load(LastSlot) : nullptr;
-	if (Last && Last->bUsed)
+	if (Last && Last->bUsed && !bDemoBuild)
 	{
 		ContinueLabel = MakeText(FText::FromString(CILoc::Tr(TEXT("DEVAM ET")) + TEXT("  \u00B7  ") + CILoc::Printf(TEXT("B\u00D6L\u00DCM %d"), Last->Chapter)), 22, CIColors::Gold());
 		USizeBox* ContinueBox = MakeButton(FText::GetEmpty(), ContinueButton, W, F);
@@ -208,7 +210,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 		ContinueButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnContinueClicked);
 	}
 	for (USizeBox* Entry : { MakeButton(FText::FromString(TEXT("YEN\u0130 OYUN")), NewGame, W, F),
-		MakeButton(FText::FromString(TEXT("DEMO B\u00D6L\u00DCM\u00DC")), ShowcaseButton, W, F),
+		MakeButton(FText::FromString(bDemoBuild ? TEXT("OYNA") : TEXT("DEMO B\u00D6L\u00DCM\u00DC")), ShowcaseButton, W, F),
 		EndlessBox,
 		DifficultyBox,
 		LanguageBox,
@@ -232,6 +234,12 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 			}
 		}
 	}
+	if (bDemoBuild)
+	{
+		NewGame->SetVisibility(ESlateVisibility::Collapsed);
+		NewGame->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
+		EndlessBox->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	NewGame->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnNewGameClicked);
 	DifficultyButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnDifficultyClicked);
 	LanguageButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnLanguageClicked);
@@ -251,7 +259,11 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	Board->SetBrush(CIBrush::Box(TEXT("Frame"), 8.0f, CIColors::Panel()));
 	Board->SetPadding(FMargin(24.0f, 16.0f));
 	Place(Root, Board, FVector2D(1.0f, 0.62f), FVector2D(1.0f, 0.5f), FVector2D(-40.0f, 0.0f));
-	BoardPanel = Board;
+	BoardPanel = bDemoBuild ? nullptr : Board;
+	if (bDemoBuild)
+	{
+		Board->SetVisibility(ESlateVisibility::Collapsed);   // no records in the demo
+	}
 
 	// First start of the game: only the title and "click to start"; the menu comes after a click or a key.
 	bWaitingStart = !bTitleDone;
@@ -292,7 +304,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	SettingsButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnSettingsClicked);
 	Quit->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnQuitClicked);
 
-	Place(Root, MakeText(FText::FromString(TEXT(CI_VERSION)), 16, CIColors::Dim(), false),
+	Place(Root, MakeText(FText::FromString(bDemoBuild ? TEXT(CI_VERSION "  \u00B7  DEMO") : TEXT(CI_VERSION)), 16, CIColors::Dim(), false),
 		FVector2D(0.5f, 1.0f), FVector2D(0.5f, 1.0f), FVector2D(0.0f, -20.0f));
 
 	FadeIn = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -372,8 +384,8 @@ void UCIMainMenuWidget::TourOpen(int32 Step)
 	if (Step == 0) { PressStart(); }
 	else if (Step == 1) { OnSettingsClicked(); Settings->ShowTab(0); }
 	else if (Step <= 5) { Settings->ShowTab(Step - 1); }
-	else if (Step == 6) { Settings->Close(); OnNewGameClicked(); }
-	else if (Step == 7) { SlotsScreen->RemoveFromParent(); OnSlotsClosed(); OnCreditsClicked(); }
+	else if (Step == 6) { Settings->Close(); if (!FCIRun::IsDemoBuild()) { OnNewGameClicked(); } }
+	else if (Step == 7) { if (SlotsScreen) { SlotsScreen->RemoveFromParent(); OnSlotsClosed(); } OnCreditsClicked(); }
 }
 
 void UCIMainMenuWidget::OnLanguageClicked()

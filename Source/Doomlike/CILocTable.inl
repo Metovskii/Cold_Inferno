@@ -355,6 +355,7 @@
 { TEXT("DEMO \u00B7 Buz K\u0131yameti"), TEXT("DEMO \u00B7 Ice Apocalypse"), TEXT("DEMO \u00B7 Apocalipsis de hielo"), TEXT("DEMO \u00B7 Eis-Apokalypse") },
 { TEXT("KI\u015E KRALI'NIN YANSIMASI"), TEXT("REFLECTION OF THE WINTER KING"), TEXT("REFLEJO DEL REY DEL INVIERNO"), TEXT("SPIEGELBILD DES WINTERK\u00D6NIGS") },
 { TEXT("Yans\u0131ma par\u00E7aland\u0131. As\u0131l Kral taht\u0131nda bekliyor."), TEXT("The reflection is shattered. The real King waits on his throne."), TEXT("El reflejo se ha hecho a\u00F1icos. El verdadero Rey espera en su trono."), TEXT("Das Spiegelbild ist zersplittert. Der wahre K\u00F6nig wartet auf seinem Thron.") },
+{ TEXT("OYNA"), TEXT("PLAY"), TEXT("JUGAR"), TEXT("SPIELEN") },
 { TEXT("TAM OYUN"), TEXT("FULL GAME"), TEXT("JUEGO COMPLETO"), TEXT("VOLLVERSION") },
 { TEXT("10 b\u00F6l\u00FCm  \u00B7  4 boss  \u00B7  sonsuz arena"), TEXT("10 chapters  \u00B7  4 bosses  \u00B7  endless arena"), TEXT("10 cap\u00EDtulos  \u00B7  4 jefes  \u00B7  arena sin fin"), TEXT("10 Kapitel  \u00B7  4 Bosse  \u00B7  endlose Arena") },
 { TEXT("Demo b\u00F6l\u00FCm\u00FC kay\u0131tlara i\u015Flenmez"), TEXT("The demo chapter does not touch your saves"), TEXT("El cap\u00EDtulo demo no afecta a tus partidas"), TEXT("Das Demo-Kapitel \u00E4ndert keine Spielst\u00E4nde") },

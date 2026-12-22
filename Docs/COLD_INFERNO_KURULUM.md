@@ -319,6 +319,14 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 - **Performans (22 Aralık 2026, RTX 4060 Laptop, 1920x1080, editör derlemesi, çatışma sırasında):** medyan 11,6 ms,
   p95 13,8 ms, p99 15,0 ms.
 
+### Yalnız demoyu içeren paket
+
+`powershell -File Tools/ci_package_demo.ps1` içinde yalnız `MAP_MainMenu` ve `MAP_Demo` olan Shipping paketini üretir,
+`.pdb` ve manifest dosyalarını siler ve `PackagedDemo/ColdInferno_Demo.zip` yazar. Oyun kampanya haritalarının
+yokluğundan demo olduğunu anlar (`FCIRun::IsDemoBuild`); menüde yalnız OYNA, zorluk, dil, ayarlar, yapımcılar ve çıkış
+kalır. Editörde denemek için: `-CIDemoBuild`. Siteye koymak için site klasöründe: `python tools/demo.py <oyun projesi>`.
+Kampanya görselleri ve sesleri pakette durur, haritaları durmaz.
+
 ### Paket düzeltmesi
 
 22 Aralık 2026 tarihli ilk v1.0.0 paketinde yalnız `MAP_MainMenu`, `MAP_1` ve `MAP_Arena` vardı; Bölüm 4-10 açılmıyor,
