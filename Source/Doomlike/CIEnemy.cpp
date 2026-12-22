@@ -303,7 +303,7 @@ void ACIEnemy::Tick(float DeltaSeconds)
 		{
 			return;
 		}
-		bAwake = true;
+		WakeUp();
 		FCIAudio::PlayAt(this, GrowlSound, GetActorLocation(), 1.0f, VoicePitch);
 	}
 
@@ -615,6 +615,15 @@ void ACIEnemy::BurstShot()
 	LaunchFireball(Muzzle, (Target - Muzzle).GetSafeNormal(), ProjectileSpeed * 1.1f, AttackDamage * 0.7f, 30.0f);
 }
 
+void ACIEnemy::WakeUp()
+{
+	if (!bAwake)
+	{
+		bAwake = true;
+		NextSummonTime = GetWorld()->GetTimeSeconds() + HelperInterval * 0.5f;
+	}
+}
+
 void ACIEnemy::SummonHelpers()
 {
 	Summoned.RemoveAll([](const TWeakObjectPtr<ACIEnemy>& E) { return !E.IsValid() || E->IsDead(); });
@@ -646,7 +655,7 @@ void ACIEnemy::SummonHelpers()
 		}
 		if (ACIEnemy* Helper = GetWorld()->SpawnActor<ACIEnemy>(Class, Loc, GetActorRotation(), Params))
 		{
-			Helper->bStartAwake = true;
+			Helper->WakeUp();   // BeginPlay has already run, so bStartAwake would come too late
 			Helper->DropChance *= 0.4f;   // a summoner must not turn into a loot fountain
 			if (!Helper->GetController())
 			{
@@ -693,7 +702,7 @@ bool ACIEnemy::Regroup(const APawn* Player)
 			const TArray<UTexture2D*> Smoke = CIAssets::Frames(TEXT("FX"), TEXT("T_ShadowBurst_"), 5);
 			ACISpriteActor::SpawnFX(GetWorld(), From, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.6f, 1.0f), 0.0f);
 			ACISpriteActor::SpawnFX(GetWorld(), Dest, Smoke, 0.06f, 200.0f, FLinearColor(0.4f, 0.6f, 1.0f), 0.0f);
-			bAwake = true;
+			WakeUp();
 			NextRepath = 0.0f;
 			return true;
 		}
@@ -835,7 +844,7 @@ float ACIEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
 	}
 
 	Health -= Applied;
-	bAwake = true;
+	WakeUp();
 	if (Health <= 0.0f)
 	{
 		Die();

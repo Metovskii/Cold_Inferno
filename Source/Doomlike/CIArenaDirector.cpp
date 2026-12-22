@@ -79,7 +79,8 @@ TArray<AActor*> ACIArenaDirector::RemainingEnemies()
 	}
 	for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), Center) <= ArenaRadius
+		// A placed ambush that still sleeps is not part of the wave: the arena must not wait for it.
+		if (!It->IsDead() && It->IsAwake() && FVector::Dist2D(It->GetActorLocation(), Center) <= ArenaRadius
 			&& FMath::Abs(It->GetActorLocation().Z - Center.Z) <= ArenaHalfHeight)
 		{
 			Out.AddUnique(*It);
@@ -310,7 +311,7 @@ void ACIArenaDirector::SpawnNext()
 	}
 	if (ACIEnemy* Enemy = Cast<ACIEnemy>(Spawned))
 	{
-		Enemy->bStartAwake = true;
+		Enemy->WakeUp();   // BeginPlay has already run, so bStartAwake would come too late
 	}
 	if (ACIBoss* Boss = Cast<ACIBoss>(Spawned))
 	{

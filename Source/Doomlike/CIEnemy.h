@@ -234,8 +234,8 @@ public:
 
 	bool IsDead() const { return bDead; }
 	bool IsAwake() const { return bAwake; }
-	/** Start hunting the player now (arena stragglers). */
-	void WakeUp() { bAwake = true; }
+	/** Start hunting the player now (arena waves and stragglers). A summoner's first call counts from this moment. */
+	void WakeUp();
 	float GetHealthFraction() const { return MaxHealth > 0.0f ? FMath::Clamp(Health / MaxHealth, 0.0f, 1.0f) : 0.0f; }
 
 	FCIEnemyEvent OnDied;

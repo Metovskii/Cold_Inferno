@@ -521,7 +521,7 @@ void ACIBoss::Summon(int32 Count)
 			- FVector(0.0f, 0.0f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - 120.0f);
 		if (ACIEnemy* Minion = GetWorld()->SpawnActor<ACIEnemy>(Class, Loc, GetActorRotation(), Params))
 		{
-			Minion->bStartAwake = true;
+			Minion->WakeUp();   // BeginPlay has already run, so bStartAwake would come too late
 			Minion->DropChance *= 0.5f;  // a boss fight should not become a loot fountain
 			if (!Minion->GetController())
 			{

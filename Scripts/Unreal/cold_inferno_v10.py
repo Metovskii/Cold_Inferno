@@ -505,6 +505,13 @@ def v10_map10(k):
 # its director would wait for them before the wave could end.
 FODDER = ("Kultist", "Kosucu", "Bombaci", "Golge", "Yarasa")
 
+# The cistern and the cathedral are one arena each, so no spot lies outside it. Their groups are placed by hand
+# (unscaled x, y, floor z), away from the start. ACIArenaDirector does not wait for enemies that are still asleep.
+HAND_AMBUSHES = {
+    "MAP_08_Sarnic": ((5650, -5650, 0), (5650, 5650, 0), (-5650, -5650, 0), (0, 5650, 0)),
+    "MAP_09_Katedral": ((4000, 2000, 0), (4000, -2000, 0), (6100, 1500, 240), (6100, -1500, 240)),
+}
+
 
 def _stand_spot(geo, x, y, z_floor):
     q = [x, y, z_floor + 100.0]
@@ -539,7 +546,10 @@ def place_ambushes(k, name, groups=6):
         group = [q["loc"] for q in data["points"] if q["kind"] == kind]
         rng.shuffle(group)
         seeds += group
-    chosen = []
+    hand = HAND_AMBUSHES.get(name)
+    chosen = [(x * k.S, y * k.S, float(z)) for x, y, z in hand] if hand else []
+    if hand:
+        seeds, arenas = [], []
     for loc in seeds:
         if len(chosen) >= groups:
             break
@@ -558,12 +568,15 @@ def place_ambushes(k, name, groups=6):
     for gi, (sx, sy, sz) in enumerate(chosen):
         size = rng.randint(3, 5)
         n = 0
-        for tries in range(40):
+        taken = []
+        for tries in range(80 if hand else 40):
             if n >= size:
                 break
             a = rng.uniform(0, 2 * math.pi)
-            r = rng.uniform(350, 950)
+            r = rng.uniform(150 if hand else 350, 950)
             x, y = sx + math.cos(a) * r, sy + math.sin(a) * r
+            if hand and any(math.hypot(x - tx, y - ty) < 160 for tx, ty in taken):
+                continue
             if not all(math.hypot(x - ax, y - ay) > ar - 200.0 for ax, ay, ar in arenas):
                 continue
             if not _stand_spot(geo, x, y, sz):
@@ -575,6 +588,7 @@ def place_ambushes(k, name, groups=6):
             e = ACT.spawn_actor_from_class(cls, unreal.Vector(x, y, sz + 120.0), unreal.Rotator(0.0, 0.0, math.degrees(a) + 180.0))
             if e:
                 k.place(e, f"Pusu_{gi}_{n}_{t}", "Pusu")
+                taken.append((x, y))
                 n += 1
         placed += n
     flog(f"  {name}: {len(chosen)} pusu, {placed} dusman")

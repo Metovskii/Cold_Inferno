@@ -87,6 +87,17 @@ hızlıydı (yana kaçarak sıyrılmak mümkün değildi), dalga araları 6–8 
 
 **Denge (Kabus, ikmal / düşman canı oranı):** 1.29 – 2.00 aralığında; her bölüm 1.0'ın üstünde.
 
+## Bölüm 5 — Trailer kurgusu, elle pusular, uykuda doğan düşmanlar (22 Aralık 2026)
+
+**Yapılan:**
+- Trailer yeniden kurgulandı ve commit edildi (`Marketing/ColdInferno_Trailer.mp4`, 50 sn).
+- MAP_08 ve MAP_09'a elle pusu: `HAND_AMBUSHES` (`cold_inferno_v10.py`), haritalarda 4'er grup, 16 ve 18 düşman.
+  Bu iki harita tek arena olduğu için yönetici (`RemainingEnemies`) artık uyuyan düşmanları dalgadan saymıyor.
+- Pas Rahibi'nin çağırma sayacı uyandığı anda başlıyor (`ACIEnemy::WakeUp`): ilk çağrı 4.5 sn sonra.
+- **Hata düzeltmesi:** `bStartAwake`, `SpawnActor`'dan sonra atanıyordu; `BeginPlay` o sırada bitmiş olduğundan dalga
+  düşmanları ve yardımcılar uykuda doğuyor, oyuncuyu görmeden (4000 cm) saldırmıyordu. Artık `WakeUp()` çağrılıyor.
+  Dalgalar bu yüzden eskisinden daha saldırgan; zorluk hissi oynanarak denenmeli.
+
 ---
 
 ## Çalışma notları (tekrar eden tuzaklar)
@@ -97,7 +108,8 @@ hızlıydı (yana kaçarak sıyrılmak mümkün değildi), dalga araları 6–8 
   `Build.bat DoomlikeEditor Win64 Development -Project=<uproject> -WaitMutex`
 - **Harita üretimi:**
   `UnrealEditor-Cmd.exe <uproject> -run=pythonscript "-script=Scripts/Unreal/cold_inferno_v10.py ci_v10_run maps" -unattended -nop4 -nosplash -NullRHI`
-  (`maps` sprite'ları atlar). Sonra `ci_v10_check.py` + `python Tools/ci_place_check.py` ("toplam 0 sorun" olmalı).
+  (`maps` sprite'ları atlar; sonuna sayı eklenirse yalnız o harita, ör. `maps 8`). `-script=` yolu mutlak ve boşluksuz
+  olmalı (8.3 kısa yol). Betik kit/UI/pickup asset'lerini de yeniden kaydeder; değişmediyse onları commit etme. Sonra `ci_v10_check.py` + `python Tools/ci_place_check.py` ("toplam 0 sorun" olmalı).
 - **Denge:** `ci_balance_dump.py` → `python Tools/ci_balance.py`. Zorluk çarpanları `CIGameSettings.h` ile
   `Tools/ci_balance.py` `DIFFICULTY` tablosunda birlikte güncellenmeli.
 - **Çeviri:** Yeni Türkçe metin → `Tools/ColdInfernoUretici/loc_table.py` içine (TR, EN, ES, DE) satırı → betiği
@@ -108,6 +120,5 @@ hızlıydı (yana kaçarak sıyrılmak mümkün değildi), dalga araları 6–8 
 
 ## Açık işler
 
-- MAP_08 (sarnıç) ve MAP_09 (katedral) için elle pusu noktaları.
-- Pas Rahibi uyurken başlayan çağırma sayacı, uyandığında ilk çağrıyı hemen yapıyor; istenirse uyanışta sıfırlanmalı.
-- Oyun içi deneme: keçi seri atışının zorluğu ve Kabus'ta 950 hızın hissi.
+- Oyun içi deneme: keçi seri atışının zorluğu, Kabus'ta 950 hızın hissi, artık uyanık doğan dalgaların zorluğu,
+  MAP_08 / MAP_09 pusuları.
