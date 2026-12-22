@@ -422,11 +422,20 @@ void ACIArenaTrigger::OnOverlap(UPrimitiveComponent* OverlappedComponent, AActor
 	int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	APawn* Pawn = Cast<APawn>(OtherActor);
-	if (bUsed || !Pawn || !Pawn->IsPlayerControlled() || !Director)
+	if (bUsed || !Pawn || !Pawn->IsPlayerControlled())
 	{
 		return;
 	}
 	bUsed = true;
+	if (!Director)
+	{
+		// A signpost: only explains what comes next.
+		if (ACIPlayerController* Reader = Cast<ACIPlayerController>(Pawn->GetController()))
+		{
+			Reader->ShowSign(EnterMessage.ToString());
+		}
+		return;
+	}
 	Director->StartArena();
 	if (!EnterMessage.IsEmpty())
 	{

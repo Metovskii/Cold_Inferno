@@ -27,6 +27,8 @@ public:
 	/** Endless arena: the wave reached (0 = campaign). */
 	int32 EndlessWave = 0;
 	bool bEndlessRecord = false;
+	/** The demo chapter: no records, a word about the full game instead. */
+	bool bShowcase = false;
 	/** The restart goes back to a checkpoint and not to the start of the chapter. */
 	bool bCheckpoint = false;
 protected:

@@ -13,7 +13,8 @@ import os
 import unreal
 
 ROOT = "/Game/ColdInferno/Maps"
-MAPS = ["MAP_Arena", "MAP_04_Sehir", "MAP_05_Surlar", "MAP_06_Meydan", "MAP_07_Mahzen", "MAP_08_Sarnic", "MAP_09_Katedral", "MAP_10_Taht"]
+MAPS = ["MAP_Arena", "MAP_04_Sehir", "MAP_05_Surlar", "MAP_06_Meydan", "MAP_07_Mahzen", "MAP_08_Sarnic", "MAP_09_Katedral", "MAP_10_Taht",
+        "MAP_Demo"]
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 
 

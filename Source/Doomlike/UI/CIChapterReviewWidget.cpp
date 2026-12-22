@@ -191,7 +191,7 @@ void UCIChapterReviewWidget::BuildWidget(UCanvasPanel* Root)
 		}
 		else
 		{
-			UTextBlock* Note = MakeText(FText::FromString(TEXT("Kay\u0131t yok: ilerleme kaydedilmiyor")), 16, CIColors::Dim(), false);
+			UTextBlock* Note = MakeText(FText::FromString(FCIRun::bShowcase ? TEXT("Demo b\u00F6l\u00FCm\u00FC kay\u0131tlara i\u015Flenmez") : TEXT("Kay\u0131t yok: ilerleme kaydedilmiyor")), 16, CIColors::Dim(), false);
 			Note->SetAutoWrapText(true);
 			Box->AddChildToVerticalBox(Note);
 		}

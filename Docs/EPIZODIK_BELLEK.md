@@ -111,6 +111,20 @@ karakter, silah ve dekor görselleri. Ayrıntı: `COLD_INFERNO_KURULUM.md` v1.0.
 - `PlayerTick` duraklatmada çalışmaz; duraklatmada da işlemesi gereken kod `TickActor` içinde.
 - Blender GPU render'ı sürerken iki oyun kaydı birden açma: ekran kartı zaman aşımına düşer, kayıt kilitlenir.
 
+## Bölüm 7 — Demo bölümü ve yol ağı (22 Aralık 2026)
+
+**Yapılan:** `MAP_Demo` (Buz Kıyameti), menü düğmesi, demo modu (`FCIRun::bShowcase`), `showcase`, `paths` ve `view`
+testleri. Ayrıntı: `COLD_INFERNO_KURULUM.md` "Demo bölümü".
+
+**Tuzaklar:**
+- `DirectoriesToAlwaysCook` haritaları pakete katmaz (`MapsToCook` doluyken). Yeni harita `MapsToCook` listesine yazılır;
+  yoksa `OpenLevel` sessizce ana menüye döner. Shipping, komut satırındaki harita adını yok sayar.
+- Commandlet navmesh kuramaz: `Nav->Build()` orada 0,01 saniyede biter ve ağ boş kalır. Ağ oyun açılışında
+  `ACIPlayerController::BuildNavigation` içinde kurulur. Harita değişince `ci_game_tests.ps1 -Batch 3,4` çalıştır.
+- Merdiven basamakları 40 cm. Varsayılan ağ (35 cm tırmanma, 19 cm hücre) onları uçurum sayar; 45 cm ve 10 cm kullanılıyor.
+- `paths` testi balkonların yarısından azı kopuksa geçer; kopuk noktaları yine satırında yazar.
+- `-script=` yoluna argüman eklenirse yol düz eğik çizgiyle yazılmalı (`\167` sekizli kaçış sayılıyor).
+
 ---
 
 ## Çalışma notları (tekrar eden tuzaklar)
@@ -133,5 +147,7 @@ karakter, silah ve dekor görselleri. Ayrıntı: `COLD_INFERNO_KURULUM.md` v1.0.
 
 ## Açık işler
 
+- Kampanya zorluğu: düşmanlar artık duvarların çevresinden dolaşıyor, Bölüm 4-10 elle oynanıp denenmeli.
+- Bölüm 4, 5, 7, 8, 9: kopuk balkon merdivenleri yol ağına bağlanmalı.
 - Oyun içi deneme: keçi seri atışının zorluğu, Kabus'ta 950 hızın hissi, artık uyanık doğan dalgaların zorluğu,
   MAP_08 / MAP_09 pusuları.

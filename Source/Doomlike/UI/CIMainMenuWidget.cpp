@@ -185,6 +185,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	UButton* SettingsButton = nullptr;
 	UButton* Quit = nullptr;
 	UButton* EndlessButton = nullptr;
+	UButton* ShowcaseButton = nullptr;
 	UButton* CreditsButton = nullptr;
 	const float W = 360.0f;
 	const int32 F = 22;
@@ -207,6 +208,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 		ContinueButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnContinueClicked);
 	}
 	for (USizeBox* Entry : { MakeButton(FText::FromString(TEXT("YEN\u0130 OYUN")), NewGame, W, F),
+		MakeButton(FText::FromString(TEXT("DEMO B\u00D6L\u00DCM\u00DC")), ShowcaseButton, W, F),
 		EndlessBox,
 		DifficultyBox,
 		LanguageBox,
@@ -239,6 +241,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	EndlessLabel = MakeText(FText::GetEmpty(), F, CIColors::Ice());
 	EndlessButton->SetContent(EndlessLabel);
 	EndlessButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnEndlessClicked);
+	ShowcaseButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnShowcaseClicked);
 	CreditsButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnCreditsClicked);
 	DifficultyButton->SetContent(DifficultyLabel);
 	RefreshDifficulty();
@@ -334,6 +337,12 @@ void UCIMainMenuWidget::OnEndlessClicked()
 {
 	PlayClickSound();
 	FCIRun::StartEndless(this);
+}
+
+void UCIMainMenuWidget::OnShowcaseClicked()
+{
+	PlayClickSound();
+	FCIRun::StartShowcase(this);
 }
 
 void UCIMainMenuWidget::OnCreditsClicked()

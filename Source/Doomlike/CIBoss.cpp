@@ -49,6 +49,10 @@ void ACIBoss::BeginPlay()
 {
 	Super::BeginPlay();
 	CastFlipbook = AttackFlipbook;
+	if (FCIRun::bShowcase && Kind == ECIBossKind::WinterKing)
+	{
+		BossName = FText::FromString(TEXT("KI\u015E KRALI'NIN YANSIMASI"));   // the real one waits in chapter 10
+	}
 	Active = this;
 	NextSummon = GetWorld()->GetTimeSeconds() + 6.0f;
 }

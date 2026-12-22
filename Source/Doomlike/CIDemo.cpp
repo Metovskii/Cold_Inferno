@@ -13,6 +13,11 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
+#include "NavigationPath.h"
+#include "CIPortal.h"
+#include "CIInteractable.h"
+#include "CIAbilityComponent.h"
+#include "UI/CIChapterReviewWidget.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
@@ -333,7 +338,7 @@ void ACIPlayerController::TickTour()
 	const double Now = FPlatformTime::Seconds();
 	if (TourNext == 0.0)
 	{
-		TourNext = Now + 9.0;
+		TourNext = Now + (FCIRun::Stats.Chapter >= 4 ? 4.0 : 9.0);
 		return;
 	}
 	if (UCIHealthComponent* Health = GetPawn() ? GetPawn()->FindComponentByClass<UCIHealthComponent>() : nullptr)
@@ -345,6 +350,37 @@ void ACIPlayerController::TickTour()
 		return;
 	}
 	TourNext = Now + 2.0;
+	if (!FCIRun::bShowcase && FCIRun::Stats.Chapter >= 4)
+	{
+		// Every further map once: one that was left out of the package drops back to the main menu, and its picture is missing.
+		const int32 Chapter = FCIRun::Stats.Chapter;
+		SaveWindowShot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Tour/5%d_chapter.jpg"), Chapter % 10));
+		if (Chapter < FCIRun::NumChapters) { FCIRun::StartChapter(this, Chapter + 1); }
+		else { FCIRun::StartShowcase(this); }
+		return;
+	}
+	if (FCIRun::bShowcase)
+	{
+		// Last stop: the demo chapter. With -CITest=showcase as well the tour goes on by playing it to its end screen,
+		// which is how the packaged game (no log, no map argument) is checked.
+		static bool bPhotographed = false;
+		if (!bPhotographed)
+		{
+			bPhotographed = true;
+			SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour/26_demo.jpg"));
+			TourNext = Now + 1.0;
+		}
+		else if (SelfTest() == TEXT("showcase"))
+		{
+			TourNext = 1.0;
+			TickShowcaseTest();
+		}
+		else
+		{
+			FPlatformMisc::RequestExit(false);
+		}
+		return;
+	}
 	auto Shot = [](const TCHAR* Name) { SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour") / FString(Name) + TEXT(".jpg")); };
 	switch (TourStep++)
 	{
@@ -356,7 +392,7 @@ void ACIPlayerController::TickTour()
 	case 6: case 7: break;
 	case 8: Shot(TEXT("23_review")); ContinueAfterReview(); ShowEndScreen(false); break;
 	case 9: Shot(TEXT("24_death")); EndScreen->RemoveFromParent(); FCIRun::bEndless = true; FCIRun::EndlessWave = 12; ShowEndScreen(false); break;
-	case 10: Shot(TEXT("25_endless")); FPlatformMisc::RequestExit(false); break;
+	case 10: Shot(TEXT("25_endless")); FCIRun::StartChapter(this, 4); break;
 	default: break;
 	}
 }
@@ -367,8 +403,268 @@ const FString& ACIPlayerController::SelfTest()
 	return Name;
 }
 
+void ACIPlayerController::TickShowcaseTest()
+{
+	static int32 Phase = 0, Arena = 0;
+	static double Next = 0.0, PhaseStart = 0.0;
+	static TSet<FString> Seen;
+	static bool bAllOk = true;
+	const double Now = FPlatformTime::Seconds();
+	if (Next == 0.0)
+	{
+		Next = Now + 6.0;
+		PhaseStart = Now;
+	}
+	APawn* MyPawn = GetPawn();
+	if (Now < Next || !MyPawn)
+	{
+		return;
+	}
+	Next = Now + 0.25;
+	auto Say = [](const FString& Line) { UE_LOG(LogTemp, Display, TEXT("CITEST %s"), *Line); };
+	auto Check = [&](bool bOk, const FString& What) { bAllOk &= bOk; Say(FString::Printf(TEXT("%s %s"), bOk ? TEXT("ok  ") : TEXT("BAD "), *What)); };
+	auto Go = [&](int32 To, double Wait) { Phase = To; Next = Now + Wait; PhaseStart = Now; };
+	auto Finish = [&]()
+	{
+		Say(FString::Printf(TEXT("%s %s"), bAllOk ? TEXT("PASS") : TEXT("FAIL"), *SelfTest()));
+		FPlatformMisc::RequestExit(false);
+		Next = Now + 1000.0;
+	};
+	auto FindDirector = [this](int32 Number) -> ACIArenaDirector*
+	{
+		for (TActorIterator<ACIArenaDirector> It(GetWorld()); It; ++It)
+		{
+			if (It->SpawnTag == FName(*FString::Printf(TEXT("CISpawnD%d"), Number))) { return *It; }
+		}
+		return nullptr;
+	};
+	if (UCIHealthComponent* Health = MyPawn->FindComponentByClass<UCIHealthComponent>())
+	{
+		Health->Health = 200.0f;
+	}
+	for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It) { Seen.Add(It->GetClass()->GetName().Replace(TEXT("BP_Enemy_"), TEXT("")).Replace(TEXT("_C"), TEXT(""))); }
+	const UCIWeaponComponent* Weapons = GetWeapons();
+	const bool bPathsOnly = SelfTest() == TEXT("paths");   // only the walk check: seconds instead of minutes
+	switch (Phase)
+	{
+	case 0:
+	{
+		if (bPathsOnly)
+		{
+			Go(3, 0.5);
+			return;
+		}
+		bool bAll = Weapons != nullptr;
+		for (int32 i = 0; Weapons && i < UCIWeaponComponent::NumWeapons; ++i) { bAll &= Weapons->IsOwned(i); }
+		Check(FCIRun::bShowcase && FCIRun::Stats.Chapter == 0, TEXT("demo mode"));
+		Check(bAll && FCIRun::HasAbility(0) && FCIRun::HasAbility(1) && FCIRun::HasAbility(2), TEXT("all weapons and abilities"));
+		Check(FCIRun::Stats.SecretsTotal == 4, FString::Printf(TEXT("%d secrets"), FCIRun::Stats.SecretsTotal));
+		Arena = 1;
+		Go(1, 0.5);
+		return;
+	}
+	case 1:
+		if (ACIArenaDirector* D = FindDirector(Arena))
+		{
+			if (Arena < 4)
+			{
+				MyPawn->TeleportTo(D->GetActorLocation() + FVector(-900.0f, 0.0f, -150.0f), FRotator::ZeroRotator, false, true);
+				D->StartArena();
+			}
+			Go(2, 1.0);
+			return;
+		}
+		Check(false, FString::Printf(TEXT("arena %d missing"), Arena));
+		Finish();
+		return;
+	case 2:
+	{
+		for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead() && It->IsAwake()) { UGameplayStatics::ApplyDamage(*It, 700.0f, this, MyPawn, UCIAbilityDamageType::StaticClass()); }
+		}
+		const ACIArenaDirector* D = FindDirector(Arena);
+		if (D && D->IsCleared())
+		{
+			Check(FCIRun::Checkpoint.bValid && FCIRun::Checkpoint.Cleared.Contains(D->GetFName()), FString::Printf(TEXT("arena %d cleared in %.0f s, checkpoint"), Arena, Now - PhaseStart));
+			++Arena;
+			Go(Arena == 4 ? 3 : Arena > 4 ? 5 : 1, 1.0);
+		}
+		else if (Now - PhaseStart > 90.0)
+		{
+			Check(false, FString::Printf(TEXT("arena %d not cleared"), Arena));
+			Finish();
+		}
+		return;
+	}
+	case 3:
+		// Everything opened: the whole way must be walkable (the chasm splits it).
+		for (TActorIterator<ACIDoor> It(GetWorld()); It; ++It) { It->StayOpenTime = 0.0f; It->Open(); }
+		Go(4, 6.0);
+		return;
+	case 4:
+	{
+		UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		if (Nav && Nav->IsNavigationBuildInProgress() && Now - PhaseStart < 60.0)
+		{
+			return;
+		}
+		Say(FString::Printf(TEXT("navigation: %d build tasks left, waited %.0f s, data %s"), Nav ? Nav->GetNumRemainingBuildTasks() : -1, Now - PhaseStart,
+			Nav ? *GetNameSafe(Nav->GetDefaultNavDataInstance()) : TEXT("none")));
+		TMap<FString, FVector> Marks;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			for (const FName& Tag : It->Tags)
+			{
+				if (Tag.ToString().StartsWith(TEXT("CIPath_"))) { Marks.Add(Tag.ToString(), It->GetActorLocation()); }
+			}
+		}
+		// Every map: each enemy spawn point of an arena must be on the navigation mesh, with a way to that arena's other points.
+		for (TActorIterator<ACIArenaDirector> It(GetWorld()); It; ++It)
+		{
+			int32 Off = 0, Cut = 0;
+			FVector Hub = FVector::ZeroVector;
+			bool bHub = false;
+			FString Where;
+			for (const AActor* Point : It->SpawnPoints)
+			{
+				FNavLocation On;
+				if (!Point || !Nav || !Nav->ProjectPointToNavigation(Point->GetActorLocation(), On, FVector(200.0f, 200.0f, 300.0f)))
+				{
+					++Off;
+					Where += Point ? TEXT(" ") + Point->GetActorLocation().ToCompactString() : FString();
+					continue;
+				}
+				if (!bHub) { bHub = true; Hub = On.Location; continue; }
+				const UNavigationPath* Way = UNavigationSystemV1::FindPathToLocationSynchronously(this, On.Location, Hub, MyPawn);
+				if (!Way || !Way->IsValid() || Way->IsPartial()) { ++Cut; Where += TEXT(" cut:") + On.Location.ToCompactString(); }
+			}
+			// A few balconies have no way down: the director puts only shooters and flyers there (CanWalkFrom).
+			Check(Off == 0 && Cut * 2 < It->SpawnPoints.Num(), FString::Printf(TEXT("%s: %d spawn points, %d off the mesh, %d cut off%s"), *It->SpawnTag.ToString(), It->SpawnPoints.Num(), Off, Cut, *Where));
+		}
+		int32 Placed = 0, OffMesh = 0;
+		FString OffWhere;
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)   // the first map's enemies are plain Blueprint characters
+		{
+			const ACIEnemy* Enemy = Cast<ACIEnemy>(*It);
+			if (*It == MyPawn || (Enemy && Enemy->bFlyer))
+			{
+				continue;
+			}
+			FNavLocation On;
+			++Placed;
+			if (!Nav || !Nav->ProjectPointToNavigation(It->GetActorLocation(), On, FVector(200.0f, 200.0f, 400.0f))) { ++OffMesh; OffWhere += TEXT(" ") + It->GetActorLocation().ToCompactString(); }
+		}
+		Check(OffMesh == 0, FString::Printf(TEXT("%d placed enemies, %d off the mesh%s"), Placed, OffMesh, *OffWhere));
+		Check(Marks.Num() > 0 || bPathsOnly, FString::Printf(TEXT("%d path marks"), Marks.Num()));
+		for (const TPair<FString, FVector>& M : Marks)
+		{
+			FString Base, Number;
+			M.Key.Split(TEXT("_"), &Base, &Number, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+			if (const FVector* To = Marks.Find(FString::Printf(TEXT("%s_%d"), *Base, FCString::Atoi(*Number) + 1)))
+			{
+				const UNavigationPath* Way = UNavigationSystemV1::FindPathToLocationSynchronously(this, M.Value, *To, MyPawn);
+				Check(Way && Way->IsValid() && !Way->IsPartial(), FString::Printf(TEXT("way %s -> next, %.0f cm"), *M.Key, Way ? Way->GetPathLength() : -1.0f));
+				FNavLocation On;
+				if (Nav && !Nav->ProjectPointToNavigation(M.Value, On, FVector(200.0f, 200.0f, 300.0f))) { Say(FString::Printf(TEXT("     no navigation at %s %s"), *M.Key, *M.Value.ToCompactString())); }
+			}
+		}
+		for (TActorIterator<ACIPortal> It(GetWorld()); It; ++It)
+		{
+			if (It->Destination && !bPathsOnly) { MyPawn->TeleportTo(It->GetActorLocation(), FRotator::ZeroRotator, false, true); }
+		}
+		if (bPathsOnly)
+		{
+			Finish();
+			return;
+		}
+		Go(1, 2.0);
+		return;
+	}
+	case 5:
+	{
+		for (const TCHAR* Name : { TEXT("Kultist"), TEXT("Kosucu"), TEXT("Bombaci"), TEXT("Golge"), TEXT("Yarasa"), TEXT("PasRahibi"), TEXT("PasDevi"), TEXT("KisKrali") })
+		{
+			Check(Seen.Contains(Name), FString::Printf(TEXT("met %s"), Name));
+		}
+		for (TActorIterator<ACIPortal> It(GetWorld()); It; ++It)
+		{
+			if (It->bVictoryPortal) { MyPawn->TeleportTo(It->GetActorLocation(), FRotator::ZeroRotator, false, true); }
+		}
+		Go(6, 3.0);
+		return;
+	}
+	case 6:
+		Check(ReviewWidget != nullptr, FString::Printf(TEXT("review, %d kills"), FCIRun::Stats.Kills));
+		SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour/40_demo_review.jpg"));
+		ContinueAfterReview();
+		Go(7, 2.0);
+		return;
+	default:
+		Check(EndScreen && EndScreen->bVictory && EndScreen->bShowcase && EndScreen->Rank == 0, TEXT("demo end screen, no leaderboard entry"));
+		SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour/41_demo_end.jpg"));
+		Finish();
+		return;
+	}
+}
+
+void ACIPlayerController::TickViewTest()
+{
+	static TArray<FString> Views;
+	static int32 Index = -1;
+	static double Next = 0.0;
+	const double Now = FPlatformTime::Seconds();
+	APawn* MyPawn = GetPawn();
+	if (Next == 0.0)
+	{
+		FString List;
+		FParse::Value(FCommandLine::Get(), TEXT("CIViews="), List, false);
+		List.ParseIntoArray(Views, TEXT(";"));
+		Next = Now + 7.0;
+	}
+	if (UCIHealthComponent* Health = MyPawn ? MyPawn->FindComponentByClass<UCIHealthComponent>() : nullptr)
+	{
+		Health->Health = FMath::Max(Health->Health, 150.0f);
+	}
+	if (Now < Next || !MyPawn)
+	{
+		return;
+	}
+	if (Index >= 0)
+	{
+		SaveWindowShot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("View/%02d.jpg"), Index));
+	}
+	if (!Views.IsValidIndex(++Index))
+	{
+		FPlatformMisc::RequestExit(false);
+		Next = Now + 1000.0;
+		return;
+	}
+	TArray<FString> V;
+	Views[Index].ParseIntoArray(V, TEXT(","));
+	auto Num = [&V](int32 i) { return V.IsValidIndex(i) ? FCString::Atof(*V[i]) : 0.0f; };
+	const FRotator Look(Num(3), Num(4), 0.0f);
+	MyPawn->TeleportTo(FVector(Num(0), Num(1), Num(2)), FRotator(0.0f, Look.Yaw, 0.0f), false, true);
+	SetControlRotation(Look);
+	Next = Now + FMath::Max(1.5f, Num(5));
+	for (TActorIterator<ACIArenaDirector> It(GetWorld()); It && V.Num() > 6; ++It)
+	{
+		if (It->SpawnTag == FName(*V[6])) { It->StartArena(); }
+	}
+}
+
 void ACIPlayerController::TickSelfTest()
 {
+	if (SelfTest() == TEXT("view"))
+	{
+		TickViewTest();
+		return;
+	}
+	if (SelfTest() == TEXT("showcase") || SelfTest() == TEXT("paths"))
+	{
+		TickShowcaseTest();
+		return;
+	}
 	static int32 Phase = 0;
 	static double Next = 0.0, PhaseStart = 0.0;
 	static FVector Expected = FVector::ZeroVector;

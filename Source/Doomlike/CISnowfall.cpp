@@ -58,6 +58,16 @@ void ACISnowfall::Tick(float DeltaSeconds)
 	}
 	Elapsed += DeltaSeconds;
 	const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
+	if (bStopUnderRoof)
+	{
+		const bool bRoof = GetWorld()->LineTraceTestByChannel(Cam, Cam + FVector(0.0f, 0.0f, 3000.0f), ECC_WorldStatic,
+			FCollisionQueryParams(SCENE_QUERY_STAT(CISnowRoof), false, PC->GetPawn()));
+		Flakes->SetVisibility(!bRoof);
+		if (bRoof)
+		{
+			return;
+		}
+	}
 	// The flake planes face the camera (their +Z points back along the view).
 	const FQuat Facing = FRotationMatrix::MakeFromZ(-PC->PlayerCameraManager->GetCameraRotation().Vector()).ToQuat();
 	const FVector Size = Extent * 2.0f;

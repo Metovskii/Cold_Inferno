@@ -53,6 +53,9 @@ public:
 	float GetRemaining(int32 Index) const;
 	bool IsInvulnerable() const;
 
+	/** Every ability is ready at once (start of the demo chapter). */
+	static void ResetCooldowns() { for (double& T : ReadyAt) { T = 0.0; } }
+
 	static FText AbilityName(int32 Index);
 	/** The key the ability is bound to (settings), e.g. "Q". */
 	static FString AbilityKey(int32 Index);

@@ -48,6 +48,7 @@ protected:
 	UFUNCTION() void OnLanguageClicked();
 	UFUNCTION() void OnContinueClicked();
 	UFUNCTION() void OnEndlessClicked();
+	UFUNCTION() void OnShowcaseClicked();
 	UFUNCTION() void OnCreditsClicked();
 	void OnCreditsClosed();
 	void OnSlotsClosed();

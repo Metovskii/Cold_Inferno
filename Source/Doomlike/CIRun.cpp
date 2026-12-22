@@ -1,4 +1,5 @@
 #include "CIRun.h"
+#include "CIAbilityComponent.h"
 #include "CIHealthComponent.h"
 #include "CIWeaponComponent.h"
 #include "GameFramework/Pawn.h"
@@ -19,6 +20,7 @@ FCIChapterStats FCIRun::Stats;
 FCIRun::FCheckpoint FCIRun::Checkpoint;
 bool FCIRun::bEndless = false;
 int32 FCIRun::EndlessWave = 0;
+bool FCIRun::bShowcase = false;
 
 void FCIRun::StartEndless(const UObject* WorldContext)
 {
@@ -29,6 +31,34 @@ void FCIRun::StartEndless(const UObject* WorldContext)
 	bChapterStart = true;
 	BeginChapter(1);
 	UGameplayStatics::OpenLevel(WorldContext, FName(FirstMap()));
+}
+
+void FCIRun::PrepareShowcase()
+{
+	Reset();
+	UCISaveSlot::SetActive(nullptr);
+	bShowcase = true;
+	bChapterStart = true;
+	BeginChapter(0);
+	UCIAbilityComponent::ResetCooldowns();
+	for (int32 i = 0; i < NumAbilities; ++i)
+	{
+		UnlockAbility(i);
+	}
+	Pending.Owned.Init(true, UCIWeaponComponent::NumWeapons);
+	Pending.Ammo.Init(999, static_cast<int32>(ECIAmmoType::Belt) + 1);   // GiveAmmo stops at each type's maximum
+	Pending.Weapon = UCIWeaponComponent::WShotgun;
+	Pending.Health = 200.0f;
+	Pending.Armor = 200.0f;
+	Pending.bValid = true;
+	Pending.Level = FPackageName::GetShortName(FString(ShowcaseMap()));
+	bTransition = true;
+}
+
+void FCIRun::StartShowcase(const UObject* WorldContext)
+{
+	PrepareShowcase();
+	UGameplayStatics::OpenLevel(WorldContext, FName(ShowcaseMap()));
 }
 
 FString FCIRun::EndlessSpec(int32 Number)
@@ -92,7 +122,7 @@ int32 FCIRun::LevelChapter(const UObject* WorldContext)
 void FCIRun::BeginChapter(int32 Chapter)
 {
 	Stats = FCIChapterStats();
-	Stats.Chapter = FMath::Clamp(Chapter, 1, NumChapters);
+	Stats.Chapter = bShowcase ? 0 : FMath::Clamp(Chapter, 1, NumChapters);
 	Stats.StartTime = FPlatformTime::Seconds();
 }
 
@@ -170,6 +200,10 @@ const TCHAR* FCIRun::ChapterMap(int32 Chapter)
 
 const TCHAR* FCIRun::ChapterName(int32 Chapter)
 {
+	if (Chapter == 0)
+	{
+		return TEXT("DEMO \u00B7 Buz K\u0131yameti");
+	}
 	static const TCHAR* Names[] = { TEXT("1 \u00B7 Buzlu \u00C7ukur"), TEXT("2 \u00B7 Kale Salonu"), TEXT("3 \u00B7 \u0130\u00E7 Kule"),
 		TEXT("4 \u00B7 Kale \u015Eehri"), TEXT("5 \u00B7 Donmu\u015F Surlar"), TEXT("6 \u00B7 Kraliyet Meydan\u0131"),
 		TEXT("7 \u00B7 Kemik Mahzenleri"), TEXT("8 \u00B7 Kara Su Sarn\u0131c\u0131"), TEXT("9 \u00B7 G\u00F6lge Katedrali"),
@@ -307,4 +341,5 @@ void FCIRun::Reset()
 	Checkpoint = FCheckpoint();
 	bEndless = false;
 	EndlessWave = 0;
+	bShowcase = false;
 }

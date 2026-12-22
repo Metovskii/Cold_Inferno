@@ -45,6 +45,8 @@ public:
 	void RestartAfterDeath();
 	/** New run from the first arena. */
 	void RestartFromBeginning();
+	/** Hint panel text of a signpost trigger; <7> stands for the name of the key bound to action 7. */
+	void ShowSign(const FString& Text);
 	/** Counts a kill for the end screen. */
 	static void NotifyKill(bool bByAbility = false, bool bBoss = false);
 	/** v0.10.2: earns achievements the moment their counter is reached (kills, headshots...) and pays the reward. */
@@ -137,6 +139,13 @@ protected:
 	void UpdateMusic(float DeltaTime);
 	/** Shows each control hint once, when it first matters. */
 	void UpdateHints();
+	void RegenerateShowcaseAmmo();
+	void BuildNavigation();
+	/** Plays the demo chapter from the first arena to the end screen (-CITest=showcase). */
+	void TickShowcaseTest();
+	/** -CITest=view -CIViews="x,y,z,pitch,yaw,seconds[,arena];...": pictures of the level from given places, in Saved/View. */
+	void TickViewTest();
+	float NextAmmoRegen = 0.0f;
 	void TickTour();
 	void TickSelfTest();
 	int32 TourStep = 0;

@@ -12,6 +12,8 @@
 #include "CIPlayerController.h"
 #include "CISpriteActor.h"
 #include "EngineUtils.h"
+#include "NavigationSystem.h"
+#include "NavigationData.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -301,6 +303,21 @@ void ACIArenaDirector::StartWave(int32 Index)
 	}
 }
 
+bool ACIArenaDirector::CanWalkFrom(const AActor* Point) const
+{
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	const ANavigationData* Data = Nav ? Nav->GetDefaultNavDataInstance() : nullptr;
+	FNavLocation From, To;
+	const FVector Reach(250.0f, 250.0f, 300.0f);
+	if (!Data || !Player || !Nav->ProjectPointToNavigation(Player->GetActorLocation(), To, Reach))
+	{
+		return true;   // nothing to judge by
+	}
+	return Nav->ProjectPointToNavigation(Point->GetActorLocation(), From, Reach)
+		&& Nav->TestPathSync(FPathFindingQuery(this, *Data, From.Location, To.Location), EPathFindingMode::Regular);
+}
+
 bool ACIArenaDirector::BossAlive() const
 {
 	for (const TWeakObjectPtr<AActor>& B : Bosses)
@@ -322,11 +339,18 @@ void ACIArenaDirector::SpawnNext()
 	}
 	TSubclassOf<AActor> Class = Queue.Pop();
 	AActor* Point = Class && Class->IsChildOf(ACIBoss::StaticClass()) ? BossSpawnPoint.Get() : nullptr;
-	for (int32 Tries = 0; Tries < SpawnPoints.Num() && !Point; ++Tries)
+	// Balconies without a way down are for those who shoot or fly; a melee enemy there would only stand and wait.
+	const ACIEnemy* Kind = Class ? Cast<ACIEnemy>(Class->GetDefaultObject()) : nullptr;
+	const bool bOnFoot = Kind && !Kind->bFlyer && Kind->KeepDistance <= 0.0f;
+	AActor* Fallback = nullptr;
+	for (int32 Tries = 0; Tries < FMath::Min(SpawnPoints.Num(), 8) && !Point; ++Tries)
 	{
-		Point = SpawnPoints[NextSpawnPoint % SpawnPoints.Num()];
+		AActor* Candidate = SpawnPoints[NextSpawnPoint % SpawnPoints.Num()];
 		NextSpawnPoint++;
+		Fallback = Fallback ? Fallback : Candidate;
+		Point = Candidate && bOnFoot && !CanWalkFrom(Candidate) ? nullptr : Candidate;
 	}
+	Point = Point ? Point : Fallback;
 	if (!Point)
 	{
 		return;

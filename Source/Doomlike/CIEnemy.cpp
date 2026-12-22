@@ -121,7 +121,7 @@ void ACIEnemy::BeginPlay()
 	Super::BeginPlay();
 
 	const UCIGameSettings* Settings = UCIGameSettings::Get();
-	MaxHealth *= Settings->EnemyHealthScale() * FCIRun::EndlessHealthScale(IsA<ACIBoss>());
+	MaxHealth *= Settings->EnemyHealthScale() * FCIRun::ModeHealthScale(IsA<ACIBoss>());
 	Health = MaxHealth;
 	// v0.10.2: Kabus is faster and more aggressive rather than only tougher (like the old Nightmare skill)
 	WalkSpeed *= Settings->EnemySpeedScale();

@@ -50,7 +50,7 @@ struct DOOMLIKE_API FCIRun
 	/** Chapter a level starts with (MAP_Arena 1, MAP_04_Sehir 4, ...); 0 for other levels. */
 	static int32 LevelChapter(const UObject* WorldContext);
 
-	/** Resets the chapter statistics (goals, review screen) for Chapter. */
+	/** Resets the chapter statistics (goals, review screen) for Chapter (0 = the demo chapter). */
 	static void BeginChapter(int32 Chapter);
 
 	// --- statistics hooks (chapter goals, save slot totals)
@@ -105,6 +105,17 @@ struct DOOMLIKE_API FCIRun
 	static FString EndlessSpec(int32 Number);
 	/** Enemies grow tougher from wave 6 on; bosses start at half of their campaign health. */
 	static float EndlessHealthScale(bool bBoss);
+
+	// --- demo chapter ("chapter 0", MAP_Demo): one overpowered tour of every system, played outside the save slots
+	static bool bShowcase;
+	static const TCHAR* ShowcaseMap() { return TEXT("/Game/ColdInferno/Maps/MAP_Demo"); }
+	/** Sets the run up for the demo: full arsenal, all abilities, 200 health and armour. */
+	static void PrepareShowcase();
+	static void StartShowcase(const UObject* WorldContext);
+	/** Ability cooldown of the run: a minute in the campaign, seconds in the demo. */
+	static float CooldownScale() { return bShowcase ? 0.2f : 1.0f; }
+	/** Endless arena and demo tuning together: what enemy health is multiplied by. */
+	static float ModeHealthScale(bool bBoss) { return bShowcase ? (bBoss ? 0.55f : 1.0f) : EndlessHealthScale(bBoss); }
 
 	/** Fresh run (main menu "new game" or Play in editor without a transition). */
 	static void Reset();

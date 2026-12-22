@@ -1,4 +1,7 @@
 #include "CIPlayerController.h"
+#include "Misc/PackageName.h"
+#include "NavigationSystem.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "Components/PointLightComponent.h"
 #include "CILoc.h"
 #include "CIAbilityComponent.h"
@@ -63,6 +66,10 @@ void ACIPlayerController::BeginPlay()
 	if (IsLocalPlayerController())
 	{
 		const FString Level = FCIRun::LevelName(this);
+		if (!FCIRun::bTransition && !bDeathReload && Level == FPackageName::GetShortName(FString(FCIRun::ShowcaseMap())))
+		{
+			FCIRun::PrepareShowcase();   // Play in editor or a map given on the command line
+		}
 		const bool bArrived = FCIRun::bTransition;
 		if ((!bDeathReload && !bArrived) || FCIRun::bChapterStart)
 		{
@@ -125,6 +132,7 @@ void ACIPlayerController::BeginPlay()
 		return;
 	}
 
+	BuildNavigation();
 	BuildInput();
 
 	SetInputMode(FInputModeGameOnly());
@@ -992,6 +1000,20 @@ void ACIPlayerController::ShowMessage(const FText& Message)
 
 // ------------------------------------------------------------------ death
 
+void ACIPlayerController::ShowSign(const FString& Text)
+{
+	if (!HUDWidget || Text.IsEmpty() || IsDemoMode() || !UCIGameSettings::Get()->bHints)
+	{
+		return;
+	}
+	FString Line = CILoc::Tr(Text);
+	for (int32 i = 0; i < 10; ++i)
+	{
+		Line.ReplaceInline(*FString::Printf(TEXT("<%d>"), i), *UCIGameSettings::KeyName(UCIGameSettings::Get()->GetKey(i)));
+	}
+	HUDWidget->ShowHint(FText::FromString(Line));
+}
+
 void ACIPlayerController::OnPlayerDied()
 {
 	bDead = true;
@@ -1029,6 +1051,11 @@ void ACIPlayerController::RestartFromBeginning()
 {
 	SetPause(false);
 	ACIPortal::ClearCheckpoint();
+	if (FCIRun::bShowcase)
+	{
+		FCIRun::StartShowcase(this);
+		return;
+	}
 	FCIRun::Reset();
 	UGameplayStatics::OpenLevel(this, FName(FCIRun::FirstMap()));
 }
@@ -1147,7 +1174,7 @@ void ACIPlayerController::ContinueAfterReview()
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 	const int32 Chapter = FCIRun::Stats.Chapter;
-	if (Chapter < UCISaveSlot::NumChapters)
+	if (Chapter > 0 && Chapter < UCISaveSlot::NumChapters)
 	{
 		FCIRun::BeginChapter(Chapter + 1);
 	}
@@ -1219,7 +1246,8 @@ void ACIPlayerController::ShowEndScreen(bool bVictory)
 		Entry.SecretsTotal = SecretsTotal;
 		Entry.Stars = int32(EndScreen->bStarSecrets) + int32(EndScreen->bStarNoDeath) + int32(EndScreen->bStarTime);
 		Entry.Difficulty = EndScreen->Difficulty;
-		EndScreen->Rank = FCIRun::FirstChapter <= 1 ? UCIScores::Submit(Entry) : 0;
+		EndScreen->bShowcase = FCIRun::bShowcase;
+		EndScreen->Rank = FCIRun::FirstChapter <= 1 && !FCIRun::bShowcase ? UCIScores::Submit(Entry) : 0;
 	}
 	EndScreen->AddToViewport(80);
 	if (bVictory)
@@ -1351,11 +1379,28 @@ void ACIPlayerController::UpdateMusic(float DeltaTime)
 	}
 }
 
+void ACIPlayerController::RegenerateShowcaseAmmo()
+{
+	// The demo chapter is about using everything, not about counting shells: ammunition slowly refills by itself.
+	const float Now = GetWorld()->GetTimeSeconds();
+	UCIWeaponComponent* Weapons = GetWeapons();
+	if (!FCIRun::bShowcase || !Weapons || bDead || Now < NextAmmoRegen)
+	{
+		return;
+	}
+	NextAmmoRegen = Now + 1.0f;
+	for (const ECIAmmoType Type : { ECIAmmoType::Bullets, ECIAmmoType::Shells, ECIAmmoType::Cells, ECIAmmoType::Belt })
+	{
+		Weapons->GiveAmmo(Type, FMath::Max(1, Weapons->GetMaxAmmo(Type) / 40));
+	}
+}
+
 void ACIPlayerController::UpdateHints()
 {
 	UCIGameSettings* Settings = UCIGameSettings::Get();
 	const APawn* MyPawn = GetPawn();
-	if (!Settings->bHints || !HUDWidget || !MyPawn || bDead || IsPaused() || IsDemoMode() || GetWorld()->GetTimeSeconds() < NextHintTime)
+	RegenerateShowcaseAmmo();
+	if (FCIRun::bShowcase || !Settings->bHints || !HUDWidget || !MyPawn || bDead || IsPaused() || IsDemoMode() || GetWorld()->GetTimeSeconds() < NextHintTime)
 	{
 		return;
 	}
@@ -1393,6 +1438,33 @@ void ACIPlayerController::UpdateHints()
 			return;
 		}
 	}
+}
+
+void ACIPlayerController::BuildNavigation()
+{
+	// The maps are saved by a commandlet, which cannot build their navigation mesh, and a running game only rebuilds the
+	// tiles around things that move: without this, enemies out of sight had no way round the walls of chapters 4-10.
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Nav || !TActorIterator<ACIArenaDirector>(GetWorld()))
+	{
+		return;
+	}
+	const double Start = FPlatformTime::Seconds();
+	// The gallery stairs have steps up to 40 cm high and 40 cm deep: characters climb 45, but the default mesh (35 cm
+	// climb, 19 cm cells) takes such steps for ledges and cut most galleries off from the floor.
+	for (ANavigationData* Data : Nav->NavDataSet)
+	{
+		if (ARecastNavMesh* Mesh = Cast<ARecastNavMesh>(Data))
+		{
+			for (uint8 i = 0; i < static_cast<uint8>(ENavigationDataResolution::MAX); ++i)
+			{
+				Mesh->SetAgentMaxStepHeight(static_cast<ENavigationDataResolution>(i), 45.0f);
+				Mesh->SetCellSize(static_cast<ENavigationDataResolution>(i), 10.0f);
+			}
+		}
+	}
+	Nav->Build();
+	UE_LOG(LogTemp, Display, TEXT("ColdInferno: navigation built in %.2f s"), FPlatformTime::Seconds() - Start);
 }
 
 void ACIPlayerController::LimitLightDistance()

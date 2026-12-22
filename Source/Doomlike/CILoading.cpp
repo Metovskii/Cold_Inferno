@@ -49,7 +49,7 @@ namespace
 		}
 		else if (!Level.Contains(TEXT("MainMenu")))
 		{
-			Title = CILoc::Tr(FCIRun::ChapterName(FMath::Max(1, FCIRun::Stats.Chapter)));
+			Title = CILoc::Tr(FCIRun::ChapterName(FCIRun::bShowcase ? 0 : FMath::Max(1, FCIRun::Stats.Chapter)));
 		}
 		const FString Tip = Title.IsEmpty() ? FString() : CILoc::Tr(GLoadingTips[FMath::RandRange(0, UE_ARRAY_COUNT(GLoadingTips) - 1)]);
 		if (UTexture2D* Tex = CIAssets::Texture(TEXT("UI"), TEXT("T_Logo")))

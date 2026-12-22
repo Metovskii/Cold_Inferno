@@ -46,7 +46,7 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 
 	const FText Title = FText::FromString(bVictory ? TEXT("ZAFER!") : TEXT("\u00D6LD\u00DCN"));
 	const FText Sub = FText::FromString(bVictory
-		? TEXT("K\u0131\u015F Kral\u0131 d\u00FC\u015Ft\u00FC. Kale senin.")
+		? bShowcase ? TEXT("Yans\u0131ma par\u00E7aland\u0131. As\u0131l Kral taht\u0131nda bekliyor.") : TEXT("K\u0131\u015F Kral\u0131 d\u00FC\u015Ft\u00FC. Kale senin.")
 		: TEXT("Buz cehennemi bir kurban daha ald\u0131..."));
 	AddCentered(MakeText(Title, 72, bVictory ? CIColors::Gold() : FLinearColor(0.95f, 0.15f, 0.15f)), 6.0f);
 	AddCentered(MakeText(Sub, 22, CIColors::Ice(), false), 26.0f);
@@ -68,7 +68,12 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 	}
 	AddCentered(MakeText(FText::Format(CILoc::T(TEXT("Zorluk  {0}")), UCIGameSettings::DifficultyName(Difficulty)), 24, CIColors::Cyan(), false), 18.0f);
 
-	if (bVictory)
+	if (bVictory && bShowcase)
+	{
+		AddCentered(MakeText(FText::FromString(TEXT("TAM OYUN")), 30, CIColors::Gold()), 4.0f);
+		AddCentered(MakeText(FText::FromString(TEXT("10 b\u00F6l\u00FCm  \u00B7  4 boss  \u00B7  sonsuz arena")), 22, CIColors::Ice(), false), 26.0f);
+	}
+	else if (bVictory)
 	{
 		// Three stars, each with what it was for.
 		UHorizontalBox* Stars = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());

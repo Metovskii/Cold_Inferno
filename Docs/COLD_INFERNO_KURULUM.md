@@ -299,9 +299,37 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 - **Yazı tipi:** Jersey 20 / Jersey 15 (OFL). Pixelify Sans kaldırıldı.
 - **Dekor:** 59 sprite Blender'dan iki kat çözünürlükte üretilir: `Tools/Blender/ci_decor.py`, ardından
   `ci_pixelize.py decor`.
-- **Testler:** `Tools/ci_game_tests.ps1` (Sonsuz Arena, kontrol noktası, müzik; yaklaşık bir dakika). Bütün ekranların
+- **Testler:** `Tools/ci_game_tests.ps1` (Sonsuz Arena, kontrol noktası, müzik, demo bölümü, düşman yolları; yaklaşık beş dakika). Bütün ekranların
   görüntüsü için oyunu `-CITour` ile aç, çıktı `Saved/Tour` klasörüne yazılır.
 - **Bilinen durum:** oyun açıkken laptop kapağı kapanıp uykuya geçilirse ekran kartı sürücüsü sıfırlanabilir ve oyun
   kapanır (12 ve 15 Aralık 2026 çökme kayıtları, Windows günlüğünde `nvlddmkm 153`).
 - **Performans (22 Aralık 2026, RTX 4060 Laptop, 1920x1080, editör derlemesi, bölüm başlangıcı):** medyan kare süresi
   Bölüm 4 12,6 ms, Bölüm 9 9,4 ms, Bölüm 10 7,3 ms. Zayıf donanımda ölçülmedi.
+
+## Demo bölümü — Buz Kıyameti
+
+- **Giriş:** ana menüde DEMO BÖLÜMÜ düğmesi ya da doğrudan `MAP_Demo` haritası. Kayıt yuvasına ve rekor tablosuna yazmaz.
+- **Başlangıç:** beş silah, üç yetenek, 200 can ve 200 zırh açık gelir. Yetenek bekleme süresi 12 saniyedir, cephane
+  kendiliğinden dolar.
+- **Akış:** Eşik (rune hedefi, buz kristalleri), Avlu (üç dalga), Mahzen (rune taşı, kırmızı anahtar), Katedral (üç dalga,
+  mavi anahtar), Uçurum (kırık köprü, portal), Taht (düşman sürüsü ve boss). Yedi düşman türü, dört arena ve dört gizli
+  alan vardır.
+- **Boss:** Kış Kralı'nın Yansıması. Canı kampanyadaki kralın yüzde 55'idir.
+- **Harita üretimi:** `Scripts/Unreal/cold_inferno_demo.py`; `cold_inferno_v10.py` içinden `maps 11` ile çalışır.
+- **Performans (22 Aralık 2026, RTX 4060 Laptop, 1920x1080, editör derlemesi, çatışma sırasında):** medyan 11,6 ms,
+  p95 13,8 ms, p99 15,0 ms.
+
+### Paket düzeltmesi
+
+22 Aralık 2026 tarihli ilk v1.0.0 paketinde yalnız `MAP_MainMenu`, `MAP_1` ve `MAP_Arena` vardı; Bölüm 4-10 açılmıyor,
+oyun ana menüye dönüyordu. Bütün haritalar artık `Config/DefaultGame.ini` içindeki `MapsToCook` listesinde. Yeni harita
+eklenince oraya da yazılmalı. Paketi sınamak için oyunu `-CITour -CITest=showcase` ile aç: Bölüm 4-10'u gezer
+(`5N_chapter.jpg`), demoyu sonuna kadar oynar (`41_demo_end.jpg`) ve kapanır (yaklaşık dört buçuk dakika). Resimler
+`%LOCALAPPDATA%/Doomlike/Saved/Tour` klasöründedir.
+
+### Düşman yolları düzeltmesi
+
+v1.0.0'da Bölüm 4-10 haritalarının yol ağı (navmesh) neredeyse boştu; düşmanlar oyuncuya yalnız düz gidebiliyor, duvarın
+çevresinden dolaşamıyordu. Yol ağı artık bölüm açılırken kurulur (editör derlemesinde 0,4-0,7 s). Bölüm 4, 5, 7, 8 ve 9'da
+bazı balkonların merdiveni hâlâ yol ağına bağlı değildir; oralara yalnız uçan ve uzaktan saldıran düşmanlar konur.
+Kampanya bu düzeltmeyle zorlaşmış olabilir, zorluk elle oynanarak denenmedi.

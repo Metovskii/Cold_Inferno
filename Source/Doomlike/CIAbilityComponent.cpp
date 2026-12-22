@@ -91,7 +91,7 @@ bool UCIAbilityComponent::TryUse(int32 Index)
 		Say(FText::FromString(CILoc::Printf(TEXT("%s haz\u0131r de\u011Fil  \u00B7  %d sn"), *AbilityName(Index).ToString(), FMath::CeilToInt(Remaining))));
 		return false;
 	}
-	ReadyAt[Index] = FPlatformTime::Seconds() + Cooldown;
+	ReadyAt[Index] = FPlatformTime::Seconds() + Cooldown * FCIRun::CooldownScale();
 	bWasReady[Index] = false;
 	FCIRun::OnAbilityUsed();
 	switch (Index)

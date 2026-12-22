@@ -192,6 +192,11 @@ void UCISaveSlot::SaveActive()
 
 const FCIMission& CIProgress::Mission(int32 Chapter, int32 Index)
 {
+	static const FCIMission Showcase[3] = { { ECIMission::AbilityKills, 25 }, { ECIMission::Crystals, 6 }, { ECIMission::Secrets, 0 } };
+	if (Chapter == 0)
+	{
+		return Showcase[FMath::Clamp(Index, 0, 2)];
+	}
 	return Missions[FMath::Clamp(Chapter, 1, UCISaveSlot::NumChapters) - 1][FMath::Clamp(Index, 0, 2)];
 }
 

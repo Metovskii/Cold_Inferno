@@ -44,6 +44,10 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	/** No snow while the camera is under a roof (levels that lead from the open into halls). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Snow")
+	bool bStopUnderRoof = false;
+
 	UPROPERTY(VisibleAnywhere, Category = "Snow")
 	TObjectPtr<UInstancedStaticMeshComponent> Flakes;
 

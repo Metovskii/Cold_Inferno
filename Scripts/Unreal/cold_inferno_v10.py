@@ -35,9 +35,10 @@ if HERE not in sys.path:
 import cold_inferno_maps as M  # noqa: E402  (guarded by __main__, importing builds nothing)
 import ci_geom as G  # noqa: E402
 import ci_v10_check as CHK  # noqa: E402
+import cold_inferno_demo as DEMO  # noqa: E402
 
 ROOT = M.ROOT
-EAL, ACT = M.EAL, M.ACT
+EAL, ACT, LES = M.EAL, M.ACT, M.LES
 PROJECT = M.PROJECT
 MESH_SRC = os.path.join(PROJECT, "SourceArt", "ColdInferno", "Meshes")
 KIT_DIR = f"{ROOT}/Meshes/Kit"
@@ -60,8 +61,11 @@ M.warn = lambda msg: flog("UYARI: " + msg)
 def load_map(name):
     path = f"{M.MAPS}/{name}"
     if not EAL.does_asset_exist(path):
-        flog(f"UYARI: {path} yok")
-        return False
+        if name != "MAP_Demo":
+            flog(f"UYARI: {path} yok")
+            return False
+        LES.new_level(path)
+        return True
     unreal.EditorLoadingAndSavingUtils.load_map(path)
     return True
 
@@ -509,6 +513,7 @@ FODDER = ("Kultist", "Kosucu", "Bombaci", "Golge", "Yarasa")
 # (unscaled x, y, floor z), away from the start. ACIArenaDirector does not wait for enemies that are still asleep.
 HAND_AMBUSHES = {
     "MAP_08_Sarnic": ((5650, -5650, 0), (5650, 5650, 0), (-5650, -5650, 0), (0, 5650, 0)),
+    "MAP_Demo": ((-10950, 0, 0), (6950, 0, 0), (11500, 0, 0)),
     "MAP_09_Katedral": ((4000, 2000, 0), (4000, -2000, 0), (6100, 1500, 240), (6100, -1500, 240)),
 }
 
@@ -705,7 +710,9 @@ def pace_directors():
 
 # v0.10.2: tighter again (was 1.1-1.25): less walking between fights, closer to the old maps' density
 MAPS10 = {4: (1.1, "snow", v10_map04), 5: (1.05, "snow", v10_map05), 6: (1.05, "snow", v10_map06), 7: (1.1, "crypt", v10_map07),
-          8: (1.05, "dark", v10_map08), 9: (1.1, "church", v10_map09), 10: (1.0, "ice", v10_map10)}
+          8: (1.05, "dark", v10_map08), 9: (1.1, "church", v10_map09), 10: (1.0, "ice", v10_map10),
+          11: (1.0, "snow", lambda k: None)}
+M.MAP_BUILDERS[11] = ("MAP_Demo", lambda k: DEMO.map_demo(k, sys.modules[__name__]))   # the demo chapter ("chapter 0")
 
 
 def build_maps(only=None):

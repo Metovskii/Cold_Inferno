@@ -97,6 +97,11 @@ public:
 	/** A wave is running: enemies alive or still to come. */
 	bool IsFighting() const { return bStarted && !bFinished && (Queue.Num() > 0 || Alive.Num() > 0); }
 
+	bool IsCleared() const { return bFinished; }
+
+	/** False when someone on foot at Point has no way to the player (a balcony whose stairs end at a wall). */
+	bool CanWalkFrom(const AActor* Point) const;
+
 	/** Checkpoint restart: this arena was already cleared, so it stays quiet and its doors and portal are open. */
 	void RestoreCleared();
 
