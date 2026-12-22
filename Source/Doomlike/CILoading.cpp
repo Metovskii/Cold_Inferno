@@ -20,10 +20,10 @@
 
 namespace
 {
-	FDelegateHandle Handle;
-	FSlateBrush Logo;
+	FDelegateHandle GPreLoadHandle;
+	FSlateBrush GLoadingLogo;
 
-	const TCHAR* Tips[] = {
+	const TCHAR* GLoadingTips[] = {
 		TEXT("Durma. Ko\u015Fan oyuncu, ate\u015F toplar\u0131n\u0131n hepsinden h\u0131zl\u0131d\u0131r."),
 		TEXT("Kafadan vuru\u015F iki kat hasar verir."),
 		TEXT("Donmu\u015F bir d\u00FC\u015Fman daha \u00E7ok hasar al\u0131r ve par\u00E7alan\u0131r."),
@@ -51,13 +51,13 @@ namespace
 		{
 			Title = CILoc::Tr(FCIRun::ChapterName(FMath::Max(1, FCIRun::Stats.Chapter)));
 		}
-		const FString Tip = Title.IsEmpty() ? FString() : CILoc::Tr(Tips[FMath::RandRange(0, UE_ARRAY_COUNT(Tips) - 1)]);
+		const FString Tip = Title.IsEmpty() ? FString() : CILoc::Tr(GLoadingTips[FMath::RandRange(0, UE_ARRAY_COUNT(GLoadingTips) - 1)]);
 		if (UTexture2D* Tex = CIAssets::Texture(TEXT("UI"), TEXT("T_Logo")))
 		{
 			Tex->AddToRoot();
-			Logo.SetResourceObject(Tex);
-			Logo.ImageSize = CIAssets::TexSize(Tex) * 2.0f;
-			Logo.DrawAs = ESlateBrushDrawType::Image;
+			GLoadingLogo.SetResourceObject(Tex);
+			GLoadingLogo.ImageSize = CIAssets::TexSize(Tex) * 2.0f;
+			GLoadingLogo.DrawAs = ESlateBrushDrawType::Image;
 		}
 		FLoadingScreenAttributes Screen;
 		Screen.bAutoCompleteWhenLoadingCompletes = true;
@@ -75,7 +75,7 @@ namespace
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 48.0f)
 					[
-						SNew(SImage).Image(&Logo)
+						SNew(SImage).Image(&GLoadingLogo)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 26.0f)
 					[
@@ -97,10 +97,10 @@ namespace
 
 void CILoading::Register()
 {
-	Handle = FCoreUObjectDelegates::PreLoadMap.AddStatic(&OnPreLoadMap);
+	GPreLoadHandle = FCoreUObjectDelegates::PreLoadMap.AddStatic(&OnPreLoadMap);
 }
 
 void CILoading::Unregister()
 {
-	FCoreUObjectDelegates::PreLoadMap.Remove(Handle);
+	FCoreUObjectDelegates::PreLoadMap.Remove(GPreLoadHandle);
 }

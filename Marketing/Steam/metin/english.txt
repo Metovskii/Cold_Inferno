@@ -29,9 +29,11 @@ Fight through a frozen castle town, icy ramparts, bone catacombs, a black water 
 <<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
 [h2]Finishing is only the start[/h2]
 [list]
+[*][b]Endless Arena[/b]: waves without end, a boss every fifth wave, one record to beat per difficulty
 [*]30 star goals: beat the clock, take no deaths, find every secret
 [*]20 in-game achievements
 [*]Hidden areas in the walls of the castle
 [*]Three difficulties, from Easy to Nightmare, where enemies are faster and hit harder
-[*]Rebindable keys, mouse and keyboard or gamepad
+[*]Checkpoints after every arena
+[*]Rebindable keys, mouse and keyboard or gamepad; screen shake, damage flash and weapon sway can be turned down
 [/list]

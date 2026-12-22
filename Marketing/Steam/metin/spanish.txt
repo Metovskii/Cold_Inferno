@@ -29,9 +29,11 @@ Necesitarás los tres. Las balas no atraviesan el escudo del Rey del Invierno.
 <<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
 [h2]Terminarlo es solo el principio[/h2]
 [list]
+[*][b]Arena sin fin[/b]: oleadas sin final, un jefe cada cinco y un récord por dificultad
 [*]30 objetivos con estrella: gana al reloj, no mueras, encuentra cada secreto
 [*]20 logros dentro del juego
 [*]Zonas ocultas en los muros del castillo
 [*]Tres dificultades, de Fácil a Pesadilla, donde los enemigos son más rápidos y pegan más fuerte
-[*]Teclas configurables, ratón y teclado o mando
+[*]Puntos de control tras cada arena
+[*]Teclas configurables, ratón y teclado o mando; el temblor, el destello de daño y el balanceo del arma se pueden reducir
 [/list]

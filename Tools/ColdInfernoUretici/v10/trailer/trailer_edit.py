@@ -42,6 +42,7 @@ lines = [l.split() for l in open(os.path.join(DEMO, "scenes.txt")).read().split(
 for (a, name), (b, _) in zip(lines, lines[1:]):
     scenes[name.split("_", 1)[1]] = (int(a), int(b))
 cursor = {k: 0 for k in scenes}
+cursor.update(Kolos=76, Meydan=118)   # these scenes open on a wall and on an empty square
 
 _cache = {}
 def load(i):
@@ -120,8 +121,8 @@ while t < climax - 0.01:
     i += 1
 
 # climax: slow motion, the two bosses
-clip(climax, climax + B, "Kolos", 0.4)
-clip(climax + B, gap, "Taht", 0.35)
+clip(climax, climax + B, "Kolos", 0.4, offset=180)
+clip(climax + B, gap, "Taht", 0.35, offset=180)
 black(gap, final)
 edit.append((final, TOTAL, "logo", {}))
 
@@ -245,7 +246,7 @@ for n in (ONLY or range(nframes)):
         frame = cv2.warpAffine(logo, M, (W, H))
         frame *= min(1.0, lt * 3)
         if lt > 1.4 and "LOGO" not in os.environ:   # the Steam cut (own end card) must stay true after release
-            composite(frame, text_layer("COMING SOON", 70, "fire"), 1.0, min(1.0, (lt - 1.4) * 2), cy=0.14)
+            composite(frame, text_layer("COMING SOON", 70, "fire"), 1.0, min(1.0, (lt - 1.4) * 2), cy=0.715)
     near = [t - h for h in hits if 0 <= t - h < 0.5]
     if near:
         e = math.exp(-near[0] * 9)

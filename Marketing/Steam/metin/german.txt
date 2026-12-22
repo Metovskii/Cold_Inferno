@@ -29,9 +29,11 @@ Kämpfe dich durch eine gefrorene Burgstadt, vereiste Wälle, Knochenkatakomben,
 <<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
 [h2]Durchspielen ist erst der Anfang[/h2]
 [list]
+[*][b]Endlose Arena[/b]: Wellen ohne Ende, jede fünfte mit Boss, ein Rekord pro Schwierigkeitsgrad
 [*]30 Sternziele: schlag die Uhr, stirb kein einziges Mal, finde jedes Geheimnis
 [*]20 Erfolge im Spiel
 [*]Verborgene Bereiche in den Mauern der Burg
 [*]Drei Schwierigkeitsgrade von Leicht bis Albtraum, wo Gegner schneller sind und härter zuschlagen
-[*]Frei belegbare Tasten, Maus und Tastatur oder Gamepad
+[*]Kontrollpunkte nach jeder Arena
+[*]Frei belegbare Tasten, Maus und Tastatur oder Gamepad; Bildschirmwackeln, Schadensblitz und Waffenschwanken lassen sich verringern
 [/list]

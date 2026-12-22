@@ -25,7 +25,7 @@ SIZES = {
     "ColdInferno_Capsule_616x353.png": (616, 353, "wide", 0.5, 0.42, 1.0, (0.82, 0.24, 1)),
     "ColdInferno_Header_460x215.png": (460, 215, "wide", 0.5, 0.40, 1.0, (0.80, 0.27, 1)),
     "ColdInferno_Cover_630x500.png": (630, 500, "wide", 0.5, 0.45, 1.0, (0.85, 0.15, 1)),
-    "ColdInferno_Vertical_600x900.png": (600, 900, "tall", 0.5, 0.50, 1.0, (0.14, 0.10, 2)),
+    "ColdInferno_Vertical_600x900.png": (600, 900, "tall", 0.5, 0.50, 1.0, (0.82, 0.10, 2)),
 }
 
 

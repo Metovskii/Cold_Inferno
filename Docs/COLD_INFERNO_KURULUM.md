@@ -285,3 +285,23 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 - `-CIDemo` trailer kaydedici (`Source/Doomlike/CIDemo.cpp`, `Tools/record_trailer.bat`), kurgu ve müzik:
   `Tools/ColdInfernoUretici/v10/trailer/`. yeni kapak `Marketing/ColdInferno_Cover_1920x1080.png` (eski piksel kapaklar `Marketing/PixelArt/`).
 - Not: bu sürüm laptop bağlantısı koptuğu için derlenmeden push'landı; ilk iş editörü derleyip hataları düzeltmek.
+
+## v1.0.0 — Sonsuz Arena, kontrol noktaları, katmanlı müzik
+
+- **Sonsuz Arena:** ana menüden girilir. Dalgalar bitmez, her beşinci dalga boss dalgasıdır, rekor her zorluk için
+  ayrı tutulur.
+- **Kontrol noktası:** temizlenen her arenadan sonra alınır; ölünce bölüm başına değil oraya dönülür.
+- **Müzik:** aynı tempoda üç katman (keşif, çatışma, boss) duruma göre birbirine geçer. Müzik ayarından kısılır.
+  Üretici: `Tools/ColdInfernoUretici/v10/combat_music.py`.
+- **Ayarlar → OYNANIŞ:** ekran sarsıntısı, silah sallanması, hasar parlaması, gamepad hassasiyeti, ters Y, nişangâh,
+  ipuçları.
+- **Diğer:** yükleme ekranı, emeği geçenler ekranı, pencere odağı kaybolunca duraklama, ilk açılışta sistem dili.
+- **Yazı tipi:** Jersey 20 / Jersey 15 (OFL). Pixelify Sans kaldırıldı.
+- **Dekor:** 59 sprite Blender'dan iki kat çözünürlükte üretilir: `Tools/Blender/ci_decor.py`, ardından
+  `ci_pixelize.py decor`.
+- **Testler:** `Tools/ci_game_tests.ps1` (Sonsuz Arena, kontrol noktası, müzik; yaklaşık bir dakika). Bütün ekranların
+  görüntüsü için oyunu `-CITour` ile aç, çıktı `Saved/Tour` klasörüne yazılır.
+- **Bilinen durum:** oyun açıkken laptop kapağı kapanıp uykuya geçilirse ekran kartı sürücüsü sıfırlanabilir ve oyun
+  kapanır (12 ve 15 Aralık 2026 çökme kayıtları, Windows günlüğünde `nvlddmkm 153`).
+- **Performans (22 Aralık 2026, RTX 4060 Laptop, 1920x1080, editör derlemesi, bölüm başlangıcı):** medyan kare süresi
+  Bölüm 4 12,6 ms, Bölüm 9 9,4 ms, Bölüm 10 7,3 ms. Zayıf donanımda ölçülmedi.

@@ -17,10 +17,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "..", "Marketing", "Steam"))
 DEMO, TRAILER = sys.argv[1], sys.argv[2]
 FF = [imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y"]
-SHOTS = [("buzlu_cukur", 154), ("kis_krali", 3180), ("bombaci", 1395), ("golge_katedrali", 2515), ("kale_sehri", 392), ("buz_novasi", 2795),
-         ("buz_meteoru", 1622), ("kemik_mahzenleri", 1905), ("kale_sehri_2", 500), ("taht", 3228)]
-CLIPS = {"arena": [(120, 250)], "weapons": [(140, 178), (376, 428), (2752, 2790), (1890, 1932)],
-         "powers": [(2780, 2822), (2178, 2212), (1600, 1648)], "bosses": [(2700, 2742), (2476, 2522), (1575, 1612), (3174, 3203), (3212, 3243)]}
+SHOTS = [("buzlu_cukur", 188), ("kis_krali", 3172), ("bombaci", 1352), ("golge_katedrali", 2610), ("kale_sehri", 400), ("buz_novasi", 2792),
+         ("buz_meteoru", 3124), ("kemik_mahzenleri", 1856), ("kale_sehri_2", 376), ("taht", 3232)]
+CLIPS = {"arena": [(180, 283)], "weapons": [(224, 262), (376, 428), (2816, 2854), (1826, 1868)],
+         "powers": [(2786, 2828), (2184, 2216), (3098, 3146)], "bosses": [(2690, 2732), (2590, 2614), (1636, 1680), (3160, 3190), (3214, 3242)]}
 
 
 def path(i):

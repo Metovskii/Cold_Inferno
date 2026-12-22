@@ -43,11 +43,13 @@ Fight through a frozen castle town, icy ramparts, bone catacombs, a black water 
 @bosses
 [h2]Finishing is only the start[/h2]
 [list]
+[*][b]Endless Arena[/b]: waves without end, a boss every fifth wave, one record to beat per difficulty
 [*]30 star goals: beat the clock, take no deaths, find every secret
 [*]20 in-game achievements
 [*]Hidden areas in the walls of the castle
 [*]Three difficulties, from Easy to Nightmare, where enemies are faster and hit harder
-[*]Rebindable keys, mouse and keyboard or gamepad
+[*]Checkpoints after every arena
+[*]Rebindable keys, mouse and keyboard or gamepad; screen shake, damage flash and weapon sway can be turned down
 [/list]"""),
     "turkish": dict(label="Türkçe", about="Bu Oyun Hakkında", req="Sistem Gereksinimleri",
         short="Buz tutmuş bir krallıkta geçen hızlı ve sert bir retro FPS. Beş silahla 10 gotik bölümü aş, sürüyü dondurup paramparça et, devirdiğin bosslardan yeni güçler kopar ve hepsiyle Kış Kralı'nın kalkanını kır.",
@@ -78,11 +80,13 @@ Donmuş kale şehrini, buzlu surları, kemik mahzenlerini, kara su sarnıcını 
 @bosses
 [h2]Bitirmek yetmez[/h2]
 [list]
+[*][b]Sonsuz Arena[/b]: bitmeyen dalgalar, her beşincide bir boss, her zorluk için ayrı rekor
 [*]30 yıldız görevi: süreyi yen, hiç ölme, her sırrı bul
 [*]20 oyun içi başarım
 [*]Kalenin duvarlarında gizli alanlar
 [*]Kolay'dan Kabus'a üç zorluk. Kabus'ta düşmanlar daha hızlı ve daha sert
-[*]Değiştirilebilir tuşlar, klavye ve fare ya da gamepad
+[*]Her arenadan sonra kontrol noktası
+[*]Değiştirilebilir tuşlar, klavye ve fare ya da gamepad; ekran sarsıntısı, hasar parlaması ve silah sallanması kısılabilir
 [/list]"""),
     "spanish": dict(label="Español", about="Acerca de este juego", req="Requisitos del sistema",
         short="Un shooter retro rápido y brutal en un reino congelado. Asalta 10 capítulos góticos con cinco armas, congela a la horda y hazla añicos, arranca nuevos poderes a los jefes caídos y rompe con ellos el escudo del Rey del Invierno.",
@@ -113,11 +117,13 @@ Necesitarás los tres. Las balas no atraviesan el escudo del Rey del Invierno.
 @bosses
 [h2]Terminarlo es solo el principio[/h2]
 [list]
+[*][b]Arena sin fin[/b]: oleadas sin final, un jefe cada cinco y un récord por dificultad
 [*]30 objetivos con estrella: gana al reloj, no mueras, encuentra cada secreto
 [*]20 logros dentro del juego
 [*]Zonas ocultas en los muros del castillo
 [*]Tres dificultades, de Fácil a Pesadilla, donde los enemigos son más rápidos y pegan más fuerte
-[*]Teclas configurables, ratón y teclado o mando
+[*]Puntos de control tras cada arena
+[*]Teclas configurables, ratón y teclado o mando; el temblor, el destello de daño y el balanceo del arma se pueden reducir
 [/list]"""),
     "german": dict(label="Deutsch", about="Über dieses Spiel", req="Systemanforderungen",
         short="Ein schneller, brutaler Retro-Shooter in einem zu Eis erstarrten Königreich. Stürme 10 gotische Kapitel mit fünf Waffen, friere die Horde ein und zerschmettere sie, entreiße Bossen ihre Kräfte und brich damit den Schild des Winterkönigs.",
@@ -148,11 +154,13 @@ Kämpfe dich durch eine gefrorene Burgstadt, vereiste Wälle, Knochenkatakomben,
 @bosses
 [h2]Durchspielen ist erst der Anfang[/h2]
 [list]
+[*][b]Endlose Arena[/b]: Wellen ohne Ende, jede fünfte mit Boss, ein Rekord pro Schwierigkeitsgrad
 [*]30 Sternziele: schlag die Uhr, stirb kein einziges Mal, finde jedes Geheimnis
 [*]20 Erfolge im Spiel
 [*]Verborgene Bereiche in den Mauern der Burg
 [*]Drei Schwierigkeitsgrade von Leicht bis Albtraum, wo Gegner schneller sind und härter zuschlagen
-[*]Frei belegbare Tasten, Maus und Tastatur oder Gamepad
+[*]Kontrollpunkte nach jeder Arena
+[*]Frei belegbare Tasten, Maus und Tastatur oder Gamepad; Bildschirmwackeln, Schadensblitz und Waffenschwanken lassen sich verringern
 [/list]"""),
 }
 TAGS = ["Boomer Shooter", "FPS", "Retro", "Fast-Paced", "Gothic", "Dark Fantasy", "Action", "Shooter", "Pixel Graphics", "Gore", "Demons",

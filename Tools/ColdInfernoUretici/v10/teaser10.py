@@ -1,11 +1,14 @@
 """Cold Inferno teaser: key art + in-game shots with slow push-in, title cards, menu music. 1920x1080 30fps."""
-import os, subprocess, sys, glob
+import os, subprocess, sys
+import imageio_ffmpeg
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-ROOT = "/home/claude/ci_push"
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 MK = ROOT + "/Marketing"
 FONT = ROOT + "/Tools/ColdInfernoUretici/v10/fonts/Anton-Regular.ttf"
 OUT = sys.argv[1] if len(sys.argv) > 1 else MK + "/ColdInferno_Teaser.mp4"
-shots = sys.argv[2:] if len(sys.argv) > 2 else sorted(glob.glob(MK + "/Screenshots/*.png"))[1:7]
+shots = sys.argv[2:] if len(sys.argv) > 2 else [MK + s for s in (  # one per caption below
+    "/Screenshots/CI_01_Arena_Plazma.png", "/Screenshots/CI_02_Sehir_Makineli.png", "/Screenshots/CI_07_Golge_Katedrali.png",
+    "/Steam/ekran_goruntuleri/10_taht.jpg", "/Steam/ekran_goruntuleri/03_bombaci.jpg", "/Screenshots/CI_08_Taht_Kis_Krali.png")]
 W, H = 1920, 1080
 os.makedirs("frames", exist_ok=True)
 
@@ -38,8 +41,8 @@ def caption(im, text):
     return im
 
 segs = []  # (image, seconds, zoom_from, zoom_to)
-key = Image.open(MK + "/ColdInferno_KeyArt_NoLogo_1920x1080.png")
-logo = Image.open(MK + "/ColdInferno_KeyArt_1920x1080.png")
+key = Image.open(MK + "/ColdInferno_Cover_NoLogo_1920x1080.png")
+logo = Image.open(MK + "/ColdInferno_Cover_1920x1080.png")
 segs.append((card("BUZ CEHENNEMİ UYANDI", "AN INFERNO OF ICE HAS AWOKEN"), 2.5, 1.0, 1.0))
 segs.append((key, 3.5, 1.0, 1.12))
 caps = ["ALAN HASARLI PLAZMA", "BEŞ SİLAH", "ON BÖLÜM", "DÖRT BOSS", "DEV DÜŞMANLAR", "KIŞ KRALI SENİ BEKLİYOR"]
@@ -64,7 +67,7 @@ for im, sec, z0, z1 in segs:
         fr.save(f"frames/f{n:05d}.jpg", quality=92)
         n += 1
 music = ROOT + "/SourceArt/ColdInferno/Audio/S_Music_Menu.wav"
-subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", "frames/f%05d.jpg", "-i", music,
+subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", "frames/f%05d.jpg", "-i", music,
                 "-filter_complex", f"[1:a]atrim=0:{total:.2f},afade=t=in:d=1.5,afade=t=out:st={total-2.5:.2f}:d=2.5[a]",
                 "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "160k", "-shortest", OUT], check=True)

@@ -98,6 +98,19 @@ hızlıydı (yana kaçarak sıyrılmak mümkün değildi), dalga araları 6–8 
   düşmanları ve yardımcılar uykuda doğuyor, oyuncuyu görmeden (4000 cm) saldırmıyordu. Artık `WakeUp()` çağrılıyor.
   Dalgalar bu yüzden eskisinden daha saldırgan; zorluk hissi oynanarak denenmeli.
 
+## Bölüm 6 — v1.0.0 (22 Aralık 2026)
+
+**Yapılan:** Sonsuz Arena, kontrol noktaları, katmanlı müzik, OYNANIŞ ayarları, yükleme ekranı, yeni yazı tipi, yeni
+karakter, silah ve dekor görselleri. Ayrıntı: `COLD_INFERNO_KURULUM.md` v1.0.0 bölümü.
+
+**Tuzaklar:**
+- `Scripts/Unreal/cold_inferno_arena.py` modül olarak içe aktarılınca bütün kurulumu çalıştırıyordu; artık `__main__`
+  koruması var.
+- Yazı tipi içe aktarımı commandlet'te çöker (Slate yok). Tam editörle çalıştır: `-ExecutePythonScript=... -nullrhi`.
+- Shipping derlemesi dosyaları birleştirir (unity build). Genel değişken adları dosyalar arasında çakışırsa paket düşer.
+- `PlayerTick` duraklatmada çalışmaz; duraklatmada da işlemesi gereken kod `TickActor` içinde.
+- Blender GPU render'ı sürerken iki oyun kaydı birden açma: ekran kartı zaman aşımına düşer, kayıt kilitlenir.
+
 ---
 
 ## Çalışma notları (tekrar eden tuzaklar)

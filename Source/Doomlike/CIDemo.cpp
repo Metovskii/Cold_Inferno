@@ -259,6 +259,17 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 	const FRotator Flat(0.0f, Now.Yaw, 0.0f);
 	Walker->AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y), 0.6f * FMath::Sin(DemoTime * 0.8f));
 	Walker->AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::X), 0.35f * FMath::Sin(DemoTime * 0.5f));
+	// keep off the walls: a camera pressed against stone films nothing
+	for (int32 Turn = 0; Turn < 8; ++Turn)
+	{
+		const FVector Way = FRotator(0.0f, Flat.Yaw + Turn * 45.0f, 0.0f).Vector();
+		const FVector From = Walker->GetActorLocation();
+		FHitResult Wall;
+		if (GetWorld()->LineTraceSingleByObjectType(Wall, From, From + Way * 450.0f, FCollisionObjectQueryParams(ECC_WorldStatic)))
+		{
+			Walker->AddMovementInput(-Way, 1.0f - Wall.Distance / 450.0f);
+		}
+	}
 
 	const float AimError = Current ? FMath::Abs(FRotator::NormalizeAxis(Want.Yaw - Now.Yaw)) : 180.0f;
 	const bool bFire = T > -0.5f && Current && AimError < 8.0f;

@@ -29,9 +29,11 @@ Donmuş kale şehrini, buzlu surları, kemik mahzenlerini, kara su sarnıcını 
 <<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
 [h2]Bitirmek yetmez[/h2]
 [list]
+[*][b]Sonsuz Arena[/b]: bitmeyen dalgalar, her beşincide bir boss, her zorluk için ayrı rekor
 [*]30 yıldız görevi: süreyi yen, hiç ölme, her sırrı bul
 [*]20 oyun içi başarım
 [*]Kalenin duvarlarında gizli alanlar
 [*]Kolay'dan Kabus'a üç zorluk. Kabus'ta düşmanlar daha hızlı ve daha sert
-[*]Değiştirilebilir tuşlar, klavye ve fare ya da gamepad
+[*]Her arenadan sonra kontrol noktası
+[*]Değiştirilebilir tuşlar, klavye ve fare ya da gamepad; ekran sarsıntısı, hasar parlaması ve silah sallanması kısılabilir
 [/list]
