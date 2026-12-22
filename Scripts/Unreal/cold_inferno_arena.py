@@ -996,4 +996,5 @@ def main():
     log("Arena kurulumu tamamlandi")
 
 
-main()
+if __name__ == "__main__":
+    main()

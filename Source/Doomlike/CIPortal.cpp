@@ -194,6 +194,7 @@ void ACIPortal::TeleportPlayer(APawn* Pawn, bool bFromCheckpoint)
 	}
 	if (!bFromCheckpoint)
 	{
+		FCIRun::Checkpoint.bValid = false;   // this portal is the newer place to come back to
 		CheckpointLevel = UGameplayStatics::GetCurrentLevelName(this, true);
 		CheckpointPortal = GetFName();
 		SavedOwned.Reset();

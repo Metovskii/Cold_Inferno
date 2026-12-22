@@ -39,6 +39,11 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "TimerManager.h"
+#include "CIBoss.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundBase.h"
 
 ACIPlayerController::ACIPlayerController()
 {
@@ -94,6 +99,12 @@ void ACIPlayerController::BeginPlay()
 			FCIRun::LevelEntry.Level = Level;
 		}
 		const bool bRestore = bArrived || (bDeathReload && FCIRun::LevelEntry.bValid && FCIRun::LevelEntry.Level == Level);
+		const FCIRun::FCheckpoint& Point = FCIRun::Checkpoint;
+		const bool bRestoreCheckpoint = bDeathReload && Point.bValid && Point.Level == Level && Point.Chapter == FCIRun::Stats.Chapter;
+		if (!bDeathReload)
+		{
+			FCIRun::Checkpoint.bValid = false;
+		}
 		FCIRun::bTransition = false;
 		bDeathReload = false;
 		if (bRestore)
@@ -101,6 +112,12 @@ void ACIPlayerController::BeginPlay()
 			// The pawn gets its weapon and health components on possess; give them the carried state right after.
 			FTimerHandle Handle;
 			GetWorldTimerManager().SetTimer(Handle, this, &ACIPlayerController::ApplyCarriedState, 0.15f, false);
+		}
+		if (bRestoreCheckpoint)
+		{
+			// After the portals (0.2 s) have put the player back on their side of the map.
+			FTimerHandle Handle;
+			GetWorldTimerManager().SetTimer(Handle, this, &ACIPlayerController::RestoreCheckpoint, 0.45f, false);
 		}
 	}
 	if (!IsLocalPlayerController())
@@ -296,6 +313,24 @@ void ACIPlayerController::OnActorSpawned(AActor* Actor)
 	AttachEnemyAudio(Actor);
 }
 
+void ACIPlayerController::TickActor(float DeltaTime, ELevelTick TickType, FActorTickFunction& ThisTickFunction)
+{
+	Super::TickActor(DeltaTime, TickType, ThisTickFunction);
+	// PlayerTick does not run while the game is paused; these do.
+	if (IsLocalPlayerController() && HasActorBegunPlay())
+	{
+		UpdateMusic(FMath::Min(float(FApp::GetDeltaTime()), 0.1f));
+		if (IsTour())
+		{
+			TickTour();
+		}
+		else if (!SelfTest().IsEmpty())
+		{
+			TickSelfTest();
+		}
+	}
+}
+
 void ACIPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
@@ -303,6 +338,11 @@ void ACIPlayerController::PlayerTick(float DeltaTime)
 	{
 		TickDemo(DeltaTime);
 	}
+	else if (!IsTour() && SelfTest().IsEmpty() && !FApp::HasFocus() && !FApp::IsBenchmarking() && !IsPaused() && !bDead && GetPawn() && !FParse::Param(FCommandLine::Get(), TEXT("CINoFocusPause")))
+	{
+		TogglePauseMenu();   // the player switched to another window: do not let the horde win meanwhile
+	}
+	UpdateHints();
 
 	// Camera shake: a decaying random wobble added on top of the view (aim is not affected).
 	if (APawn* MyPawn = GetPawn())
@@ -313,7 +353,7 @@ void ACIPlayerController::PlayerTick(float DeltaTime)
 			if (ShakeAmount > 0.01f)
 			{
 				ShakeTime += DeltaTime;
-				const float A = ShakeAmount;
+				const float A = ShakeAmount * UCIGameSettings::Get()->ShakeScale;
 				const FRotator Wobble(FMath::Sin(ShakeTime * 61.0f) * 1.6f * A, FMath::Sin(ShakeTime * 47.0f + 1.3f) * 1.2f * A, FMath::Sin(ShakeTime * 53.0f + 2.1f) * 0.8f * A);
 				const FVector Offset(0.0f, FMath::Sin(ShakeTime * 71.0f) * 2.0f * A, FMath::Sin(ShakeTime * 67.0f + 0.7f) * 2.5f * A);
 				Camera->AddAdditiveOffset(FTransform(Wobble, Offset), 0.0f);
@@ -650,7 +690,17 @@ void ACIPlayerController::OnInteract()
 
 void ACIPlayerController::UpdateRotation(float DeltaTime)
 {
-	RotationInput *= UCIGameSettings::Get()->MouseSensitivity;
+	const UCIGameSettings* Settings = UCIGameSettings::Get();
+	RotationInput *= Settings->MouseSensitivity;
+	// The stick is read here and not through an axis mapping: degrees per second, whatever the frame rate, with a
+	// curve that keeps small movements precise.
+	if (!bDead && !IsPaused())
+	{
+		auto Curve = [](float V) { return FMath::Abs(V) < 0.12f ? 0.0f : FMath::Sign(V) * FMath::Pow((FMath::Abs(V) - 0.12f) / 0.88f, 1.7f); };
+		const float Turn = 230.0f * Settings->GamepadSensitivity * DeltaTime;
+		RotationInput.Yaw += Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightX)) * Turn;
+		RotationInput.Pitch += Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightY)) * Turn * 0.7f * (Settings->bInvertY ? -1.0f : 1.0f);
+	}
 	Super::UpdateRotation(DeltaTime);
 }
 
@@ -713,8 +763,8 @@ void ACIPlayerController::MapKeys()
 		};
 		Rebind(TEXT("VerticalMovement"), TArray<FAxisKey>{ { Settings->GetKey(0), 1.0f }, { Settings->GetKey(1), -1.0f }, { EKeys::Gamepad_LeftY, 1.0f } });
 		Rebind(TEXT("HorizontalMovement"), TArray<FAxisKey>{ { Settings->GetKey(2), -1.0f }, { Settings->GetKey(3), 1.0f }, { EKeys::Gamepad_LeftX, 1.0f } });
-		Rebind(TEXT("MouseLookHorizontal"), TArray<FAxisKey>{ { EKeys::MouseX, 1.0f }, { EKeys::Gamepad_RightX, 4.0f } });
-		Rebind(TEXT("MouseLookVertical"), TArray<FAxisKey>{ { EKeys::MouseY, -1.0f }, { EKeys::Gamepad_RightY, -4.0f } });
+		Rebind(TEXT("MouseLookHorizontal"), TArray<FAxisKey>{ { EKeys::MouseX, 1.0f } });
+		Rebind(TEXT("MouseLookVertical"), TArray<FAxisKey>{ { EKeys::MouseY, Settings->bInvertY ? 1.0f : -1.0f } });
 		Input->ForceRebuildKeymaps();
 		if (PlayerInput)
 		{
@@ -962,10 +1012,15 @@ void ACIPlayerController::OnPlayerDied()
 
 void ACIPlayerController::RestartAfterDeath()
 {
+	SetPause(false);
+	if (FCIRun::bEndless)
+	{
+		FCIRun::StartEndless(this);
+		return;
+	}
 	++RunDeaths;
 	FCIRun::OnPlayerDeath();
 	bDeathReload = true;
-	SetPause(false);
 	ACIPortal::MarkDeathRestart();
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }
@@ -1140,6 +1195,16 @@ void ACIPlayerController::ShowEndScreen(bool bVictory)
 	EndScreen->Secrets = FoundSecrets.Num();
 	EndScreen->SecretsTotal = SecretsTotal;
 	EndScreen->Difficulty = UCIGameSettings::Get()->Difficulty;
+	if (FCIRun::bEndless)
+	{
+		EndScreen->EndlessWave = FMath::Max(1, FCIRun::EndlessWave);
+		EndScreen->bEndlessRecord = !IsTour() && UCIGameSettings::Get()->SubmitEndless(EndScreen->EndlessWave, RunKills);
+		EndScreen->bCheckpoint = false;
+	}
+	else
+	{
+		EndScreen->bCheckpoint = FCIRun::Checkpoint.bValid && FCIRun::Checkpoint.Chapter == FCIRun::Stats.Chapter;
+	}
 	if (bVictory)
 	{
 		// Stars: all secrets, no deaths, under 20 minutes.
@@ -1168,6 +1233,166 @@ void ACIPlayerController::ShowEndScreen(bool bVictory)
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(Mode);
 	SetShowMouseCursor(true);
+}
+
+bool ACIPlayerController::TakeCheckpoint(ACIArenaDirector* Cleared)
+{
+	APawn* MyPawn = GetPawn();
+	if (FCIRun::bEndless || bDead || !MyPawn || !Cleared)
+	{
+		return false;
+	}
+	FCIRun::FCheckpoint& Point = FCIRun::Checkpoint;
+	const FString Level = FCIRun::LevelName(this);
+	if (!Point.bValid || Point.Level != Level || Point.Chapter != FCIRun::Stats.Chapter)
+	{
+		Point = FCIRun::FCheckpoint();
+	}
+	Point.Level = Level;
+	Point.Chapter = FCIRun::Stats.Chapter;
+	Point.Cleared.Add(Cleared->GetFName());
+	Point.Kit.Capture(MyPawn);
+	Point.Kit.Health = FMath::Max(Point.Kit.Health, 60.0f);   // no way back into a fight that is already lost
+	Point.Where = bHasSafeSpot ? LastSafeSpot : MyPawn->GetActorLocation();
+	Point.Yaw = GetControlRotation().Yaw;
+	Point.bRedKey = bRedKey;
+	Point.bBlueKey = bBlueKey;
+	Point.bValid = Point.Kit.bValid;
+	return Point.bValid;
+}
+
+void ACIPlayerController::RestoreCheckpoint()
+{
+	APawn* MyPawn = GetPawn();
+	if (!MyPawn || !MyPawn->FindComponentByClass<UCIWeaponComponent>())
+	{
+		FTimerHandle Handle;
+		GetWorldTimerManager().SetTimer(Handle, this, &ACIPlayerController::RestoreCheckpoint, 0.15f, false);
+		return;
+	}
+	const FCIRun::FCheckpoint& Point = FCIRun::Checkpoint;
+	for (TActorIterator<ACIArenaDirector> It(GetWorld()); It; ++It)
+	{
+		if (Point.Cleared.Contains(It->GetFName()))
+		{
+			It->RestoreCleared();
+		}
+	}
+	Point.Kit.Apply(MyPawn);
+	bRedKey = Point.bRedKey;
+	bBlueKey = Point.bBlueKey;
+	bHasSafeSpot = false;
+	MyPawn->TeleportTo(Point.Where + FVector(0.0f, 0.0f, 10.0f), FRotator(0.0f, Point.Yaw, 0.0f), false, true);
+	SetControlRotation(FRotator(0.0f, Point.Yaw, 0.0f));
+	ShowMessage(FText::FromString(TEXT("Kontrol noktas\u0131ndan devam")));
+}
+
+void ACIPlayerController::UpdateMusic(float DeltaTime)
+{
+	if (!IsLocalPlayerController() || IsDemoMode())
+	{
+		return;
+	}
+	if (Stems.Num() == 0)
+	{
+		// All three start together and keep running in step; only their volumes change.
+		for (const TCHAR* Name : { TEXT("S_Music_Explore"), TEXT("S_Music_Combat"), TEXT("S_Music_Boss") })
+		{
+			UAudioComponent* Stem = nullptr;
+			if (USoundBase* Sound = CIAssets::Sound(Name))
+			{
+				Sound->VirtualizationMode = EVirtualizationMode::PlayWhenSilent;
+				Stem = UGameplayStatics::CreateSound2D(this, Sound, 1.0f, 1.0f, 0.0f, nullptr, false, false);
+			}
+			if (Stem)
+			{
+				Stem->bIsUISound = true;   // goes on, softer, behind the pause menu
+				Stem->SetVolumeMultiplier(0.0f);
+				Stem->Play();
+			}
+			Stems.Add(Stem);
+		}
+	}
+	NextMoodCheck -= DeltaTime;
+	if (NextMoodCheck <= 0.0f)
+	{
+		NextMoodCheck = 0.4f;
+		int32 Mood = 0;
+		if (ACIBoss::GetActive())
+		{
+			Mood = 2;
+		}
+		else
+		{
+			for (TActorIterator<ACIArenaDirector> It(GetWorld()); It && Mood == 0; ++It)
+			{
+				Mood = It->IsFighting() ? 1 : 0;
+			}
+			const APawn* MyPawn = GetPawn();
+			for (TActorIterator<ACIEnemy> It(GetWorld()); It && Mood == 0 && MyPawn; ++It)
+			{
+				Mood = !It->IsDead() && It->IsAwake() && FVector::Dist(It->GetActorLocation(), MyPawn->GetActorLocation()) < 3500.0f ? 1 : 0;
+			}
+		}
+		MusicMood = (ReviewWidget && ReviewWidget->IsInViewport()) ? -1 : bDead ? 0 : Mood;
+	}
+	static const float Level[3] = { 1.1f, 0.62f, 0.62f };
+	const UCIGameSettings* Settings = UCIGameSettings::Get();
+	const float Master = Settings->MasterVolume * Settings->MusicVolume * (IsPaused() ? 0.45f : 1.0f);
+	for (int32 i = 0; i < Stems.Num(); ++i)
+	{
+		// Into a fight quickly, out of it slowly.
+		const float Want = i == MusicMood ? Level[i] : 0.0f;
+		StemVolume[i] = FMath::FInterpConstantTo(StemVolume[i], Want, DeltaTime, Want > StemVolume[i] ? (i == 0 ? 0.35f : 1.1f) : 0.4f);
+		if (Stems[i])
+		{
+			Stems[i]->SetVolumeMultiplier(StemVolume[i] * Master);
+		}
+	}
+}
+
+void ACIPlayerController::UpdateHints()
+{
+	UCIGameSettings* Settings = UCIGameSettings::Get();
+	const APawn* MyPawn = GetPawn();
+	if (!Settings->bHints || !HUDWidget || !MyPawn || bDead || IsPaused() || IsDemoMode() || GetWorld()->GetTimeSeconds() < NextHintTime)
+	{
+		return;
+	}
+	NextHintTime = GetWorld()->GetTimeSeconds() + 0.5f;
+	auto Key = [Settings](int32 Index) { return UCIGameSettings::KeyName(Settings->GetKey(Index)); };
+	const UCIWeaponComponent* Weapons = GetWeapons();
+	int32 Owned = 0;
+	for (int32 i = 0; Weapons && i < UCIWeaponComponent::NumWeapons; ++i)
+	{
+		Owned += Weapons->IsOwned(i) ? 1 : 0;
+	}
+	const UCIHealthComponent* Health = MyPawn->FindComponentByClass<UCIHealthComponent>();
+	struct FHint { bool bWhen; FString Text; };
+	const FHint Hints[] = {
+		{ true, FString::Printf(TEXT("[%s %s %s %s]  %s"), *Key(0), *Key(2), *Key(1), *Key(3), *CILoc::Tr(TEXT("Hareket et. Durma: ko\u015Fan oyuncu ate\u015F toplar\u0131ndan s\u0131yr\u0131l\u0131r."))) },
+		{ true, FString::Printf(TEXT("[%s]  %s"), *Key(5), *CILoc::Tr(TEXT("Ate\u015F et. Kafadan vuru\u015F iki kat hasar verir."))) },
+		{ Owned >= 2, FString::Printf(TEXT("[1-5]  %s"), *CILoc::Tr(TEXT("Silah de\u011Fi\u015Ftir. Pompal\u0131 yak\u0131nda, tabanca uzakta i\u015F g\u00F6r\u00FCr."))) },
+		{ RunKills >= 6, CILoc::Tr(TEXT("Turuncu \u00E7ekirdekli kristaller patlar: d\u00FC\u015Fmanlar yanlar\u0131ndayken vur.")) },
+		{ RunKills >= 14, CILoc::Tr(TEXT("\u00C7atlak duvarlar\u0131 ve parlayan r\u00FCnleri ara: her b\u00F6l\u00FCmde gizli alanlar var.")) },
+		{ Health && Health->Health < 35.0f, CILoc::Tr(TEXT("Can\u0131n azald\u0131: geri \u00E7ekil, k\u0131rm\u0131z\u0131 iksir ara.")) },
+		{ FCIRun::HasAbility(0), FString::Printf(TEXT("[%s]  %s"), *Key(7), *CILoc::Tr(TEXT("Buz Novas\u0131: \u00E7evrendeki herkesi dondurur. Donan d\u00FC\u015Fman daha \u00E7ok hasar al\u0131r."))) },
+		{ FCIRun::HasAbility(1), FString::Printf(TEXT("[%s]  %s"), *Key(8), *CILoc::Tr(TEXT("\u00C7\u0131\u011F H\u00FCcumu: ileri at\u0131l, \u00F6n\u00FCndekileri ez."))) },
+		{ FCIRun::HasAbility(2), FString::Printf(TEXT("[%s]  %s"), *Key(9), *CILoc::Tr(TEXT("Buz Meteoru: bakt\u0131\u011F\u0131n yere d\u00FC\u015Fer. Kalkanlar\u0131 yetenekler k\u0131rar."))) } };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Hints); ++i)
+	{
+		if (Hints[i].bWhen && !(Settings->HintsSeen & (1 << i)))
+		{
+			Settings->HintsSeen |= 1 << i;
+			if (!IsTour())
+			{
+				Settings->Save();
+			}
+			HUDWidget->ShowHint(FText::FromString(Hints[i].Text));
+			NextHintTime = GetWorld()->GetTimeSeconds() + 9.0f;
+			return;
+		}
+	}
 }
 
 void ACIPlayerController::LimitLightDistance()

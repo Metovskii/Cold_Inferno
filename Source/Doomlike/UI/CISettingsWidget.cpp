@@ -215,16 +215,16 @@ void UCISettingsWidget::BuildWidget(UCanvasPanel* Root)
 
 	// --- tabs
 	UHorizontalBox* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	const TCHAR* TabNames[] = { TEXT("GENEL"), TEXT("G\u00D6R\u00DCNT\u00DC"), TEXT("TU\u015ELAR"), TEXT("D\u0130L") };
-	for (int32 i = 0; i < 4; ++i)
+	const TCHAR* TabNames[] = { TEXT("GENEL"), TEXT("OYNANI\u015E"), TEXT("G\u00D6R\u00DCNT\u00DC"), TEXT("TU\u015ELAR"), TEXT("D\u0130L") };
+	for (int32 i = 0; i < 5; ++i)
 	{
 		UButton* Tab = nullptr;
-		USizeBox* Entry = MakeButton(FText::GetEmpty(), Tab, 180.0f, 20);
+		USizeBox* Entry = MakeButton(FText::GetEmpty(), Tab, 150.0f, 20);
 		UTextBlock* TabText = nullptr;
-		Tab->SetContent(MakeLabel(FText::FromString(TabNames[i]), 150.0f, 20, CIColors::Ice(), true, &TabText));
+		Tab->SetContent(MakeLabel(FText::FromString(TabNames[i]), 122.0f, 20, CIColors::Ice(), true, &TabText));
 		TabTexts.Add(TabText);
 		Bind(Tab, *FString::Printf(TEXT("OnTab%d"), i));
-		if (UHorizontalBoxSlot* S = Tabs->AddChildToHorizontalBox(Entry)) { S->SetPadding(FMargin(5.0f, 0.0f)); }
+		if (UHorizontalBoxSlot* S = Tabs->AddChildToHorizontalBox(Entry)) { S->SetPadding(FMargin(4.0f, 0.0f)); }
 	}
 	Center(Tabs, 8.0f);
 	Center(MakeDivider(LabelWidth + ControlWidth), 12.0f);
@@ -237,6 +237,18 @@ void UCISettingsWidget::BuildWidget(UCanvasPanel* Root)
 		AddSlider(Page, FText::FromString(TEXT("Efektler")), 0.0f, 1.0f, Settings->SfxVolume, SfxValue)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnSfxChanged);
 		AddSlider(Page, FText::FromString(TEXT("Fare hassasiyeti")), 0.2f, 3.0f, Settings->MouseSensitivity, SensitivityValue)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnSensitivityChanged);
 		AddSlider(Page, FText::FromString(TEXT("G\u00F6r\u00FC\u015F a\u00E7\u0131s\u0131 (FOV)")), 70.0f, 120.0f, Settings->FieldOfView, FovValue)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnFovChanged);
+		Box->AddChildToVerticalBox(Page);
+	}
+	// --- OYNANIS
+	{
+		UVerticalBox* Page = MakePage();
+		AddSlider(Page, FText::FromString(TEXT("Ekran sars\u0131nt\u0131s\u0131")), 0.0f, 1.0f, Settings->ShakeScale, ShakeValue)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnShakeChanged);
+		AddSlider(Page, FText::FromString(TEXT("Silah sallanmas\u0131")), 0.0f, 1.0f, Settings->BobScale, BobValue)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnBobChanged);
+		AddSlider(Page, FText::FromString(TEXT("Hasar parlamas\u0131")), 0.0f, 1.0f, Settings->FlashScale, FlashValue)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnFlashChanged);
+		AddSlider(Page, FText::FromString(TEXT("Gamepad hassasiyeti")), 0.3f, 2.5f, Settings->GamepadSensitivity, PadValue)->OnValueChanged.AddDynamic(this, &UCISettingsWidget::OnPadChanged);
+		AddCycle(Page, FText::FromString(TEXT("Dikey bak\u0131\u015F\u0131 ters \u00E7evir")), TEXT("OnInvertToggle"), TEXT("OnInvertToggle"), InvertValue);
+		AddCycle(Page, FText::FromString(TEXT("Ni\u015Fang\u00E2h rengi")), TEXT("OnCrosshairPrev"), TEXT("OnCrosshairNext"), CrosshairValue);
+		AddCycle(Page, FText::FromString(TEXT("Oynan\u0131\u015F ipu\u00E7lar\u0131")), TEXT("OnHintsToggle"), TEXT("OnHintsToggle"), HintsValue);
 		Box->AddChildToVerticalBox(Page);
 	}
 	// --- GORUNTU
@@ -346,7 +358,7 @@ void UCISettingsWidget::ShowTab(int32 Tab)
 	{
 		PlayClickSound();
 	}
-	CurrentTab = FMath::Clamp(Tab, 0, 3);
+	CurrentTab = FMath::Clamp(Tab, 0, 4);
 	for (int32 i = 0; i < Pages.Num(); ++i)
 	{
 		Pages[i]->SetVisibility(i == CurrentTab ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -357,7 +369,7 @@ void UCISettingsWidget::ShowTab(int32 Tab)
 	}
 	if (DefaultKeysButton)
 	{
-		DefaultKeysButton->SetVisibility(CurrentTab == 2 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		DefaultKeysButton->SetVisibility(CurrentTab == 3 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 	RefreshLabels();
 }
@@ -369,6 +381,17 @@ void UCISettingsWidget::RefreshLabels()
 	if (MusicValue) MusicValue->SetText(Percent(Settings->MusicVolume));
 	if (SfxValue) SfxValue->SetText(Percent(Settings->SfxVolume));
 	if (SensitivityValue) SensitivityValue->SetText(FText::FromString(FString::Printf(TEXT("%.1fx"), Settings->MouseSensitivity)));
+	if (ShakeValue) ShakeValue->SetText(Percent(Settings->ShakeScale));
+	if (BobValue) BobValue->SetText(Percent(Settings->BobScale));
+	if (FlashValue) FlashValue->SetText(Percent(Settings->FlashScale));
+	if (PadValue) PadValue->SetText(FText::FromString(FString::Printf(TEXT("%.1fx"), Settings->GamepadSensitivity)));
+	if (InvertValue) InvertValue->SetText(CILoc::T(Settings->bInvertY ? TEXT("A\u00E7\u0131k") : TEXT("Kapal\u0131")));
+	if (HintsValue) HintsValue->SetText(CILoc::T(Settings->bHints ? TEXT("A\u00E7\u0131k") : TEXT("Kapal\u0131")));
+	if (CrosshairValue)
+	{
+		CrosshairValue->SetText(UCIGameSettings::CrosshairName(Settings->Crosshair));
+		CrosshairValue->SetColorAndOpacity(FSlateColor(Settings->Crosshair == 0 || Settings->Crosshair == 4 ? CIColors::Gold() : Settings->CrosshairColor()));
+	}
 	if (FovValue) FovValue->SetText(FText::AsNumber(FMath::RoundToInt(Settings->FieldOfView)));
 	if (ResolutionValue && Resolutions.IsValidIndex(ResolutionIndex))
 	{
@@ -398,6 +421,35 @@ void UCISettingsWidget::OnMusicChanged(float Value) { UCIGameSettings::Get()->Mu
 void UCISettingsWidget::OnSfxChanged(float Value) { UCIGameSettings::Get()->SfxVolume = Value; RefreshLabels(); }
 void UCISettingsWidget::OnSensitivityChanged(float Value) { UCIGameSettings::Get()->MouseSensitivity = Value; RefreshLabels(); }
 void UCISettingsWidget::OnFovChanged(float Value) { UCIGameSettings::Get()->FieldOfView = FMath::RoundToFloat(Value); RefreshLabels(); }
+
+void UCISettingsWidget::OnShakeChanged(float Value) { UCIGameSettings::Get()->ShakeScale = Value; RefreshLabels(); }
+void UCISettingsWidget::OnBobChanged(float Value) { UCIGameSettings::Get()->BobScale = Value; RefreshLabels(); }
+void UCISettingsWidget::OnFlashChanged(float Value) { UCIGameSettings::Get()->FlashScale = Value; RefreshLabels(); }
+void UCISettingsWidget::OnPadChanged(float Value) { UCIGameSettings::Get()->GamepadSensitivity = Value; RefreshLabels(); }
+
+void UCISettingsWidget::OnInvertToggle()
+{
+	PlayClickSound();
+	UCIGameSettings::Get()->bInvertY = !UCIGameSettings::Get()->bInvertY;
+	RefreshLabels();
+}
+
+void UCISettingsWidget::OnHintsToggle()
+{
+	PlayClickSound();
+	UCIGameSettings* Settings = UCIGameSettings::Get();
+	Settings->bHints = !Settings->bHints;
+	Settings->HintsSeen = 0;   // switched on again: show them all once more
+	RefreshLabels();
+}
+
+void UCISettingsWidget::StepCrosshair(int32 Dir)
+{
+	PlayClickSound();
+	UCIGameSettings* Settings = UCIGameSettings::Get();
+	Settings->Crosshair = (Settings->Crosshair + Dir + UCIGameSettings::NumCrosshairs) % UCIGameSettings::NumCrosshairs;
+	RefreshLabels();
+}
 
 void UCISettingsWidget::StepResolution(int32 Dir)
 {

@@ -16,6 +16,7 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
+#include "Components/SizeBox.h"
 #include "Components/ProgressBar.h"
 #include "CIBoss.h"
 #include "CIAbilityComponent.h"
@@ -108,6 +109,20 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 		ChapterCard = Card;
 	}
 
+	{
+		UBorder* Hint = MakeFrame(false, FMargin(22.0f, 14.0f));
+		HintText = MakeText(FText::GetEmpty(), 17, CIColors::Ice(), false);
+		HintText->SetAutoWrapText(true);
+		USizeBox* HintSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		HintSize->SetWidthOverride(330.0f);
+		HintSize->AddChild(HintText);
+		Hint->SetContent(HintSize);
+		Hint->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Hint->SetRenderOpacity(0.0f);
+		Place(Root, Hint, FVector2D(0.0f, 0.45f), FVector2D(0.0f, 0.5f), FVector2D(28.0f, 0.0f));
+		HintPanel = Hint;
+	}
+
 	// Damage direction: four soft red strips at the screen edges.
 	for (int32 i = 0; i < 4; ++i)
 	{
@@ -153,7 +168,7 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 			Icon->SetBrushFromTexture(T, false);
 		}
 		Icon->SetVisibility(ESlateVisibility::Collapsed);
-		UCanvasPanelSlot* IconSlot = Place(Root, Icon, FVector2D(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(32.0f + i * 84.0f, -140.0f));
+		UCanvasPanelSlot* IconSlot = Place(Root, Icon, FVector2D(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(32.0f + i * 84.0f, -172.0f));
 		IconSlot->SetAutoSize(false);
 		IconSlot->SetSize(FVector2D(64.0f, 64.0f));
 		AbilityIcons.Add(Icon);
@@ -161,7 +176,7 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 		UTextBlock* Label = MakeText(FText::GetEmpty(), 18, CIColors::Ice());
 		Label->SetJustification(ETextJustify::Center);
 		Label->SetVisibility(ESlateVisibility::Collapsed);
-		UCanvasPanelSlot* LabelSlot = Place(Root, Label, FVector2D(0.0f, 1.0f), FVector2D(0.5f, 0.0f), FVector2D(64.0f + i * 84.0f, -74.0f));
+		UCanvasPanelSlot* LabelSlot = Place(Root, Label, FVector2D(0.0f, 1.0f), FVector2D(0.5f, 0.0f), FVector2D(64.0f + i * 84.0f, -108.0f));
 		LabelSlot->SetAutoSize(true);
 		AbilityTexts.Add(Label);
 	}
@@ -208,6 +223,15 @@ void UCIHUDWidget::ShowMessage(const FText& Message)
 	{
 		MessageText->SetText(CILoc::T(Message));
 		MessageTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	}
+}
+
+void UCIHUDWidget::ShowHint(const FText& Hint)
+{
+	if (HintText)
+	{
+		HintText->SetText(Hint);
+		HintTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 	}
 }
 
@@ -300,7 +324,9 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	const FCIChapterStats& Chapter = FCIRun::Stats;
 	if (SecretText)
 	{
-		SetTextIfChanged(SecretText, Chapter.SecretsTotal > 0
+		SetTextIfChanged(SecretText, FCIRun::bEndless
+			? FText::FromString(CILoc::Printf(TEXT("DALGA %d"), FMath::Max(1, FCIRun::EndlessWave)) + TEXT("   \u00B7   ") + CILoc::Printf(TEXT("EN \u0130Y\u0130 %d"), UCIGameSettings::Get()->BestEndlessWave()))
+			: Chapter.SecretsTotal > 0
 			? FText::FromString(CILoc::Printf(TEXT("G\u0130ZL\u0130  %d / %d"), Chapter.SecretsFound, Chapter.SecretsTotal))
 			: FText::GetEmpty());
 	}
@@ -309,9 +335,15 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		// A chapter has begun: its name and goals.
 		ShownChapterStart = Chapter.StartTime;
 		ChapterCardTime = Now;
-		SetTextIfChanged(ChapterTitle, FText::FromString(CILoc::Tr(FCIRun::ChapterName(Chapter.Chapter))));
+		SetTextIfChanged(ChapterTitle, FText::FromString(FCIRun::bEndless ? CILoc::Tr(TEXT("SONSUZ ARENA")) : CILoc::Tr(FCIRun::ChapterName(Chapter.Chapter))));
 		for (int32 i = 0; i < GoalTexts.Num(); ++i)
 		{
+			if (FCIRun::bEndless)
+			{
+				static const TCHAR* Lines[] = { TEXT("Dayanabildi\u011Fin kadar dayan."), TEXT("Her 5. dalgada bir boss gelir."), TEXT("Bosslar yetenek b\u0131rak\u0131r.") };
+				SetTextIfChanged(GoalTexts[i], CILoc::T(Lines[FMath::Min(i, 2)]));
+				continue;
+			}
 			SetTextIfChanged(GoalTexts[i], FText::FromString(TEXT("\u2022  ") + CIProgress::MissionText(CIProgress::Mission(Chapter.Chapter, i)).ToString()));
 		}
 	}
@@ -320,6 +352,17 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		const float T = Now - ChapterCardTime;
 		ChapterCard->SetRenderOpacity(T < 0.0f || ACIPlayerController::IsDemoMode() ? 0.0f : FMath::Clamp(FMath::Min(T / 0.6f, (7.5f - T) / 1.2f), 0.0f, 1.0f));
 	}
+	if (HintPanel)
+	{
+		const float T = Now - HintTime;
+		HintPanel->SetRenderOpacity(T < 0.0f ? 0.0f : FMath::Clamp(FMath::Min(T / 0.4f, (7.0f - T) / 0.8f), 0.0f, 1.0f));
+		HintPanel->SetRenderTranslation(FVector2D(-40.0f * FMath::Square(FMath::Clamp(1.0f - T / 0.4f, 0.0f, 1.0f)), 0.0f));
+	}
+	const UCIGameSettings* Options = UCIGameSettings::Get();
+	if (Crosshair)
+	{
+		Crosshair->SetColorAndOpacity(Options->CrosshairColor());
+	}
 	const UCIWeaponComponent* Weapons = Pawn->FindComponentByClass<UCIWeaponComponent>();
 	const UCIHealthComponent* Health = Pawn->FindComponentByClass<UCIHealthComponent>();
 
@@ -327,7 +370,7 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		SetTextIfChanged(HealthText, FText::FromString(CILoc::Printf(TEXT("CAN %d"), FMath::CeilToInt(Health->Health))));
 		SetTextIfChanged(ArmorText, FText::FromString(CILoc::Printf(TEXT("ZIRH %d"), FMath::CeilToInt(Health->Armor))));
-		const float Flash = FMath::Clamp(0.45f - (Now - Health->GetLastDamageTime()) * 1.2f, 0.0f, 0.45f);
+		const float Flash = FMath::Clamp(0.45f - (Now - Health->GetLastDamageTime()) * 1.2f, 0.0f, 0.45f) * Options->FlashScale;
 		DamageFlash->SetBrushColor(FLinearColor(0.8f, 0.0f, 0.0f, Flash));
 	}
 
@@ -369,8 +412,8 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 			const float Speed = FMath::Min(Pawn->GetVelocity().Size2D() / 450.0f, 1.0f);
 			BobTime += InDeltaTime * (2.0f + 7.0f * Speed);
-			const float BobX = FMath::Sin(BobTime) * 5.0f * Unit * Speed;
-			const float BobY = FMath::Abs(FMath::Cos(BobTime)) * 3.0f * Unit * Speed;
+			const float BobX = FMath::Sin(BobTime) * 5.0f * Unit * Speed * Options->BobScale;
+			const float BobY = FMath::Abs(FMath::Cos(BobTime)) * 3.0f * Unit * Speed * Options->BobScale;
 			const float Lower = Weapons->GetLowerAmount() * Size.Y * 0.9f;
 
 			WeaponSlot->SetSize(Size);

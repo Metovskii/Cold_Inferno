@@ -1,6 +1,7 @@
 #include "CIEnemy.h"
 #include "CIAbilityComponent.h"
 #include "CIBoss.h"
+#include "CIRun.h"
 #include "CIAssets.h"
 #include "CIGameSettings.h"
 #include "CIProjectile.h"
@@ -120,7 +121,7 @@ void ACIEnemy::BeginPlay()
 	Super::BeginPlay();
 
 	const UCIGameSettings* Settings = UCIGameSettings::Get();
-	MaxHealth *= Settings->EnemyHealthScale();
+	MaxHealth *= Settings->EnemyHealthScale() * FCIRun::EndlessHealthScale(IsA<ACIBoss>());
 	Health = MaxHealth;
 	// v0.10.2: Kabus is faster and more aggressive rather than only tougher (like the old Nightmare skill)
 	WalkSpeed *= Settings->EnemySpeedScale();

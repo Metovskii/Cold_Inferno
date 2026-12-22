@@ -73,9 +73,9 @@ FSlateFontInfo CIAssets::Font(int32 Size, bool bBold)
 			}
 		}
 	}
-	if (Composite.IsValid())
+	if (Composite.IsValid())   // Jersey is a narrow face: a fifth larger reads like the sizes the layouts were made for
 	{
-		return FSlateFontInfo(StaticCastSharedPtr<const FCompositeFont>(Composite), float(Size), bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
+		return FSlateFontInfo(StaticCastSharedPtr<const FCompositeFont>(Composite), FMath::RoundToFloat(Size * 1.2f), bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
 	}
 	return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
 }

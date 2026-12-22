@@ -28,6 +28,8 @@ protected:
 
 private:
 	void ShowMenu(APlayerController* PC);
+	int32 TourStep = -1;
+	float TourTime = 0.0f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCIMainMenuWidget> Menu;

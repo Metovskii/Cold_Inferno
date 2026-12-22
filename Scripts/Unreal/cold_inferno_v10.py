@@ -78,11 +78,10 @@ def save_map():
 
 # ================================================================== 1: sprites + enemies
 def load_arena_module():
-    """cold_inferno_arena.py ends with an unguarded main(): run its source without that last call."""
+    """cold_inferno_arena.py run as a module: its main() only runs when the script is started by itself."""
     path = os.path.join(HERE, "cold_inferno_arena.py")
     with open(path, encoding="utf-8") as f:
         src = f.read()
-    src = src[:src.rstrip().rfind("main()")]
     g = {"__name__": "cold_inferno_arena", "__file__": path}
     exec(compile(src, path, "exec"), g)
     return g

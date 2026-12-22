@@ -102,6 +102,18 @@ public:
 	UFUNCTION(Exec)
 	void CISpawn(const FString& Name, float Dist, float Angle);
 
+	/** An arena was cleared: remember it, the player's kit and place. False when nothing was stored (endless arena). */
+	bool TakeCheckpoint(class ACIArenaDirector* Cleared);
+
+	/** Writes what the game window shows to a JPEG (trailer recorder, screen tour). */
+	static bool SaveWindowShot(const FString& Path);
+	/** Started with -CITour: opens every screen in turn and saves pictures to Saved/Tour. */
+	static bool IsTour();
+	/** Name after -CITest= : "endless" or "checkpoint" plays that feature by itself and logs CITEST lines. Empty = normal game. */
+	static const FString& SelfTest();
+
+	virtual void TickActor(float DeltaTime, enum ELevelTick TickType, FActorTickFunction& ThisTickFunction) override;
+
 	/** True when started with -CIDemo (trailer recorder). */
 	static bool IsDemoMode();
 
@@ -120,6 +132,22 @@ protected:
 	bool bDemoFiring = false;
 	bool bDemoAbility = false;
 	void GuardAgainstFalling();
+	void RestoreCheckpoint();
+	/** Fades between the three music stems: walking, fighting, boss. */
+	void UpdateMusic(float DeltaTime);
+	/** Shows each control hint once, when it first matters. */
+	void UpdateHints();
+	void TickTour();
+	void TickSelfTest();
+	int32 TourStep = 0;
+	double TourNext = 0.0;
+	int32 MusicMood = 0;
+	float NextMoodCheck = 0.0f;
+	float StemVolume[3] = { 0.0f, 0.0f, 0.0f };
+	float NextHintTime = 6.0f;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UAudioComponent>> Stems;
 	FVector LastSafeSpot = FVector::ZeroVector;
 	bool bHasSafeSpot = false;
 	float NextSafeSpotTime = 0.0f;

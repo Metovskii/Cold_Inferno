@@ -16,6 +16,65 @@ int32 FCIRun::FirstChapter = 1;
 bool FCIRun::bChapterStart = false;
 int32 FCIRun::JumpChapter = 0;
 FCIChapterStats FCIRun::Stats;
+FCIRun::FCheckpoint FCIRun::Checkpoint;
+bool FCIRun::bEndless = false;
+int32 FCIRun::EndlessWave = 0;
+
+void FCIRun::StartEndless(const UObject* WorldContext)
+{
+	Reset();
+	UCISaveSlot::SetActive(nullptr);
+	bEndless = true;
+	EndlessWave = 0;
+	bChapterStart = true;
+	BeginChapter(1);
+	UGameplayStatics::OpenLevel(WorldContext, FName(FirstMap()));
+}
+
+FString FCIRun::EndlessSpec(int32 Number)
+{
+	TArray<FString> Parts;
+	auto Add = [&Parts](const TCHAR* Name, int32 Count)
+	{
+		if (Count > 0)
+		{
+			Parts.Add(FString::Printf(TEXT("%s:%d"), Name, Count));
+		}
+	};
+	const int32 N = FMath::Max(1, Number);
+	const bool bBossWave = N % 5 == 0;
+	if (bBossWave)
+	{
+		// The four bosses in turn; the Winter King only after the player had a chance at all three abilities.
+		static const TCHAR* Order[] = { TEXT("Boss"), TEXT("Kolos"), TEXT("Rahibe"), TEXT("KisKrali") };
+		Add(Order[(N / 5 - 1) % 4], 1);
+	}
+	const float Share = bBossWave ? 0.4f : 1.0f;
+	const int32 Total = FMath::RoundToInt(FMath::Min(7 + 2.2f * N, 44.0f) * Share);
+	const int32 Brutes = N >= 6 ? FMath::Min(1 + (N - 6) / 4, 4) : 0;
+	const int32 Priests = N >= 4 ? FMath::Min(1 + (N - 4) / 3, 5) : 0;
+	const int32 Shades = N >= 7 ? FMath::Min((N - 4) / 3, 6) : 0;
+	const int32 Bombers = N >= 3 ? FMath::Min(N / 2, 8) : 0;
+	const int32 Bats = N >= 2 ? FMath::Min(1 + N / 2, 9) : 0;
+	Add(TEXT("PasDevi"), FMath::RoundToInt(Brutes * Share));
+	Add(TEXT("PasRahibi"), FMath::RoundToInt(Priests * Share));
+	Add(TEXT("Golge"), FMath::RoundToInt(Shades * Share));
+	Add(TEXT("Bombaci"), FMath::RoundToInt(Bombers * Share));
+	Add(TEXT("Yarasa"), FMath::RoundToInt(Bats * Share));
+	const int32 Rest = FMath::Max(4, Total - FMath::RoundToInt((Brutes + Priests + Shades + Bombers + Bats) * Share));
+	Add(TEXT("Kosucu"), Rest / 2);
+	Add(TEXT("Kultist"), Rest - Rest / 2);
+	return FString::Join(Parts, TEXT(", "));
+}
+
+float FCIRun::EndlessHealthScale(bool bBoss)
+{
+	if (!bEndless)
+	{
+		return 1.0f;
+	}
+	return bBoss ? 0.45f + 0.025f * EndlessWave : 1.0f + 0.05f * FMath::Max(0, EndlessWave - 5);
+}
 
 int32 FCIRun::LevelChapter(const UObject* WorldContext)
 {
@@ -245,4 +304,7 @@ void FCIRun::Reset()
 	SecretsTotal = 0;
 	FirstChapter = 1;
 	JumpChapter = 0;
+	Checkpoint = FCheckpoint();
+	bEndless = false;
+	EndlessWave = 0;
 }

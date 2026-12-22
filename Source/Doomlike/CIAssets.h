@@ -4,6 +4,9 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Components/MaterialBillboardComponent.h"
 
+/** Shown in the main menu; Config/DefaultGame.ini has the same number (ProjectVersion). */
+#define CI_VERSION "v1.0.0"
+
 class UTexture2D;
 class USoundBase;
 class UMaterialInterface;

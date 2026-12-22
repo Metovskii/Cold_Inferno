@@ -1,5 +1,8 @@
 #include "CIMenuGameMode.h"
 #include "CIPortal.h"
+#include "CIRun.h"
+#include "CIPlayerController.h"
+#include "Misc/Paths.h"
 #include "CIProgress.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
@@ -22,6 +25,7 @@ void ACIMenuGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 	ACIPortal::ClearCheckpoint();
+	FCIRun::Reset();                  // leaves the endless arena too
 	UCISaveSlot::SetActive(nullptr);  // progress was saved when the player left the game
 	// Exclusive fullscreen (an old setting, or the launcher) puts the mouse off the buttons under display scaling:
 	// switch to borderless fullscreen at the desktop resolution.
@@ -70,4 +74,22 @@ void ACIMenuGameMode::ShowMenu(APlayerController* PC)
 void ACIMenuGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (!ACIPlayerController::IsTour() || !Menu)
+	{
+		return;
+	}
+	// Screen tour (-CITour): a picture of every menu screen, then the in-game half (ACIPlayerController::TickTour).
+	TourTime += DeltaSeconds;
+	if (TourTime < (TourStep < 0 ? 4.0f : TourStep == 7 ? 6.0f : 2.2f))
+	{
+		return;
+	}
+	TourTime = 0.0f;
+	ACIPlayerController::SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour") / FString::Printf(TEXT("%02d_menu.jpg"), TourStep + 1));
+	if (++TourStep > 7)
+	{
+		FCIRun::StartChapter(this, 1);
+		return;
+	}
+	Menu->TourOpen(TourStep);
 }

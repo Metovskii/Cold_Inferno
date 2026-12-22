@@ -46,6 +46,51 @@ public:
 	UPROPERTY()
 	bool bShowFPS = false;
 
+	// --- v1.0 comfort and accessibility
+	/** 0 = no camera shake, 1 = full. */
+	UPROPERTY()
+	float ShakeScale = 1.0f;
+
+	/** Weapon sway while walking, 0..1. */
+	UPROPERTY()
+	float BobScale = 1.0f;
+
+	/** Red screen flash when hurt, 0..1 (photosensitive players). */
+	UPROPERTY()
+	float FlashScale = 1.0f;
+
+	UPROPERTY()
+	float GamepadSensitivity = 1.0f;
+
+	UPROPERTY()
+	bool bInvertY = false;
+
+	/** Crosshair colour: 0 ice, 1 green, 2 yellow, 3 red, 4 hidden. */
+	UPROPERTY()
+	int32 Crosshair = 0;
+
+	/** Control hints during play; HintsSeen has a bit for each one already shown. */
+	UPROPERTY()
+	bool bHints = true;
+
+	UPROPERTY()
+	int32 HintsSeen = 0;
+
+	/** Endless arena: best wave and kills per difficulty. */
+	UPROPERTY()
+	TArray<int32> EndlessWaves;
+
+	UPROPERTY()
+	TArray<int32> EndlessKills;
+
+	int32 BestEndlessWave() const { return EndlessWaves.IsValidIndex(Difficulty) ? EndlessWaves[Difficulty] : 0; }
+	/** Stores the run if it beats the record of the current difficulty; true = new record. */
+	bool SubmitEndless(int32 Wave, int32 Kills);
+
+	static constexpr int32 NumCrosshairs = 5;
+	FLinearColor CrosshairColor() const;
+	static FText CrosshairName(int32 Index);
+
 	/** Rebound keys by binding id (see BindingId); missing ids use the default key. */
 	UPROPERTY()
 	TMap<FName, FKey> KeyBindings;

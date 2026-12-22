@@ -9,6 +9,7 @@
 #include "CIGameSettings.h"
 #include "CIAssets.h"
 #include "UI/CISettingsWidget.h"
+#include "UI/CICreditsWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -183,15 +184,20 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	UButton* DifficultyButton = nullptr;
 	UButton* SettingsButton = nullptr;
 	UButton* Quit = nullptr;
-	USizeBox* DifficultyBox = MakeButton(FText::GetEmpty(), DifficultyButton);
-	USizeBox* LanguageBox = MakeButton(FText::GetEmpty(), LanguageButton);
+	UButton* EndlessButton = nullptr;
+	UButton* CreditsButton = nullptr;
+	const float W = 360.0f;
+	const int32 F = 22;
+	USizeBox* EndlessBox = MakeButton(FText::GetEmpty(), EndlessButton, W, F);
+	USizeBox* DifficultyBox = MakeButton(FText::GetEmpty(), DifficultyButton, W, F);
+	USizeBox* LanguageBox = MakeButton(FText::GetEmpty(), LanguageButton, W, F);
 	// "Devam et": the save slot played last, if it still exists.
 	const int32 LastSlot = UCIGameSettings::Get()->LastSlot;
 	const UCISaveSlot* Last = LastSlot >= 0 && LastSlot < UCISaveSlot::NumSlots ? UCISaveSlot::Load(LastSlot) : nullptr;
 	if (Last && Last->bUsed)
 	{
 		ContinueLabel = MakeText(FText::FromString(CILoc::Tr(TEXT("DEVAM ET")) + TEXT("  \u00B7  ") + CILoc::Printf(TEXT("B\u00D6L\u00DCM %d"), Last->Chapter)), 22, CIColors::Gold());
-		USizeBox* ContinueBox = MakeButton(FText::GetEmpty(), ContinueButton);
+		USizeBox* ContinueBox = MakeButton(FText::GetEmpty(), ContinueButton, W, F);
 		ContinueButton->SetContent(ContinueLabel);
 		if (UVerticalBoxSlot* EntrySlot = Buttons->AddChildToVerticalBox(ContinueBox))
 		{
@@ -200,16 +206,18 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 		}
 		ContinueButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnContinueClicked);
 	}
-	for (USizeBox* Entry : { MakeButton(FText::FromString(TEXT("YEN\u0130 OYUN")), NewGame),
+	for (USizeBox* Entry : { MakeButton(FText::FromString(TEXT("YEN\u0130 OYUN")), NewGame, W, F),
+		EndlessBox,
 		DifficultyBox,
 		LanguageBox,
-		MakeButton(FText::FromString(TEXT("AYARLAR")), SettingsButton),
-		MakeButton(FText::FromString(TEXT("\u00C7IKI\u015E")), Quit) })
+		MakeButton(FText::FromString(TEXT("AYARLAR")), SettingsButton, W, F),
+		MakeButton(FText::FromString(TEXT("YAPIMCILAR")), CreditsButton, W, F),
+		MakeButton(FText::FromString(TEXT("\u00C7IKI\u015E")), Quit, W, F) })
 	{
 		if (UVerticalBoxSlot* EntrySlot = Buttons->AddChildToVerticalBox(Entry))
 		{
 			EntrySlot->SetHorizontalAlignment(HAlign_Center);
-			EntrySlot->SetPadding(FMargin(0.0f, 5.0f));
+			EntrySlot->SetPadding(FMargin(0.0f, 4.0f));
 		}
 		if (Entry == DifficultyBox)
 		{
@@ -225,9 +233,13 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	NewGame->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnNewGameClicked);
 	DifficultyButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnDifficultyClicked);
 	LanguageButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnLanguageClicked);
-	LanguageLabel = MakeText(FText::Format(CILoc::T(TEXT("D\u0130L: {0}")), CILoc::LanguageName(CILoc::Language())), 26, CIColors::Ice());
+	LanguageLabel = MakeText(FText::Format(CILoc::T(TEXT("D\u0130L: {0}")), CILoc::LanguageName(CILoc::Language())), F, CIColors::Ice());
 	LanguageButton->SetContent(LanguageLabel);
-	DifficultyLabel = MakeText(FText::GetEmpty(), 26, CIColors::Ice());
+	DifficultyLabel = MakeText(FText::GetEmpty(), F, CIColors::Ice());
+	EndlessLabel = MakeText(FText::GetEmpty(), F, CIColors::Ice());
+	EndlessButton->SetContent(EndlessLabel);
+	EndlessButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnEndlessClicked);
+	CreditsButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnCreditsClicked);
 	DifficultyButton->SetContent(DifficultyLabel);
 	RefreshDifficulty();
 
@@ -277,7 +289,7 @@ void UCIMainMenuWidget::BuildWidget(UCanvasPanel* Root)
 	SettingsButton->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnSettingsClicked);
 	Quit->OnClicked.AddDynamic(this, &UCIMainMenuWidget::OnQuitClicked);
 
-	Place(Root, MakeText(FText::FromString(TEXT("v0.9.6")), 16, CIColors::Dim(), false),
+	Place(Root, MakeText(FText::FromString(TEXT(CI_VERSION)), 16, CIColors::Dim(), false),
 		FVector2D(0.5f, 1.0f), FVector2D(0.5f, 1.0f), FVector2D(0.0f, -20.0f));
 
 	FadeIn = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -318,13 +330,50 @@ void UCIMainMenuWidget::OnContinueClicked()
 	UCISlotsWidget::PlaySlot(this, UCIGameSettings::Get()->LastSlot, 0);
 }
 
+void UCIMainMenuWidget::OnEndlessClicked()
+{
+	PlayClickSound();
+	FCIRun::StartEndless(this);
+}
+
+void UCIMainMenuWidget::OnCreditsClicked()
+{
+	PlayClickSound();
+	Credits = CreateWidget<UCICreditsWidget>(GetOwningPlayer(), UCICreditsWidget::StaticClass());
+	if (Credits)
+	{
+		Credits->OnClosed.BindUObject(this, &UCIMainMenuWidget::OnCreditsClosed);
+		Buttons->SetVisibility(ESlateVisibility::Collapsed);
+		if (BoardPanel) { BoardPanel->SetVisibility(ESlateVisibility::Collapsed); }
+		Credits->AddToViewport(20);
+		Credits->SetKeyboardFocus();
+	}
+}
+
+void UCIMainMenuWidget::OnCreditsClosed()
+{
+	Credits = nullptr;
+	Buttons->SetVisibility(ESlateVisibility::Visible);
+	if (BoardPanel) { BoardPanel->SetVisibility(ESlateVisibility::Visible); }
+	SetKeyboardFocus();
+}
+
+void UCIMainMenuWidget::TourOpen(int32 Step)
+{
+	if (Step == 0) { PressStart(); }
+	else if (Step == 1) { OnSettingsClicked(); Settings->ShowTab(0); }
+	else if (Step <= 5) { Settings->ShowTab(Step - 1); }
+	else if (Step == 6) { Settings->Close(); OnNewGameClicked(); }
+	else if (Step == 7) { SlotsScreen->RemoveFromParent(); OnSlotsClosed(); OnCreditsClicked(); }
+}
+
 void UCIMainMenuWidget::OnLanguageClicked()
 {
 	// The language is picked from the list on the settings' DIL tab.
 	OnSettingsClicked();
 	if (Settings)
 	{
-		Settings->ShowTab(3);
+		Settings->ShowTab(4);
 	}
 }
 
@@ -371,6 +420,11 @@ void UCIMainMenuWidget::OnDifficultyClicked()
 void UCIMainMenuWidget::RefreshDifficulty()
 {
 	const int32 Level = UCIGameSettings::Get()->Difficulty;
+	if (EndlessLabel)
+	{
+		const int32 Best = UCIGameSettings::Get()->BestEndlessWave();
+		EndlessLabel->SetText(FText::FromString(CILoc::Tr(TEXT("SONSUZ ARENA")) + (Best > 0 ? TEXT("  \u00B7  ") + CILoc::Printf(TEXT("EN \u0130Y\u0130 %d"), Best) : FString())));
+	}
 	if (DifficultyLabel)
 	{
 		DifficultyLabel->SetText(FText::Format(CILoc::T(TEXT("ZORLUK: {0}")), UCIGameSettings::DifficultyName(Level)));

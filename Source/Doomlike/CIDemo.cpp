@@ -5,10 +5,13 @@
 // Fixed time step (-benchmark -fps=30) makes every frame exactly 1/30 s of game time however slow the capture is.
 #include "CIPlayerController.h"
 #include "CIWeaponComponent.h"
+#include "CIHealthComponent.h"
 #include "CIRun.h"
+#include "UI/CIEndScreenWidget.h"
 #include "CIArenaDirector.h"
 #include "CIEnemy.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -17,7 +20,9 @@
 #include "HAL/PlatformFileManager.h"
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Components/AudioComponent.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
@@ -299,20 +304,218 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 
 void ACIPlayerController::CaptureDemoFrame()
 {
-	if (!FSlateApplication::IsInitialized() || !GEngine || !GEngine->GameViewport)
+	if (SaveWindowShot(DemoDir() / FString::Printf(TEXT("f%05d.jpg"), DemoFrame)))
+	{
+		++DemoFrame;
+	}
+}
+
+bool ACIPlayerController::IsTour()
+{
+	static const bool bTour = FParse::Param(FCommandLine::Get(), TEXT("CITour"));
+	return bTour;
+}
+
+void ACIPlayerController::TickTour()
+{
+	// In-game half of the screen tour: HUD, pause menu, settings, both end screens, chapter review.
+	const double Now = FPlatformTime::Seconds();
+	if (TourNext == 0.0)
+	{
+		TourNext = Now + 9.0;
+		return;
+	}
+	if (UCIHealthComponent* Health = GetPawn() ? GetPawn()->FindComponentByClass<UCIHealthComponent>() : nullptr)
+	{
+		Health->Health = FMath::Max(Health->Health, 74.0f);
+	}
+	if (Now < TourNext || !GetPawn())
 	{
 		return;
+	}
+	TourNext = Now + 2.0;
+	auto Shot = [](const TCHAR* Name) { SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour") / FString(Name) + TEXT(".jpg")); };
+	switch (TourStep++)
+	{
+	case 0: Shot(TEXT("20_hud_start")); CIArm(2); CIAllAbilities(); break;
+	case 1: CISpawn(TEXT("Boss"), 1500.0f, 0.0f); break;
+	case 2: case 3: break;
+	case 4: Shot(TEXT("21_hud_boss")); TogglePauseMenu(); break;
+	case 5: Shot(TEXT("22_pause")); ResumeGame(); CompleteChapter(false, []() {}); break;
+	case 6: case 7: break;
+	case 8: Shot(TEXT("23_review")); ContinueAfterReview(); ShowEndScreen(false); break;
+	case 9: Shot(TEXT("24_death")); EndScreen->RemoveFromParent(); FCIRun::bEndless = true; FCIRun::EndlessWave = 12; ShowEndScreen(false); break;
+	case 10: Shot(TEXT("25_endless")); FPlatformMisc::RequestExit(false); break;
+	default: break;
+	}
+}
+
+const FString& ACIPlayerController::SelfTest()
+{
+	static const FString Name = []() { FString V; FParse::Value(FCommandLine::Get(), TEXT("CITest="), V); return V; }();
+	return Name;
+}
+
+void ACIPlayerController::TickSelfTest()
+{
+	static int32 Phase = 0;
+	static double Next = 0.0, PhaseStart = 0.0;
+	static FVector Expected = FVector::ZeroVector;
+	static int32 LastWave = 0;
+	const double Now = FPlatformTime::Seconds();
+	APawn* MyPawn = GetPawn();
+	if (Next == 0.0)
+	{
+		Next = Now + 4.0;
+		PhaseStart = Now;
+	}
+	if (Now < Next || !MyPawn)
+	{
+		return;
+	}
+	Next = Now + 0.25;
+	auto Say = [](const FString& Line) { UE_LOG(LogTemp, Display, TEXT("CITEST %s"), *Line); };
+	auto Go = [&](int32 To, double Wait) { Phase = To; Next = Now + Wait; PhaseStart = Now; };
+	auto Finish = [&](bool bPass, const FString& Why)
+	{
+		Say(FString::Printf(TEXT("%s %s: %s"), bPass ? TEXT("PASS") : TEXT("FAIL"), *SelfTest(), *Why));
+		FPlatformMisc::RequestExit(false);
+		Next = Now + 1000.0;
+	};
+	if (UCIHealthComponent* Health = MyPawn->FindComponentByClass<UCIHealthComponent>())
+	{
+		Health->Health = 100.0f;
+	}
+	ACIArenaDirector* Arena = nullptr;
+	for (TActorIterator<ACIArenaDirector> It(GetWorld()); It; ++It)
+	{
+		if (!Arena || It->IsFighting() || (!Arena->IsFighting() && FVector::Dist(It->GetActorLocation(), MyPawn->GetActorLocation()) < FVector::Dist(Arena->GetActorLocation(), MyPawn->GetActorLocation())))
+		{
+			Arena = *It;
+		}
+	}
+	const bool bEndlessTest = SelfTest() == TEXT("endless");
+	if (SelfTest() == TEXT("music"))
+	{
+		// Sound on but silent: are all three stems running, and does the right one lead in calm, fight and boss fight?
+		FApp::SetVolumeMultiplier(0.0f);
+		auto Check = [&](int32 Mood) -> bool
+		{
+			bool bOk = Stems.Num() == 3 && MusicMood == Mood;
+			FString Line;
+			for (int32 i = 0; i < Stems.Num(); ++i)
+			{
+				bOk &= Stems[i] && Stems[i]->IsPlaying() && (i == Mood ? StemVolume[i] > 0.5f : StemVolume[i] < 0.05f);
+				Line += FString::Printf(TEXT(" %d:%.2f"), Stems[i] && Stems[i]->IsPlaying() ? 1 : 0, StemVolume[i]);
+			}
+			Say(FString::Printf(TEXT("mood %d (want %d), stems playing:volume%s"), MusicMood, Mood, *Line));
+			return bOk;
+		};
+		static bool bAll = true;
+		switch (Phase)
+		{
+		case 0: Go(1, 5.0); return;
+		case 1: bAll &= Check(1); CISpawn(TEXT("Boss"), 1500.0f, 0.0f); Go(2, 5.0); return;
+		case 2:
+			bAll &= Check(2);
+			for (TActorIterator<ACIArenaDirector> It(GetWorld()); It; ++It) { It->RestoreCleared(); }
+			for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It) { It->Destroy(); }
+			Go(3, 6.0);
+			return;
+		default: bAll &= Check(0); Finish(bAll, TEXT("fight, boss, calm")); return;
+		}
+	}
+	if (Phase == 0)
+	{
+		if (bEndlessTest)
+		{
+			FCIRun::StartEndless(this);
+		}
+		Go(1, 6.0);
+		return;
+	}
+	if (!Arena)
+	{
+		Finish(false, TEXT("no arena"));
+		return;
+	}
+	if (Phase == 1)
+	{
+		Say(FString::Printf(TEXT("arena %s, started by itself: %d"), *Arena->GetName(), Arena->IsFighting() ? 1 : 0));
+		Arena->StartArena();
+		Go(2, 0.5);
+		return;
+	}
+	if (Phase == 2)
+	{
+		for (TActorIterator<ACIEnemy> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead())
+			{
+				UGameplayStatics::ApplyDamage(*It, 600.0f, this, MyPawn, nullptr);
+			}
+		}
+		if (bEndlessTest)
+		{
+			if (FCIRun::EndlessWave != LastWave)
+			{
+				LastWave = FCIRun::EndlessWave;
+				Say(FString::Printf(TEXT("wave %d after %.1f s: %s"), LastWave, Now - PhaseStart, *FCIRun::EndlessSpec(LastWave)));
+				PhaseStart = Now;
+				if (LastWave >= 7)
+				{
+					Finish(true, TEXT("7 waves"));
+				}
+			}
+			else if (Now - PhaseStart > 45.0)
+			{
+				Finish(false, FString::Printf(TEXT("stuck in wave %d"), LastWave));
+			}
+		}
+		else if (FCIRun::Checkpoint.bValid)
+		{
+			Expected = FCIRun::Checkpoint.Where;
+			Say(FString::Printf(TEXT("checkpoint at %s, weapons %s"), *Expected.ToCompactString(), *FString::JoinBy(FCIRun::Checkpoint.Cleared, TEXT(","), [](FName N) { return N.ToString(); })));
+			MyPawn->SetActorLocation(Expected + FVector(0.0f, 0.0f, 400.0f));
+			bRedKey = false;
+			RestartAfterDeath();
+			Go(3, 5.0);
+		}
+		else if (Now - PhaseStart > 100.0)
+		{
+			Finish(false, TEXT("no checkpoint"));
+		}
+		return;
+	}
+	if (Phase == 3)
+	{
+		const float Off = FVector::Dist(MyPawn->GetActorLocation(), Expected);
+		bool bQuiet = true;
+		for (TActorIterator<ACIArenaDirector> It(GetWorld()); It; ++It)
+		{
+			bQuiet &= !(FCIRun::Checkpoint.Cleared.Contains(It->GetFName()) && It->IsFighting());
+		}
+		SaveWindowShot(FPaths::ProjectSavedDir() / TEXT("Tour/30_checkpoint.jpg"));
+		Finish(Off < 150.0f && bQuiet && FCIRun::Checkpoint.bValid, FString::Printf(TEXT("%.0f cm from the checkpoint, arena quiet %d"), Off, bQuiet ? 1 : 0));
+	}
+}
+
+bool ACIPlayerController::SaveWindowShot(const FString& Path)
+{
+	if (!FSlateApplication::IsInitialized() || !GEngine || !GEngine->GameViewport)
+	{
+		return false;
 	}
 	TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow();
 	if (!Window.IsValid())
 	{
-		return;
+		return false;
 	}
 	TArray<FColor> Pixels;
 	FIntVector Size;
 	if (!FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size) || Pixels.Num() == 0)
 	{
-		return;
+		return false;
 	}
 	for (FColor& P : Pixels)
 	{
@@ -323,8 +526,7 @@ void ACIPlayerController::CaptureDemoFrame()
 	if (Jpeg.IsValid() && Jpeg->SetRaw(Pixels.GetData(), Pixels.Num() * sizeof(FColor), Size.X, Size.Y, ERGBFormat::BGRA, 8))
 	{
 		const TArray64<uint8>& Data = Jpeg->GetCompressed(92);
-		const FString Path = DemoDir() / FString::Printf(TEXT("f%05d.jpg"), DemoFrame);
-		FFileHelper::SaveArrayToFile(Data, *Path);
-		++DemoFrame;
+		return FFileHelper::SaveArrayToFile(Data, *Path);
 	}
+	return false;
 }

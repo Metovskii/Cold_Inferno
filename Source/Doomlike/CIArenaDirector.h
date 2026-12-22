@@ -94,6 +94,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Arena")
 	void StartArena();
 
+	/** A wave is running: enemies alive or still to come. */
+	bool IsFighting() const { return bStarted && !bFinished && (Queue.Num() > 0 || Alive.Num() > 0); }
+
+	/** Checkpoint restart: this arena was already cleared, so it stays quiet and its doors and portal are open. */
+	void RestoreCleared();
+
 	/** Switch the arena off (the player respawned past it). */
 	void StopArena() { bFinished = true; Queue.Reset(); }
 
@@ -139,6 +145,7 @@ private:
 	float NextPeriodicSupply = 0.0f;
 	bool bBossWave = false;
 	bool bBossSeen = false;
+	bool bEndless = false;
 
 	UPROPERTY(Transient)
 	TArray<TWeakObjectPtr<AActor>> Bosses;

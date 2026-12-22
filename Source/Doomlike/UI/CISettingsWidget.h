@@ -11,7 +11,7 @@ class UVerticalBox;
 class UWidget;
 
 /**
- * Settings screen with four tabs: GENEL (volumes, mouse, FOV), GORUNTU (resolution, window mode, quality, VSync),
+ * Settings screen with five tabs: GENEL (volumes, mouse, FOV), OYNANIS (comfort and accessibility), GORUNTU (resolution, window mode, quality, VSync),
  * TUSLAR (rebindable keys) and DIL (pick the language from a list).
  */
 UCLASS()
@@ -39,6 +39,15 @@ protected:
 	UFUNCTION() void OnSfxChanged(float Value);
 	UFUNCTION() void OnSensitivityChanged(float Value);
 	UFUNCTION() void OnFovChanged(float Value);
+	UFUNCTION() void OnShakeChanged(float Value);
+	UFUNCTION() void OnBobChanged(float Value);
+	UFUNCTION() void OnFlashChanged(float Value);
+	UFUNCTION() void OnPadChanged(float Value);
+	UFUNCTION() void OnInvertToggle();
+	UFUNCTION() void OnHintsToggle();
+	UFUNCTION() void OnCrosshairPrev() { StepCrosshair(-1); }
+	UFUNCTION() void OnCrosshairNext() { StepCrosshair(1); }
+	UFUNCTION() void OnTab4() { ShowTab(4); }
 	UFUNCTION() void OnResolutionPrev() { StepResolution(-1); }
 	UFUNCTION() void OnResolutionNext() { StepResolution(1); }
 	UFUNCTION() void OnWindowModePrev() { StepWindowMode(-1); }
@@ -81,6 +90,7 @@ private:
 
 	void StepResolution(int32 Dir);
 	void StepWindowMode(int32 Dir);
+	void StepCrosshair(int32 Dir);
 	void StepQuality(int32 Dir);
 	void PickLanguage(int32 Language);
 	void BeginRebind(int32 Index);
@@ -93,6 +103,13 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SfxValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SensitivityValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> FovValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> ShakeValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> BobValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> FlashValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PadValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> InvertValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> HintsValue;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> CrosshairValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ResolutionValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> WindowModeValue;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> QualityValue;

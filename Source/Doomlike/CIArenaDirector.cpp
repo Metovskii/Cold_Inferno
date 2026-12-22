@@ -56,6 +56,28 @@ void ACIArenaDirector::StartArena()
 	}
 	bStarted = true;
 	WaveStartTime = GetWorld()->GetTimeSeconds() + FirstWaveDelay;
+	if (FCIRun::bEndless)
+	{
+		bEndless = true;
+		Waves = { FCIRun::EndlessSpec(1) };
+	}
+}
+
+void ACIArenaDirector::RestoreCleared()
+{
+	StopArena();
+	bStarted = true;
+	for (ACIDoor* Door : DoorsToOpen)
+	{
+		if (Door)
+		{
+			Door->Open();
+		}
+	}
+	if (PortalToOpen)
+	{
+		PortalToOpen->Activate();
+	}
 }
 
 void ACIArenaDirector::Announce(const FString& Text)
@@ -264,7 +286,16 @@ void ACIArenaDirector::StartWave(int32 Index)
 	}
 	bBossSeen = false;
 	NextSpawnTime = GetWorld()->GetTimeSeconds();
-	if (!bBossWave)
+	if (bEndless)
+	{
+		FCIRun::EndlessWave = Index + 1;
+		MaxAlive = FMath::Min(14 + Index / 2, 26);
+	}
+	if (!bBossWave && bEndless)
+	{
+		Announce(CILoc::Printf(TEXT("DALGA %d"), Index + 1));
+	}
+	else if (!bBossWave)
 	{
 		Announce(CILoc::Printf(TEXT("DALGA %d / %d"), Index + 1, Waves.Num()));
 	}
@@ -429,10 +460,40 @@ void ACIArenaDirector::Tick(float DeltaSeconds)
 	LastRemaining = -1;
 	Rescues = 0;
 
+	if (bEndless)
+	{
+		Waves.Add(FCIRun::EndlessSpec(Waves.Num() + 1));
+		// Something to heal with after every wave, a cryo cannon early on, armour after a boss.
+		auto OnFloor = [this](float X) -> FVector
+		{
+			const FVector Top = GetActorLocation() + FVector(X, 0.0f, 300.0f);
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(CIEndlessDrop), false, this);
+			return (GetWorld()->LineTraceSingleByChannel(Hit, Top, Top - FVector(0.0f, 0.0f, 3000.0f), ECC_WorldStatic, Params) ? Hit.ImpactPoint : GetActorLocation())
+				+ FVector(0.0f, 0.0f, 40.0f);
+		};
+		ACIPickup::SpawnDrop(GetWorld(), bBossWave ? ECIPickupType::BigHealth : ECIPickupType::Health, OnFloor(420.0f), bBossWave ? 100 : 25);
+		if (WaveIndex + 1 == 3)
+		{
+			ACIPickup::SpawnDrop(GetWorld(), ECIPickupType::Cryo, OnFloor(-420.0f), 60);
+		}
+		else if (bBossWave || (WaveIndex + 1) % 3 == 0)
+		{
+			ACIPickup::SpawnDrop(GetWorld(), bBossWave ? ECIPickupType::BigArmor : ECIPickupType::Armor, OnFloor(-420.0f), bBossWave ? 100 : 25);
+		}
+	}
 	if (WaveIndex + 1 >= Waves.Num())
 	{
 		bFinished = true;
-		Announce(FinishMessage);
+		ACIPlayerController* PC = Cast<ACIPlayerController>(GetWorld()->GetFirstPlayerController());
+		if (PC && PC->TakeCheckpoint(this))
+		{
+			Announce(CILoc::Tr(FinishMessage) + TEXT("   \u00B7   ") + CILoc::Tr(TEXT("Kontrol noktas\u0131")));
+		}
+		else
+		{
+			Announce(FinishMessage);
+		}
 		if (PortalToOpen)
 		{
 			PortalToOpen->Activate();

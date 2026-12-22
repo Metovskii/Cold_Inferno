@@ -25,6 +25,8 @@ public:
 	void SetKeys(bool bRed, bool bBlue);
 	void ShowHitMarker(bool bKill);
 	void ShowHeadshot();
+	/** A control hint in a small panel at the left edge, for a few seconds. */
+	void ShowHint(const FText& Hint);
 	float HeadshotTime = -10.0f;
 	/** RelativeYaw: 0 = attacker ahead, 90 = right, -90 = left, 180 = behind. */
 	void ShowDamageDirection(float RelativeYaw);
@@ -69,6 +71,14 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> FpsText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UWidget> HintPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> HintText;
+
+	float HintTime = -100.0f;
 
 	int32 FpsFrames = 0;
 	float FpsTime = 0.0f;

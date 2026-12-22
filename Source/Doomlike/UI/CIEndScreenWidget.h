@@ -24,6 +24,11 @@ public:
 	bool bStarTime = false;
 	/** Leaderboard place (1-5), 0 = not on the board. */
 	int32 Rank = 0;
+	/** Endless arena: the wave reached (0 = campaign). */
+	int32 EndlessWave = 0;
+	bool bEndlessRecord = false;
+	/** The restart goes back to a checkpoint and not to the start of the chapter. */
+	bool bCheckpoint = false;
 protected:
 	virtual void BuildWidget(UCanvasPanel* Root) override;
 	virtual void NativeOnInitialized() override;

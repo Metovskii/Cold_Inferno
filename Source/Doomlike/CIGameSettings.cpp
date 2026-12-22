@@ -22,6 +22,9 @@ UCIGameSettings* UCIGameSettings::Get()
 		if (!GCISettings)
 		{
 			GCISettings = Cast<UCIGameSettings>(UGameplayStatics::CreateSaveGameObject(UCIGameSettings::StaticClass()));
+			// First start: the language of the system, English when it is not one of ours.
+			const FString System = FPlatformMisc::GetDefaultLanguage().Left(2).ToLower();
+			GCISettings->Language = System == TEXT("tr") ? 0 : System == TEXT("es") ? 2 : System == TEXT("de") ? 3 : 1;
 		}
 		GCISettings->AddToRoot();
 	}
@@ -31,6 +34,34 @@ UCIGameSettings* UCIGameSettings::Get()
 void UCIGameSettings::Save()
 {
 	UGameplayStatics::SaveGameToSlot(this, SettingsSlot, 0);
+}
+
+bool UCIGameSettings::SubmitEndless(int32 Wave, int32 Kills)
+{
+	EndlessWaves.SetNumZeroed(3);
+	EndlessKills.SetNumZeroed(3);
+	const int32 D = FMath::Clamp(Difficulty, 0, 2);
+	if (Wave < EndlessWaves[D] || (Wave == EndlessWaves[D] && Kills <= EndlessKills[D]))
+	{
+		return false;
+	}
+	EndlessWaves[D] = Wave;
+	EndlessKills[D] = Kills;
+	Save();
+	return true;
+}
+
+FLinearColor UCIGameSettings::CrosshairColor() const
+{
+	static const FLinearColor Colors[NumCrosshairs] = { FLinearColor::White, FLinearColor(0.25f, 1.0f, 0.3f), FLinearColor(1.0f, 0.9f, 0.15f),
+		FLinearColor(1.0f, 0.2f, 0.15f), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f) };
+	return Colors[FMath::Clamp(Crosshair, 0, NumCrosshairs - 1)];
+}
+
+FText UCIGameSettings::CrosshairName(int32 Index)
+{
+	static const TCHAR* Names[NumCrosshairs] = { TEXT("Buz"), TEXT("Ye\u015Fil"), TEXT("Sar\u0131"), TEXT("K\u0131rm\u0131z\u0131"), TEXT("Kapal\u0131") };
+	return CILoc::T(Names[FMath::Clamp(Index, 0, NumCrosshairs - 1)]);
 }
 
 USoundAttenuation* FCIAudio::Attenuation()

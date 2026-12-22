@@ -14,6 +14,9 @@ class DOOMLIKE_API UCIMainMenuWidget : public UCIWidgetBase
 	GENERATED_BODY()
 
 public:
+	/** Screen tour (-CITour): opens the menu's screens one after the other. */
+	void TourOpen(int32 Step);
+
 	/** Level opened by "Yeni Oyun". */
 	FString GameMap = TEXT("/Game/ColdInferno/Maps/MAP_Arena");
 
@@ -44,6 +47,9 @@ protected:
 	UFUNCTION() void OnDifficultyClicked();
 	UFUNCTION() void OnLanguageClicked();
 	UFUNCTION() void OnContinueClicked();
+	UFUNCTION() void OnEndlessClicked();
+	UFUNCTION() void OnCreditsClicked();
+	void OnCreditsClosed();
 	void OnSlotsClosed();
 
 	void OnSettingsClosed();
@@ -63,6 +69,12 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UCISlotsWidget> SlotsScreen;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UCICreditsWidget> Credits;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UTextBlock> EndlessLabel;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UTextBlock> LanguageLabel;

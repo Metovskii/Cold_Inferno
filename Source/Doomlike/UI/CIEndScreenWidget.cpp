@@ -50,13 +50,22 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 		: TEXT("Buz cehennemi bir kurban daha ald\u0131..."));
 	AddCentered(MakeText(Title, 72, bVictory ? CIColors::Gold() : FLinearColor(0.95f, 0.15f, 0.15f)), 6.0f);
 	AddCentered(MakeText(Sub, 22, CIColors::Ice(), false), 26.0f);
+	if (EndlessWave > 0)
+	{
+		AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("DALGA %d"), EndlessWave)), 48, CIColors::Gold()), 4.0f);
+		AddCentered(MakeText(FText::FromString(bEndlessRecord ? CILoc::Tr(TEXT("YEN\u0130 REKOR!")) : CILoc::Printf(TEXT("EN \u0130Y\u0130 %d"), UCIGameSettings::Get()->BestEndlessWave())),
+			22, bEndlessRecord ? CIColors::Gold() : CIColors::Ice()), 18.0f);
+	}
 
 	const int32 Minutes = FMath::FloorToInt(Seconds / 60.0f);
 	const int32 Secs = FMath::FloorToInt(Seconds) % 60;
 	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("S\u00FCre  %02d:%02d"), Minutes, Secs)), 24, CIColors::Cyan(), false), 6.0f);
 	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("\u00D6ld\u00FCr\u00FClen d\u00FC\u015Fman  %d"), Kills)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("\u00D6l\u00FCm  %d"), Deaths)), 24, CIColors::Cyan(), false), 6.0f);
-	AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("Gizli alan  %d / %d"), Secrets, SecretsTotal)), 24, CIColors::Cyan(), false), 6.0f);
+	if (EndlessWave == 0)
+	{
+		AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("\u00D6l\u00FCm  %d"), Deaths)), 24, CIColors::Cyan(), false), 6.0f);
+		AddCentered(MakeText(FText::FromString(CILoc::Printf(TEXT("Gizli alan  %d / %d"), Secrets, SecretsTotal)), 24, CIColors::Cyan(), false), 6.0f);
+	}
 	AddCentered(MakeText(FText::Format(CILoc::T(TEXT("Zorluk  {0}")), UCIGameSettings::DifficultyName(Difficulty)), 24, CIColors::Cyan(), false), 18.0f);
 
 	if (bVictory)
@@ -93,7 +102,7 @@ void UCIEndScreenWidget::BuildWidget(UCanvasPanel* Root)
 
 	UButton* Restart = nullptr;
 	UButton* MainMenu = nullptr;
-	AddCentered(MakeButton(FText::FromString(bVictory ? TEXT("TEKRAR OYNA") : TEXT("TEKRAR BA\u015ELA")), Restart), 12.0f);
+	AddCentered(MakeButton(FText::FromString(bVictory ? TEXT("TEKRAR OYNA") : bCheckpoint ? TEXT("KONTROL NOKTASINDAN DEVAM") : TEXT("TEKRAR BA\u015ELA")), Restart), 12.0f);
 	AddCentered(MakeButton(FText::FromString(TEXT("ANA MEN\u00DCYE D\u00D6N")), MainMenu), 0.0f);
 	Restart->OnClicked.AddDynamic(this, &UCIEndScreenWidget::OnRestartClicked);
 	MainMenu->OnClicked.AddDynamic(this, &UCIEndScreenWidget::OnMainMenuClicked);

@@ -1,4 +1,12 @@
 #include "Doomlike.h"
+#include "CILoading.h"
 #include "Modules/ModuleManager.h"
 
-IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Doomlike, "Doomlike");
+class FDoomlikeModule : public FDefaultGameModuleImpl
+{
+public:
+	virtual void StartupModule() override { CILoading::Register(); }
+	virtual void ShutdownModule() override { CILoading::Unregister(); }
+};
+
+IMPLEMENT_PRIMARY_GAME_MODULE(FDoomlikeModule, Doomlike, "Doomlike");

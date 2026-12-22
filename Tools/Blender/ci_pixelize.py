@@ -129,11 +129,65 @@ def pickups():
         print(f, img.size)
 
 
+# ------------------------------------------------------------------ decor
+def decor(only=None):
+    """Raw prop renders -> Art/Decor at twice the v0.10 resolution, fitted into the footprint of the old drawing.
+
+    Blender/Decor/footprint.json keeps canvas size and drawing box of every v0.10 sprite, so the maps keep their sizes."""
+    src = os.path.join(RAW, "Decor", "raw")
+    dst = os.path.join(ART, "Decor")
+    spec = os.path.join(RAW, "Decor", "footprint.json")
+    if not os.path.exists(spec):
+        boxes = {}
+        for f in sorted(os.listdir(dst)):
+            if f.endswith(".png"):
+                im = Image.open(os.path.join(dst, f)).convert("RGBA")
+                boxes[f[:-4]] = [list(im.size), list(im.getbbox())]
+        json.dump(boxes, open(spec, "w"), indent=0)
+    foot = json.load(open(spec))
+    sets = {}
+    for f in sorted(os.listdir(src)):
+        n = f[:-4]
+        if n in foot and (not only or n[2:].rsplit("_", 1)[0] in only or n[2:] in only):
+            sets.setdefault(n[:-2] if n[-2:] in ("_0", "_1", "_2") else n, []).append(n)
+    for names in sets.values():
+        raw = [Image.open(os.path.join(src, n + ".png")).convert("RGBA") for n in names]
+        # Frames of one animation share the scale and the foot line: they are framed differently because the flames move.
+        crops = [r.crop(r.getchannel("A").point(lambda a: 255 if a > 90 else 0).getbbox()) for r in raw]
+        out = []
+        for n, c in zip(names, crops):
+            (cw, ch), _ = foot[n]
+            x0 = min(foot[m][1][0] for m in names)
+            y0 = min(foot[m][1][1] for m in names)
+            x1 = max(foot[m][1][2] for m in names)
+            y1 = max(foot[m][1][3] for m in names)
+            bw, bh = (x1 - x0) * 2 - 2, (y1 - y0) * 2 - 2
+            # thin props may grow a little wider than the old drawing, inside the canvas
+            k = min((cw * 2 - 4) / c.width, bh / c.height) if bw / bh < 0.8 else min((bw * 1.06) / c.width, (ch * 2 - 4) / c.height)
+            k = min(k, (cw * 2 - 2) / c.width, (ch * 2 - 2) / c.height)
+            out.append((n, c, k, (x0 + x1) if n[2:] not in ("Cart",) else cw, y1 * 2 - 1))
+        k = min(o[2] for o in out)
+        imgs = []
+        for n, c, _, cx, foot_y in out:
+            (cw, ch), _b = foot[n]
+            im = lift(harden(downscale(c, (max(1, round(c.width * k)), max(1, round(c.height * k)))), 120), 1.1, 1.12)
+            sheet = Image.new("RGBA", (cw * 2, ch * 2), (0, 0, 0, 0))
+            x = min(max(round(cx - im.width / 2), 1), cw * 2 - im.width - 1)
+            sheet.paste(im, (x, max(1, min(foot_y, ch * 2 - 1) - im.height)))
+            imgs.append((n, sheet))
+        pal = build_palette([i for _, i in imgs], 72)
+        for n, im in imgs:
+            outline(apply_palette(im, pal)).save(os.path.join(dst, n + ".png"))
+    print("decor", sum(map(len, sets.values())))
+
+
 if __name__ == "__main__":
     kind = sys.argv[1] if len(sys.argv) > 1 else "weapons"
     if kind == "weapons":
         weapons()
     elif kind == "pickups":
         pickups()
+    elif kind == "decor":
+        decor(sys.argv[2:] or None)
     elif kind == "enemies":
         enemies(sys.argv[2:] or None)

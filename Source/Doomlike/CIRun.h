@@ -82,6 +82,30 @@ struct DOOMLIKE_API FCIRun
 	/** Chapter 2 or 3: the controller sends the player through the MAP_Arena portal tagged CIChapter<N>. */
 	static int32 JumpChapter;
 
+	// --- v1.0 checkpoint: taken when an arena is cleared, used by the restart after a death
+	struct FCheckpoint
+	{
+		bool bValid = false;
+		FString Level;
+		int32 Chapter = 0;
+		TSet<FName> Cleared;      // arena directors that are done
+		FCIPlayerSnapshot Kit;
+		FVector Where = FVector::ZeroVector;
+		float Yaw = 0.0f;
+		bool bRedKey = false;
+		bool bBlueKey = false;
+	};
+	static FCheckpoint Checkpoint;
+
+	// --- v1.0 endless arena: waves without end in the first arena, played outside the save slots
+	static bool bEndless;
+	static int32 EndlessWave;
+	static void StartEndless(const UObject* WorldContext);
+	/** Enemy list of wave Number (from 1), in the director's "Name:Count" form. */
+	static FString EndlessSpec(int32 Number);
+	/** Enemies grow tougher from wave 6 on; bosses start at half of their campaign health. */
+	static float EndlessHealthScale(bool bBoss);
+
 	/** Fresh run (main menu "new game" or Play in editor without a transition). */
 	static void Reset();
 };
