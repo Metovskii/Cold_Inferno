@@ -50,7 +50,17 @@ namespace
 		{ TEXT("S11_Taht"),     TEXT("MAP_10_Taht"),     TEXT("Taht_Yonetici"),      4, TEXT("KisKrali"),         9.0f, 2 },
 	};
 
+	// Match-cut shot: before its fight every scene films the same move with the same weapon (walk in, slow drift,
+	// one shot on the same frame), so the edit can cut from map to map on an identical frame.
+	constexpr int32 MatchWeapon = 1;
+	constexpr float MatchStart = 0.6f;
+	constexpr float MatchLength = 2.4f;
+	constexpr float MatchShot = 1.7f;
+
 	int32 DemoScene = -1;      // survives level loads
+	TWeakObjectPtr<ACIArenaDirector> DemoDirector;
+	bool bDemoCombat = false;
+	float DemoCombatStart = 0.0f;
 	int32 DemoFrame = 0;
 	FString DemoLog;
 	TWeakObjectPtr<AActor> DemoTarget;
@@ -93,8 +103,10 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 		{
 			FCIRun::UnlockAbility(i);
 		}
-		CIArm(Scene.Weapon);
-		// Into the arena: stand a little off its centre on the navmesh and start its waves for real.
+		CIArm(MatchWeapon);
+		DemoDirector = nullptr;
+		bDemoCombat = false;
+		// Into the arena: stand off its centre on the navmesh; its waves start after the match-cut shot.
 		if (FCString::Strlen(Scene.Director) > 0)
 		{
 			for (TActorIterator<ACIArenaDirector> It(World); It; ++It)
@@ -109,7 +121,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 					continue;
 				}
 				const FVector Center = It->GetActorLocation();
-				FVector Spot = Center + FVector(-650.0f, 0.0f, 0.0f);
+				FVector Spot = Center + FVector(-1100.0f, 0.0f, 0.0f);
 				if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
 				{
 					FNavLocation OnNav;
@@ -120,17 +132,11 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 				}
 				Walker->TeleportTo(Spot + FVector(0.0f, 0.0f, 100.0f), FRotator(0.0f, (Center - Spot).Rotation().Yaw, 0.0f));
 				SetControlRotation(FRotator(0.0f, (Center - Spot).Rotation().Yaw, 0.0f));
-				It->StartArena();
+				DemoDirector = *It;
 				break;
 			}
 		}
 		DemoYaw = GetControlRotation().Yaw;
-		TArray<FString> Names;
-		FString(Scene.Extra).ParseIntoArray(Names, TEXT(","));
-		for (int32 i = 0; i < Names.Num(); ++i)
-		{
-			CISpawn(Names[i], 1500.0f + i * 200.0f, (i - (Names.Num() - 1) * 0.5f) * 20.0f);
-		}
 		DemoTarget = nullptr;
 		DemoRetarget = 0.0f;
 	}
@@ -139,9 +145,52 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 		return;
 	}
 
+	if (!bDemoCombat)
+	{
+		// The match-cut shot: level camera, steady walk forward, a slow drift right, one shot at MatchShot.
+		const float M = DemoTime - MatchStart;
+		SetControlRotation(FRotator(0.0f, DemoYaw + FMath::Max(0.0f, M) * 5.0f, 0.0f));
+		if (M >= 0.0f)
+		{
+			Walker->AddMovementInput(FRotationMatrix(FRotator(0.0f, GetControlRotation().Yaw, 0.0f)).GetUnitAxis(EAxis::X), 0.35f);
+			const bool bShot = M >= MatchShot && M < MatchShot + 0.1f;
+			if (bShot != bDemoFiring)
+			{
+				bDemoFiring = bShot;
+				CIFire(bShot ? 1 : 0);
+			}
+			if (M < DeltaTime)
+			{
+				DemoLog += FString::Printf(TEXT("%d %s_M\n"), DemoFrame, Scene.Tag);
+			}
+			CaptureDemoFrame();
+		}
+		if (M < MatchLength)
+		{
+			return;
+		}
+		// Then the fight: the scene's weapon, the arena's waves for real, the extra enemies in front.
+		CIFire(0);
+		bDemoFiring = false;
+		bDemoCombat = true;
+		DemoCombatStart = DemoTime;
+		CIArm(Scene.Weapon);
+		if (DemoDirector.IsValid())
+		{
+			DemoDirector->StartArena();
+		}
+		TArray<FString> Names;
+		FString(Scene.Extra).ParseIntoArray(Names, TEXT(","));
+		for (int32 i = 0; i < Names.Num(); ++i)
+		{
+			CISpawn(Names[i], 1500.0f + i * 200.0f, (i - (Names.Num() - 1) * 0.5f) * 20.0f);
+		}
+		DemoYaw = GetControlRotation().Yaw;
+	}
+
 	// Footage starts once the first wave is in; the player turns to the nearest enemy in sight and strafes.
 	const float Lead = 3.2f;
-	const float T = DemoTime - Lead;
+	const float T = DemoTime - DemoCombatStart - Lead;
 	const FVector Eye = Walker->GetPawnViewLocation();
 	DemoRetarget -= DeltaTime;
 	ACIEnemy* Current = Cast<ACIEnemy>(DemoTarget.Get());
@@ -180,11 +229,12 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 	FRotator Want(-2.0f, DemoYaw + FMath::Sin(DemoTime * 0.6f) * 25.0f, 0.0f);
 	if (Current)
 	{
-		Want = (Current->GetActorLocation() + FVector(0.0f, 0.0f, 30.0f) - Eye).Rotation();
+		Want = (Current->GetActorLocation() + FVector(0.0f, 0.0f, 60.0f) - Eye).Rotation();
 		DemoYaw = Want.Yaw;
 	}
 	const FRotator Now = FMath::RInterpTo(GetControlRotation(), Want, DeltaTime, 6.0f);
-	SetControlRotation(FRotator(FMath::Clamp(FRotator::NormalizeAxis(Now.Pitch), -30.0f, 30.0f), Now.Yaw, 0.0f));
+	// Pitch kept near level: a camera that dips to the floor at close or dying enemies reads badly in the trailer.
+	SetControlRotation(FRotator(FMath::Clamp(FRotator::NormalizeAxis(Now.Pitch), -8.0f, 14.0f), Now.Yaw, 0.0f));
 	// Circle-strafe: sideways with a slow change of direction, a little forward and back.
 	const FRotator Flat(0.0f, Now.Yaw, 0.0f);
 	Walker->AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y), 0.6f * FMath::Sin(DemoTime * 0.8f));
@@ -205,7 +255,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 
 	if (T >= 0.0f)
 	{
-		if (DemoFrame == 0 || T < DeltaTime)
+		if (T < DeltaTime)
 		{
 			DemoLog += FString::Printf(TEXT("%d %s\n"), DemoFrame, Scene.Tag);
 		}
@@ -217,6 +267,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 		bDemoFiring = false;
 		bDemoSetup = false;
 		bDemoAbility = false;
+		bDemoCombat = false;
 		DemoTime = 0.0f;
 		++DemoScene;
 		const FString Dir = FPaths::ProjectSavedDir() / TEXT("Demo");
