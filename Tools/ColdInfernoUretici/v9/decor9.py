@@ -435,7 +435,7 @@ def build():
         save(D, f"T_Mushroom_{i}", glow_mushroom(i))
     save(D, "T_Gravestone", gravestone(0))
     save(D, "T_Gravestone_Snow", gravestone(1, True))
-    save(D, "T_Coffin", coffin())
+    save(D, "T_Coffin", coffin().transpose(Image.ROTATE_270))   # painted lying down, stands upright in the crypt
     save(D, "T_Cage", cage())
     save(D, "T_Chains", chains())
     save(D, "T_BonePile", bone_pile())

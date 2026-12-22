@@ -1,7 +1,8 @@
-"""Cold Inferno - turn Blender renders into pixel-art sprites (run with the system Python, needs Pillow).
+"""Cold Inferno - turn Blender renders into pixel-art sprites (run with the system Python, needs Pillow and numpy).
 
     python Tools/Blender/ci_pixelize.py weapons        raw weapon renders -> SourceArt/ColdInferno/Art/Weapons
     python Tools/Blender/ci_pixelize.py enemies [Name] raw enemy frames   -> SourceArt/ColdInferno/Art/Enemies/T_<Sheet>.png
+    python Tools/Blender/ci_pixelize.py pickups        raw pickup renders -> SourceArt/ColdInferno/Art/Pickups
 
 Steps per frame: area downscale with premultiplied alpha, hard alpha edge, a shared palette per
 weapon / per enemy (so all frames match), a light contrast lift and a 1 px dark outline.
@@ -10,6 +11,7 @@ import json
 import os
 import sys
 
+import numpy as np
 from PIL import Image, ImageEnhance
 
 PROJECT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -25,13 +27,11 @@ def downscale(img, size):
 
 
 def harden(img, cut=110):
-    px = img.load()
-    w, h = img.size
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            px[x, y] = (r, g, b, 255) if a >= cut else (0, 0, 0, 0)
-    return img
+    a = np.array(img)
+    solid = a[..., 3] >= cut
+    a[..., 3] = 255
+    a[~solid] = 0
+    return Image.fromarray(a)
 
 
 def lift(img, contrast=1.12, saturation=1.15):
@@ -63,20 +63,12 @@ def apply_palette(img, pal):
 
 
 def outline(img, color=OUTLINE):
-    w, h = img.size
-    src = img.load()
-    out = img.copy()
-    dst = out.load()
-    for y in range(h):
-        for x in range(w):
-            if src[x, y][3]:
-                continue
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < w and 0 <= ny < h and src[nx, ny][3] and src[nx, ny][:3] != color[:3]:
-                    dst[x, y] = color
-                    break
-    return out
+    a = np.array(img)
+    solid = a[..., 3] > 0
+    src = np.pad(solid & (a[..., :3] != color[:3]).any(-1), 1)
+    near = src[1:-1, 2:] | src[1:-1, :-2] | src[2:, 1:-1] | src[:-2, 1:-1]
+    a[near & ~solid] = color
+    return Image.fromarray(a)
 
 
 def pixelize_set(paths, size, colors=48, cut=110, edge=True):
@@ -86,7 +78,7 @@ def pixelize_set(paths, size, colors=48, cut=110, edge=True):
 
 
 # ------------------------------------------------------------------ weapons
-WEAPON_SIZE = (320, 160)
+WEAPON_SIZE = (480, 240)
 
 
 def weapons():
@@ -97,7 +89,7 @@ def weapons():
     for n in names:
         groups.setdefault(n.split("_")[1], []).append(n)
     for weapon, files in groups.items():
-        out = pixelize_set([os.path.join(src, f) for f in files], WEAPON_SIZE, colors=56)
+        out = pixelize_set([os.path.join(src, f) for f in files], WEAPON_SIZE, colors=80)
         for f, img in zip(files, out):
             img.save(os.path.join(dst, f))
         print(f"{weapon}: {len(files)} kare")
@@ -124,9 +116,24 @@ def enemies(only=None):
         print(f"{name}: {len(files)} kare -> {layout['sheet']} {sheet.size}")
 
 
+# ------------------------------------------------------------------ pickups
+def pickups():
+    """Trimmed to the drawing: the game sizes a pickup by its texture."""
+    src = os.path.join(RAW, "Pickups", "raw")
+    for f in sorted(os.listdir(src)):
+        raw = Image.open(os.path.join(src, f)).convert("RGBA")
+        img = lift(harden(downscale(raw, (raw.width // 4, raw.height // 4))))
+        x0, y0, x1, y1 = img.getbbox()
+        img = img.crop((x0 - 1, y0 - 1, x1 + 1, y1 + 1))
+        outline(apply_palette(img, build_palette([img], 64))).save(os.path.join(ART, "Pickups", f))
+        print(f, img.size)
+
+
 if __name__ == "__main__":
     kind = sys.argv[1] if len(sys.argv) > 1 else "weapons"
     if kind == "weapons":
         weapons()
+    elif kind == "pickups":
+        pickups()
     elif kind == "enemies":
         enemies(sys.argv[2:] or None)

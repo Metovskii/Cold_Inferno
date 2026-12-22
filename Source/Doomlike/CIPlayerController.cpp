@@ -230,6 +230,22 @@ void ACIPlayerController::OnPossess(APawn* InPawn)
 	if (UCameraComponent* Camera = InPawn->FindComponentByClass<UCameraComponent>())
 	{
 		Camera->bUsePawnControlRotation = true;
+
+		// v0.11 look, on top of every map's own volume: open shadows (dark halls stay dark but readable), a soft glow
+		// around fire and ice, a lighter vignette and a touch more colour.
+		FPostProcessSettings& Look = Camera->PostProcessSettings;
+		Look.bOverride_ColorGammaShadows = true;
+		Look.ColorGammaShadows = FVector4(1.0f, 1.0f, 1.0f, 1.18f);
+		Look.bOverride_ColorGainMidtones = true;
+		Look.ColorGainMidtones = FVector4(1.0f, 1.0f, 1.0f, 1.08f);
+		Look.bOverride_ColorContrast = true;
+		Look.ColorContrast = FVector4(1.0f, 1.0f, 1.0f, 1.06f);
+		Look.bOverride_BloomIntensity = true;
+		Look.BloomIntensity = 0.7f;
+		Look.bOverride_VignetteIntensity = true;
+		Look.VignetteIntensity = 0.3f;
+		Look.bOverride_MotionBlurAmount = true;
+		Look.MotionBlurAmount = 0.0f;
 	}
 	if (PlayerCameraManager)
 	{

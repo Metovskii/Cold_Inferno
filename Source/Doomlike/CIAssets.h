@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Components/MaterialBillboardComponent.h"
 
 class UTexture2D;
 class USoundBase;
@@ -19,6 +20,14 @@ namespace CIAssets
 	DOOMLIKE_API UTexture2D* Texture(const TCHAR* Folder, const FString& Name);
 	/** Pixel size of a texture, also right while the editor is still compiling it (GetSizeX is a placeholder then). */
 	DOOMLIKE_API FVector2D TexSize(const UTexture2D* Texture);
+	/** Half width and half height of a billboard. The engine draws BaseSizeX along the screen's up axis and BaseSizeY along its right axis. */
+	inline void SetBillboardSize(FMaterialSpriteElement& Element, float HalfWidth, float HalfHeight)
+	{
+		Element.BaseSizeX = HalfHeight;
+		Element.BaseSizeY = HalfWidth;
+	}
+	/** Billboard half height for a sprite standing on the floor (UMaterialBillboardComponent sizes are half extents). */
+	inline float StandingHalfHeight(float Height) { return Height * 0.75f; }
 	DOOMLIKE_API TArray<UTexture2D*> Frames(const TCHAR* Folder, const FString& Prefix, int32 Count);
 	DOOMLIKE_API USoundBase* Sound(const FString& Name);
 	DOOMLIKE_API UMaterialInterface* SpriteMaterial();

@@ -5,6 +5,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 ACISpriteActor::ACISpriteActor()
@@ -52,7 +54,15 @@ ACISpriteActor* ACISpriteActor::SpawnFX(UWorld* World, const FVector& Location, 
 		FX->Frames.Add(Tex);
 	}
 	FX->FrameTime = InFrameTime;
-	FX->WorldSize = InWorldSize;
+	// A burst right in front of the eyes must not cover the whole screen: close ones are drawn smaller.
+	float Size = InWorldSize;
+	const APlayerController* PC = World->GetFirstPlayerController();
+	if (PC && PC->PlayerCameraManager)
+	{
+		const float Distance = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Location);
+		Size = FMath::Min(Size, FMath::Max(InWorldSize * 0.12f, Distance * 0.5f));
+	}
+	FX->WorldSize = Size;
 	FX->bLoop = false;
 	FX->bDestroyWhenFinished = true;
 	FX->bStandOnGround = false;
@@ -113,10 +123,12 @@ void ACISpriteActor::SetupSprite()
 	FMaterialSpriteElement Element;
 	Element.Material = SpriteMID;
 	Element.bSizeIsInScreenSpace = false;
-	Element.BaseSizeX = WorldSize * Aspect;
-	Element.BaseSizeY = WorldSize;
+	// The engine takes half extents. Standing sprites use 3/4 of the height and rest on the floor: the same visible height as
+	// before v0.11, when they were drawn twice as big with the lowest quarter under the ground.
+	const float Half = bStandOnGround ? CIAssets::StandingHalfHeight(WorldSize) : WorldSize;
+	CIAssets::SetBillboardSize(Element, Half * Aspect, Half);
 	Billboard->SetElements({ Element });
-	Billboard->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? WorldSize * 0.5f : 0.0f));
+	Billboard->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? Half : 0.0f));
 
 	const bool bLit = LightIntensity > 0.0f;
 	Light->SetVisibility(bLit);
@@ -130,9 +142,9 @@ void ACISpriteActor::SetupSprite()
 
 	if (bBlocking)
 	{
-		const float Half = FMath::Max(BlockRadius + 1.0f, WorldSize * 0.5f);
-		Blocker->SetCapsuleSize(BlockRadius, Half);
-		Blocker->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? Half : 0.0f));
+		const float BlockHalf = FMath::Max(BlockRadius + 1.0f, WorldSize * 0.5f);
+		Blocker->SetCapsuleSize(BlockRadius, BlockHalf);
+		Blocker->SetRelativeLocation(FVector(0.0f, 0.0f, bStandOnGround ? BlockHalf : 0.0f));
 		Blocker->SetCollisionProfileName(TEXT("BlockAll"));
 		Blocker->SetCanEverAffectNavigation(true);
 	}

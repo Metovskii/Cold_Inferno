@@ -175,10 +175,10 @@ void ACISwitch::ShowRune(bool bOn)
 		FMaterialSpriteElement Element;
 		Element.Material = SpriteMID;
 		Element.bSizeIsInScreenSpace = false;
-		Element.BaseSizeX = SpriteHeight * Aspect;
-		Element.BaseSizeY = SpriteHeight;
+		const float Half = CIAssets::StandingHalfHeight(SpriteHeight);
+		CIAssets::SetBillboardSize(Element, Half * Aspect, Half);
 		Sprite->SetElements({ Element });
-		Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, SpriteHeight * 0.5f - 55.0f));
+		Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, Half - 55.0f));
 	}
 	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Tex);
 }
@@ -287,14 +287,13 @@ void ACIExplosiveCrystal::SetupSprite()
 	}
 	SpriteMID = UMaterialInstanceDynamic::Create(Base, this);
 	SpriteMID->SetTextureParameterValue(CIAssets::SpriteParam(), Tex);
-	const float H = 120.0f;
+	const float H = CIAssets::StandingHalfHeight(120.0f);
 	FMaterialSpriteElement Element;
 	Element.Material = SpriteMID;
 	Element.bSizeIsInScreenSpace = false;
-	Element.BaseSizeX = H * CIAssets::TexSize(Tex).X / CIAssets::TexSize(Tex).Y;
-	Element.BaseSizeY = H;
+	CIAssets::SetBillboardSize(Element, H * CIAssets::TexSize(Tex).X / CIAssets::TexSize(Tex).Y, H);
 	Sprite->SetElements({ Element });
-	Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, H * 0.5f - 55.0f));
+	Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, H - 55.0f));
 }
 
 void ACIExplosiveCrystal::Tick(float DeltaSeconds)

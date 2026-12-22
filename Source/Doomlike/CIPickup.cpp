@@ -170,10 +170,10 @@ void ACIPickup::SetupSprite()
 	FMaterialSpriteElement Element;
 	Element.Material = SpriteMID;
 	Element.bSizeIsInScreenSpace = false;
-	Element.BaseSizeX = Height * Aspect;
-	Element.BaseSizeY = Height;
+	const float Half = CIAssets::StandingHalfHeight(Height);
+	CIAssets::SetBillboardSize(Element, Half * Aspect, Half);
 	Sprite->SetElements({ Element });
-	Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, Height * 0.5f - 30.0f));
+	Sprite->SetRelativeLocation(FVector(0.0f, 0.0f, Half - 30.0f));
 }
 
 ACIPickup* ACIPickup::SpawnDrop(UWorld* World, ECIPickupType InType, const FVector& Location, int32 InAmount)

@@ -1,6 +1,7 @@
 // Trailer recorder: run the game with  -CIDemo -benchmark -fps=30  and it plays a scripted fight in every map,
 // writing each frame (HUD included) to Saved/Demo/f00000.jpg ... and the scene cuts to Saved/Demo/scenes.txt.
 // Add  -CINoHUD -CIDemoDir=DemoClean  for footage without the HUD (weapon only), written to Saved/DemoClean.
+// Add  -CIDemoFrom=4 -CIDemoTo=6  to film only those scenes (counted from 1, both included).
 // Fixed time step (-benchmark -fps=30) makes every frame exactly 1/30 s of game time however slow the capture is.
 #include "CIPlayerController.h"
 #include "CIWeaponComponent.h"
@@ -91,10 +92,14 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 		return;
 	}
 	const FString Level = FCIRun::LevelName(this);
-	constexpr int32 NumScenes = UE_ARRAY_COUNT(Scenes);
+	int32 NumScenes = UE_ARRAY_COUNT(Scenes);
+	FParse::Value(FCommandLine::Get(), TEXT("CIDemoTo="), NumScenes);
+	NumScenes = FMath::Clamp(NumScenes, 1, int32(UE_ARRAY_COUNT(Scenes)));
 	if (DemoScene < 0)
 	{
-		DemoScene = 0;
+		DemoScene = 1;
+		FParse::Value(FCommandLine::Get(), TEXT("CIDemoFrom="), DemoScene);
+		DemoScene = FMath::Clamp(DemoScene, 1, NumScenes) - 1;
 	}
 	const FDemoScene& Scene = Scenes[DemoScene];
 	if (!Level.Equals(Scene.Map, ESearchCase::IgnoreCase))

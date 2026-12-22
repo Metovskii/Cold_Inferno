@@ -1,10 +1,10 @@
 {
  "sheet": "T_Bat_Sheet",
  "cell": [
-  128,
-  96
+  192,
+  144
  ],
  "cols": 4,
  "rows": 4,
- "colors": 64
+ "colors": 128
 }

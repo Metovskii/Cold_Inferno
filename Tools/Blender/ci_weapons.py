@@ -14,17 +14,20 @@ import random
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals()
                 else r"C:\Users\user\Documents\Unreal Projects\Doomlike\Tools\Blender")
 import importlib
 import ci_lib as L
+import ci_cast
+from ci_sculpt import Sculpt, painted
 importlib.reload(L)
 
 OUT = os.path.join(L.RAW, "Weapons", "raw")
-SCALE = 4                 # raw renders are SCALE x the final sprite size
-SPRITE = (320, 160)       # final sprite size (HUD scales it by an integer factor)
+SCALE = 3                 # raw renders are SCALE x the final sprite size
+SPRITE = (480, 240)       # final sprite size (HUD scales it by an integer factor)
 
 # ------------------------------------------------------------------ palette
 STEEL = L.mat("W_Steel", L.hex_rgb("#4a5262"), metal=0.6, rough=0.38)
@@ -92,219 +95,419 @@ def casing(name, parent, loc, rot, material=BRASS, r=0.006, length=0.02):
             L.cyl(name + "_Rim", r * 1.12, length * 0.12, Vector(loc), rot, material=material, verts=10, parent=parent)]
 
 
-# ------------------------------------------------------------------ 1. Tabanca (heavy frost pistol)
+# ------------------------------------------------------------------ v0.11: sculpted parts with painted wear
+VOX = 0.0011
+
+
+def W(kind):
+    """Painted surfaces at weapon scale: bright worn edges, grime in the seams."""
+    k = dict(steel=dict(rough=0.34, metal=0.65, grain=0.28, scale=130, bump=0.12, edge=0.9),
+             gold=dict(rough=0.28, metal=0.75, grain=0.25, scale=150, bump=0.15, edge=0.9),
+             wood=dict(rough=0.5, grain=0.4, scale=90, bump=0.3, edge=0.4),
+             skin=dict(rough=0.7, grain=0.35, scale=200, bump=0.4, edge=0.5),
+             bone=dict(rough=0.5, grain=0.3, scale=160, bump=0.3, edge=0.6),
+             ice=dict(rough=0.08, grain=0.25, scale=80, bump=0.2, edge=0.9))[kind]
+    return painted("W_" + kind, size=0.15, **k)
+
+
+def screw(S, c, axis, r=0.0032, col="#c0c8d8"):
+    """A slotted screw head on a side face (axis x) or on top (axis z)."""
+    d = np.array(axis, float) * 0.0016
+    c = np.array(c, float)
+    S.rod(c - d, c + d, r, col, k=0.0004, edge=0.0005)
+    u = np.array((0, 1, 1.0)) if axis[0] else np.array((1.0, 1, 0))
+    S.cut_limb([c + d - u * r * 0.6, c + d + u * r * 0.6], 0.0006, "#101218", k=0.0002)
+
+
+def ring_pts(c, r, n=26, a0=0.0, a1=2 * math.pi, plane="xz"):
+    return [(c[0] + math.cos(a) * r, c[1], c[2] + math.sin(a) * r) if plane == "xz" else (c[0], c[1] + math.cos(a) * r, c[2] + math.sin(a) * r)
+            for a in np.linspace(a0, a1, n)]
+
+
+def guard(S, y0, y1, z0, z1, r=0.0034, col=None):
+    """Trigger guard loop under the frame, and the trigger."""
+    S.limb([(0, y1, z0), (0, y1 + 0.003, (z0 + z1) / 2), (0, y1 - 0.008, z1), (0, y0 + 0.012, z1 - 0.001), (0, y0, z1 + 0.008)], r, col, k=0.002)
+    S.limb([(0, (y0 + y1) / 2 - 0.002, z0), (0, (y0 + y1) / 2 + 0.004, (z0 + z1) / 2), (0, (y0 + y1) / 2 + 0.001, z1 + 0.007)], 0.0026, "#b8c0d0", k=0.001)
+
+
+def skull(S, c, r, side=0, eye="#0a0a10", col="#e0d4b8"):
+    """Small relief skull. side = -1/1: on a flank; 0: facing the player (-Y)."""
+    def at(u, d, v):
+        return (c[0] + side * d, c[1] + u * -side, c[2] + v) if side else (c[0] + u, c[1] - d, c[2] + v)
+
+    def rr(u, d, v):
+        return (d, u, v) if side else (u, d, v)
+    S.ball(at(0, 0, 0.25 * r), rr(r, 0.6 * r, 0.95 * r), col, k=0.0015)
+    S.ball(at(0, 0.05 * r, -0.65 * r), rr(0.58 * r, 0.5 * r, 0.5 * r), col, k=0.0025)
+    for s in (-1, 1):
+        S.cut_ball(at(s * 0.4 * r, 0.6 * r, 0.12 * r), rr(0.29 * r, 0.45 * r, 0.3 * r), eye, k=0.0006)
+    S.cut_ball(at(0, 0.6 * r, -0.3 * r), rr(0.12 * r, 0.3 * r, 0.2 * r), "#0a0a10", k=0.0004)
+    for k in range(4):
+        S.cut_limb([at((k - 1.5) * 0.25 * r, 0.56 * r, -0.68 * r), at((k - 1.5) * 0.25 * r, 0.56 * r, -1.05 * r)], 0.05 * r, "#2a2018", k=0.0002)
+
+
+# ------------------------------------------------------------------ 1. Tabanca: frost magnum
 def build_pistol(root):
     P = root
-    # slide with front taper, serrations and a frost rune strip
-    L.box("Slide", (0.034, 0.20, 0.036), (0, 0.10, 0.055), material=STEEL, bevel=0.004, parent=P)
-    L.box("Slide_Top", (0.022, 0.19, 0.008), (0, 0.10, 0.076), material=STEEL_LIGHT, bevel=0.002, parent=P)
-    serrations("Serr_L", 7, -0.0175, 0.02, 0.06, 0.058, (0.003, 0.004, 0.026), STEEL_DARK, P)
-    serrations("Serr_R", 7, 0.0175, 0.02, 0.06, 0.058, (0.003, 0.004, 0.026), STEEL_DARK, P)
-    L.box("Rune_L", (0.002, 0.10, 0.006), (-0.0178, 0.125, 0.052), material=ICE_GLOW, parent=P)
-    L.box("Rune_L2", (0.002, 0.03, 0.004), (-0.0178, 0.155, 0.062), material=ICE_GLOW, parent=P)
-    L.box("Eject_Port", (0.004, 0.035, 0.016), (0.017, 0.085, 0.062), material=STEEL_DARK, parent=P)
-    # barrel and heavy compensator
-    L.cyl("Barrel", 0.0085, 0.05, (0, 0.215, 0.058), (90, 0, 0), material=STEEL_DARK, parent=P)
-    L.box("Comp", (0.036, 0.045, 0.034), (0, 0.222, 0.058), material=BLUED, bevel=0.005, parent=P)
-    for i, y in enumerate((0.207, 0.222, 0.237)):
-        L.box(f"Comp_Port{i}", (0.038, 0.006, 0.010), (0, y, 0.071), material=STEEL_DARK, parent=P)
-    L.cyl("Bore", 0.0065, 0.004, (0, 0.2455, 0.058), (90, 0, 0), material=RUBBER, verts=12, parent=P)
-    # sights
-    L.box("Front_Sight", (0.005, 0.008, 0.010), (0, 0.205, 0.083), material=STEEL_DARK, parent=P)
-    L.box("Front_Dot", (0.003, 0.002, 0.003), (0, 0.2005, 0.085), material=ICE_GLOW, parent=P)
-    L.box("Rear_Sight", (0.026, 0.010, 0.010), (0, 0.012, 0.083), material=STEEL_DARK, bevel=0.001, parent=P)
-    # frame, dust cover rail, trigger guard
-    L.box("Frame", (0.030, 0.16, 0.020), (0, 0.09, 0.028), material=STEEL_DARK, bevel=0.003, parent=P)
-    for i in range(4):
-        L.box(f"Rail{i}", (0.032, 0.006, 0.004), (0, 0.125 + i * 0.012, 0.016), material=STEEL, parent=P)
-    L.box("Guard_Front", (0.010, 0.006, 0.030), (0, 0.085, 0.004), (0, 0, 0), material=STEEL_DARK, parent=P)
-    L.box("Guard_Bottom", (0.010, 0.05, 0.006), (0, 0.062, -0.010), material=STEEL_DARK, parent=P)
-    L.box("Trigger", (0.006, 0.006, 0.020), (0, 0.055, 0.006), (20, 0, 0), material=STEEL_LIGHT, parent=P)
-    # hammer and beavertail
-    L.box("Hammer", (0.010, 0.012, 0.018), (0, -0.004, 0.072), (-25, 0, 0), material=STEEL_LIGHT, bevel=0.002, parent=P)
-    L.box("Beaver", (0.028, 0.025, 0.010), (0, -0.002, 0.040), (15, 0, 0), material=STEEL_DARK, bevel=0.003, parent=P)
-    # grip: angled, bone panels with brass medallion
-    grip = L.empty("Grip", (0, 0.025, 0.02), (-18, 0, 0), parent=P)
-    L.box("Grip_Core", (0.028, 0.040, 0.12), (0, 0, -0.06), material=STEEL_DARK, bevel=0.004, parent=grip)
+    st, dk, lt = "#7486a8", "#2c3448", "#b4c0d4"
+    S = Sculpt(st, k=0.002)                              # slide: faceted, scalloped, serrated
+    S.slab((0, 0.105, 0.056), (0.036, 0.215, 0.034), r=0.0045)
+    S.slab((0, 0.105, 0.074), (0.022, 0.205, 0.012), lt, r=0.003)
+    S.slab((0, 0.205, 0.05), (0.038, 0.03, 0.04), "#55658a", r=0.005)
     for s in (-1, 1):
-        L.box(f"Grip_Panel{s}", (0.004, 0.034, 0.095), (s * 0.0155, 0.001, -0.058), material=BONE, bevel=0.002, parent=grip)
-        L.cyl(f"Grip_Medal{s}", 0.008, 0.003, (s * 0.018, 0.001, -0.05), (0, 90, 0), material=BRASS, verts=12, parent=grip)
-        L.cyl(f"Grip_Gem{s}", 0.004, 0.003, (s * 0.0195, 0.001, -0.05), (0, 90, 0), material=ICE_GLOW, verts=8, parent=grip)
-    L.box("Mag_Base", (0.032, 0.046, 0.010), (0, -0.001, -0.122), material=BRASS, bevel=0.002, parent=grip)
-    return {"muzzle": Vector((0, 0.25, 0.058)), "eject": Vector((0.03, 0.085, 0.075)), "flash": 0.07}
+        for i in range(8):
+            S.cut_slab((s * 0.0185, 0.012 + i * 0.0066, 0.056), (0.004, 0.0028, 0.028), dk, rot=(14, 0, 0), k=0.0005, r=0.0008)
+        S.cut_slab((s * 0.0195, 0.13, 0.055), (0.006, 0.09, 0.013), "#1a2440", k=0.0012, r=0.002)
+        S.cut_limb([(s * 0.0185, 0.075, 0.068), (s * 0.0185, 0.185, 0.068)], 0.0011, dk, k=0.0006)
+        for y in (0.196, 0.206, 0.216):
+            S.cut_slab((s * 0.012, y, 0.074), (0.012, 0.005, 0.02), "#0c0e16", rot=(0, s * 30, 0), k=0.0006, r=0.001)
+    S.cut_slab((0.018, 0.09, 0.066), (0.014, 0.036, 0.016), "#0e1018", k=0.0008, r=0.0015)
+    for i in range(16):
+        S.cut_limb([(-0.0085, 0.03 + i * 0.0098, 0.0805), (0.0085, 0.03 + i * 0.0098, 0.0805)], 0.0007, "#6a7690", k=0.0004)
+    S.cut_rod((0, 0.21, 0.058), (0, 0.24, 0.058), 0.0095, "#07080c")
+    S.build("Slide", W("steel"), P, voxel=VOX)
+    S = Sculpt(lt, k=0.001).rod((0, 0.18, 0.058), (0, 0.23, 0.058), 0.0118, bore=0.0078)   # barrel, sights, hammer
+    S.slab((0, 0.206, 0.0845), (0.0045, 0.014, 0.011), dk, r=0.001).slab((0, 0.008, 0.0835), (0.026, 0.012, 0.011), dk, r=0.0015)
+    S.cut_slab((0, 0.008, 0.0885), (0.006, 0.02, 0.008), "#0a0c12", k=0.0004, r=0.0005)
+    S.limb([(0, -0.004, 0.05), (0, -0.011, 0.066), (0, -0.018, 0.074)], [0.0055, 0.005, 0.0035], lt)
+    for i in range(4):
+        S.cut_limb([(-0.006, -0.0195 + i * 0.0018, 0.0765 - i * 0.0004), (0.006, -0.0195 + i * 0.0018, 0.0765 - i * 0.0004)], 0.0005, dk, k=0.0002)
+    S.build("Barrel", W("steel"), P, voxel=0.0009)
+    for s in (-1, 1):
+        for i, (y, w, a) in enumerate(((0.095, 0.0025, 0), (0.106, 0.0025, 35), (0.117, 0.0025, -35), (0.13, 0.0025, 0), (0.143, 0.0025, 35), (0.156, 0.0025, 0), (0.166, 0.0025, -35))):
+            L.box(f"Rune{s}{i}", (0.0015, w, 0.0105), (s * 0.0172, y, 0.055), (a, 0, 0), material=ICE_GLOW, parent=P)
+        L.box(f"Rear_Dot{s}", (0.0028, 0.001, 0.0028), (s * 0.0075, 0.0015, 0.086), material=ICE_GLOW, parent=P)
+    L.box("Front_Dot", (0.003, 0.001, 0.003), (0, 0.1985, 0.0878), material=ICE_GLOW, parent=P)
+    S = Sculpt(dk, k=0.003)                              # frame, rail, controls, guard
+    S.slab((0, 0.095, 0.028), (0.031, 0.18, 0.022), r=0.003).slab((0, -0.004, 0.041), (0.028, 0.034, 0.011), rot=(14, 0, 0), r=0.004)
+    for i in range(5):
+        S.cut_slab((0, 0.125 + i * 0.0125, 0.016), (0.05, 0.005, 0.005), "#0a0c12", k=0.0006, r=0.0008)
+    for s in (-1, 1):
+        S.slab((s * 0.0165, 0.062, 0.034), (0.004, 0.034, 0.006), "#8a96ae", r=0.0014, k=0.0006).slab((s * 0.0168, 0.018, 0.036), (0.0045, 0.014, 0.008), "#8a96ae", rot=(-20, 0, 0), r=0.0015, k=0.0006)
+        S.rod((s * 0.014, 0.083, 0.026), (s * 0.0178, 0.083, 0.026), 0.0042, "#8a96ae", k=0.0006)
+    guard(S, 0.03, 0.088, 0.018, -0.014, col=dk)
+    S.build("Frame", W("steel"), P, voxel=VOX)
+    grip = L.empty("Grip", (0, 0.022, 0.022), (-17, 0, 0), parent=P)
+    S = Sculpt(dk, k=0.003).slab((0, 0, -0.06), (0.027, 0.045, 0.125), r=0.008).slab((0, -0.0015, -0.126), (0.031, 0.05, 0.012), "#c89a48", r=0.003, k=0.0006)
+    for i in range(9):
+        S.cut_limb([(-0.012, -0.0235, -0.03 - i * 0.009), (0.012, -0.0235, -0.03 - i * 0.009)], 0.0012, "#10131c", k=0.0008)
+    S.build("Grip_Core", W("steel"), grip, voxel=VOX)
+    S = Sculpt("#dccfae", k=0.001)                       # carved bone scales with a brass skull
+    for s in (-1, 1):
+        S.slab((s * 0.0145, 0.001, -0.062), (0.006, 0.036, 0.096), r=0.0028)
+        for i in range(7):
+            S.cut_limb([(s * 0.0178, -0.015, -0.082 - i * 0.004), (s * 0.0178, 0.018, -0.072 - i * 0.004)], 0.0007, "#7a6a48", k=0.0004)
+        skull(S, (s * 0.0178, 0.001, -0.044), 0.0085, s, eye="#103848", col="#d8a850")
+        screw(S, (s * 0.0178, 0.001, -0.022), (1, 0, 0), 0.003, "#d8a850")
+    S.build("Grip_Bone", W("bone"), grip, voxel=0.0009)
+    return {"muzzle": Vector((0, 0.232, 0.058)), "eject": Vector((0.03, 0.085, 0.075)), "flash": 0.07}
 
 
-# ------------------------------------------------------------------ 2. Kesik Namlu (sawn-off double barrel)
+# ------------------------------------------------------------------ 2. Kesik Namlu: engraved sawn-off double barrel
 def build_shotgun(root):
     P = root
+    st, dk, br, wd = "#64728e", "#282e3e", "#d8a348", "#8a4a26"
+    S = Sculpt(st, k=0.0015)
     for s in (-1, 1):
-        x = s * 0.0185
-        L.tube(f"Barrel{s}", 0.0185, 0.0145, 0.30, (x, 0.23, 0.05), (90, 0, 0), material=STEEL, parent=P)
-        L.cyl(f"Bore{s}", 0.0145, 0.004, (x, 0.379, 0.05), (90, 0, 0), material=RUBBER, verts=16, parent=P)
-        L.cyl(f"Muzzle_Ring{s}", 0.0198, 0.012, (x, 0.372, 0.05), (90, 0, 0), material=STEEL_DARK, verts=20, parent=P)
-    L.box("Rib", (0.010, 0.29, 0.008), (0, 0.23, 0.072), material=STEEL_DARK, parent=P)
-    L.box("Rib_Under", (0.012, 0.29, 0.010), (0, 0.23, 0.028), material=STEEL_DARK, parent=P)
-    L.cyl("Bead", 0.003, 0.004, (0, 0.37, 0.079), material=BRASS, verts=8, parent=P)
-    # brass bands with violet runes
-    for i, y in enumerate((0.16, 0.27, 0.355)):
-        L.box(f"Band{i}", (0.082, 0.014, 0.046), (0, y, 0.05), material=BRASS, bevel=0.012, parent=P)
-        L.box(f"Band_Rune{i}", (0.003, 0.008, 0.012), (-0.0415, y, 0.05), material=VIOLET, parent=P)
-    # fore-end (wood, chequered)
-    L.box("Forend", (0.042, 0.11, 0.026), (0, 0.13, 0.02), material=WOOD, bevel=0.008, parent=P)
-    for i in range(5):
-        L.box(f"Forend_Groove{i}", (0.044, 0.004, 0.018), (0, 0.09 + i * 0.02, 0.02), material=WOOD_DARK, parent=P)
-    # receiver with engraved side plates
-    L.box("Receiver", (0.050, 0.07, 0.055), (0, 0.045, 0.045), material=STEEL_DARK, bevel=0.006, parent=P)
+        S.rod((s * 0.0188, 0.075, 0.05), (s * 0.0188, 0.385, 0.05), 0.0192, r1=0.0178)
+        S.rod((s * 0.0188, 0.37, 0.05), (s * 0.0188, 0.386, 0.05), 0.0196, "#8a98b2", k=0.0006)
+        S.cut_rod((s * 0.0188, 0.34, 0.05), (s * 0.0188, 0.40, 0.05), 0.0145, "#06070a")
+        for y in (0.205, 0.215, 0.31, 0.32):
+            S.cut_limb(ring_pts((s * 0.0188, y, 0.05), 0.0192), 0.0008, dk, k=0.0006)
+        for k in range(4):                               # hacksaw marks and scratches
+            S.cut_limb([(s * (0.008 + k * 0.007), 0.23 + k * 0.021, 0.0685), (s * (0.014 + k * 0.006), 0.245 + k * 0.02, 0.067)], 0.0005, "#c8d2e4", k=0.0003)
+    S.slab((0, 0.23, 0.0695), (0.0095, 0.31, 0.008), dk, r=0.0015)
+    for i in range(30):
+        S.cut_limb([(-0.005, 0.085 + i * 0.0098, 0.074), (0.005, 0.085 + i * 0.0098, 0.074)], 0.0007, "#141824", k=0.0003)
+    S.ball((0, 0.375, 0.0755), 0.0035, br, k=0.0004)
+    S.build("Barrels", W("steel"), P, voxel=VOX)
+    S = Sculpt(br, k=0.0015)                             # brass bands with thorn relief
+    for y in (0.17, 0.275, 0.35):
+        for s in (-1, 1):
+            S.rod((s * 0.0188, y - 0.008, 0.05), (s * 0.0188, y + 0.008, 0.05), 0.0222, edge=0.002)
+        S.slab((0, y, 0.05), (0.03, 0.016, 0.0445), r=0.002)
+        for s in (-1, 1):
+            S.cut_limb(ring_pts((s * 0.0188, y, 0.05), 0.0224), 0.0011, "#5a3a14", k=0.0008)
+            S.rod((s * 0.0385, y, 0.05), (s * 0.0425, y, 0.05), 0.006, k=0.0006)
+        S.slab((0, y, 0.0755), (0.012, 0.012, 0.007), r=0.002)
+    S.build("Bands", W("gold"), P, voxel=VOX)
+    for y in (0.17, 0.275, 0.35):
+        for s in (-1, 1):
+            L.sphere(f"BandGem{y}{s}", 0.0042, (s * 0.0425, y, 0.05), material=VIOLET, segs=10, parent=P)
+    S = Sculpt(wd, k=0.004)                              # chequered walnut fore-end
+    S.slab((0, 0.135, 0.028), (0.052, 0.115, 0.034), r=0.012).slab((0, 0.19, 0.03), (0.044, 0.03, 0.026), "#5a2e16", r=0.01)
     for s in (-1, 1):
-        L.box(f"Plate{s}", (0.003, 0.055, 0.040), (s * 0.026, 0.045, 0.045), material=STEEL_LIGHT, bevel=0.002, parent=P)
-        L.box(f"Plate_Skull{s}", (0.002, 0.016, 0.016), (s * 0.028, 0.045, 0.048), material=BONE, parent=P)
-        L.box(f"Plate_Eyes{s}", (0.002, 0.010, 0.003), (s * 0.0292, 0.045, 0.051), material=EMBER, parent=P)
-        L.box(f"Hammer{s}", (0.007, 0.016, 0.010), (s * 0.014, 0.012, 0.074), (-35, 0, 0), material=STEEL_LIGHT, bevel=0.002, parent=P)
-        L.box(f"Hammer_Spur{s}", (0.008, 0.007, 0.003), (s * 0.014, 0.005, 0.081), (-35, 0, 0), material=STEEL, parent=P)
-    L.box("Top_Lever", (0.012, 0.03, 0.006), (0.008, 0.01, 0.075), (0, 0, 20), material=STEEL_LIGHT, parent=P)
-    L.box("Guard", (0.012, 0.05, 0.006), (0, 0.03, -0.012), material=BRASS, parent=P)
-    L.box("Trigger", (0.006, 0.006, 0.022), (0, 0.04, 0.0), (15, 0, 0), material=STEEL_LIGHT, parent=P)
-    # pistol grip stock, wrapped in leather
-    grip = L.empty("Grip", (0, 0.005, 0.03), (-30, 0, 0), parent=P)
-    L.box("Grip_Wood", (0.040, 0.055, 0.15), (0, 0, -0.07), material=WOOD, bevel=0.01, parent=grip)
-    for i in range(4):
-        L.box(f"Wrap{i}", (0.043, 0.058, 0.010), (0, 0, -0.035 - i * 0.025), (6, 0, 0), material=LEATHER, parent=grip)
-    L.box("Grip_Cap", (0.042, 0.06, 0.012), (0, 0, -0.148), material=BRASS, bevel=0.003, parent=grip)
-    return {"muzzle": Vector((0, 0.385, 0.05)), "eject": Vector((0.02, 0.0, 0.085)), "flash": 0.13, "double": 0.0185}
+        for i in range(8):
+            S.cut_limb([(s * 0.0262, 0.09 + i * 0.011, 0.018), (s * 0.0262, 0.10 + i * 0.011, 0.037)], 0.0009, "#3a1c0c", k=0.0006)
+            S.cut_limb([(s * 0.0262, 0.10 + i * 0.011, 0.018), (s * 0.0262, 0.09 + i * 0.011, 0.037)], 0.0009, "#3a1c0c", k=0.0006)
+    S.build("Forend", W("wood"), P, voxel=VOX)
+    S = Sculpt(dk, k=0.002)                              # receiver, engraved plates, hammers, lever
+    S.slab((0, 0.045, 0.046), (0.05, 0.08, 0.055), r=0.007).slab((0, 0.02, 0.07), (0.044, 0.03, 0.016), r=0.005)
+    S.rod((-0.027, 0.075, 0.03), (0.027, 0.075, 0.03), 0.0065, "#98a4ba", k=0.0006)
+    for s in (-1, 1):
+        S.slab((s * 0.0255, 0.043, 0.047), (0.005, 0.062, 0.042), "#a8b4c8", r=0.002, k=0.0006)
+        S.cut_limb(ring_pts((s * 0.0282, 0.047, 0.048), 0.0165, plane="yz"), 0.0008, "#303a50", k=0.0004)
+        for k in range(5):                               # scrollwork
+            S.cut_limb([(s * 0.0282, 0.047 + math.cos(a) * (0.0035 + 0.0008 * a) - 0.021 + k * 0.0105, 0.0315 + math.sin(a) * (0.001 + 0.0006 * a)) for a in np.linspace(0, 5, 12)],
+                       0.0005, "#303a50", k=0.0003)
+        for y, z in ((0.019, 0.062), (0.019, 0.033), (0.069, 0.062)):
+            screw(S, (s * 0.0285, y, z), (1, 0, 0), 0.0028, br)
+        S.limb([(s * 0.013, 0.012, 0.072), (s * 0.013, 0.004, 0.084), (s * 0.014, -0.008, 0.091), (s * 0.015, -0.016, 0.089)], [0.0062, 0.005, 0.0042, 0.0026], "#a8b4c8", k=0.001)
+        for i in range(4):
+            S.cut_limb([(s * 0.013 - 0.005, -0.006 - i * 0.0025, 0.0952 - i * 0.0006), (s * 0.013 + 0.006, -0.006 - i * 0.0025, 0.0952 - i * 0.0006)], 0.0005, dk, k=0.0002)
+    S.limb([(0, 0.022, 0.08), (0.004, 0.002, 0.081), (0.012, -0.014, 0.08)], [0.005, 0.0045, 0.0055], br, k=0.001)
+    guard(S, 0.0, 0.066, 0.02, -0.018, 0.0036, br)
+    S.build("Receiver", W("steel"), P, voxel=0.001)
+    S = Sculpt("#e0d4b8", k=0.001)
+    for s in (-1, 1):
+        skull(S, (s * 0.0278, 0.047, 0.049), 0.0115, s, eye="#ff7a20")
+    S.build("Skulls", W("bone"), P, voxel=0.0008)
+    grip = L.empty("Grip", (0, 0.004, 0.036), (-32, 0, 0), parent=P)
+    S = Sculpt(wd, k=0.006).limb([(0, 0.0, 0.0), (0, -0.002, -0.06), (0, 0.006, -0.145)], [0.023, 0.0215, 0.026]).slab((0, 0, 0.004), (0.045, 0.05, 0.03), r=0.012)
+    S.build("Grip_Wood", W("wood"), grip, voxel=VOX)
+    S = Sculpt("#4a2c1c", k=0.0012)                      # leather wrap and brass cap
+    for i in range(9):
+        z = -0.032 - i * 0.0105
+        S.limb([(math.cos(a) * 0.0235, -0.0005 + math.sin(a) * 0.0235, z - a * 0.0016) for a in np.linspace(0, 6.4, 18)], 0.0052, "#5a3824" if i % 2 else "#452818", k=0.0008)
+    S.build("Wrap", W("skin"), grip, voxel=VOX)
+    S = Sculpt(br, k=0.002).rod((0, 0.004, -0.142), (0, 0.007, -0.165), 0.0285, r1=0.022, edge=0.003)
+    S.build("Grip_Cap", W("gold"), grip, voxel=VOX)
+    return {"muzzle": Vector((0, 0.39, 0.05)), "eject": Vector((0.02, 0.0, 0.085)), "flash": 0.13, "double": 0.0188}
 
 
-# ------------------------------------------------------------------ 3. Makineli (belt-fed light machine gun)
+# ------------------------------------------------------------------ 3. Makineli: belt-fed gun with a red-hot shroud
 def build_machinegun(root):
     P = root
-    L.box("Receiver", (0.052, 0.20, 0.060), (0, 0.06, 0.045), material=STEEL_DARK, bevel=0.005, parent=P)
-    L.box("Cover", (0.048, 0.15, 0.016), (0, 0.04, 0.083), material=STEEL, bevel=0.003, parent=P)
-    for i in range(6):
-        L.box(f"Cover_Rib{i}", (0.050, 0.006, 0.004), (0, -0.02 + i * 0.024, 0.092), material=STEEL_DARK, parent=P)
-    # perforated cooling shroud with glowing heat slots
-    L.cyl("Shroud", 0.026, 0.22, (0, 0.27, 0.05), (90, 0, 0), material=BLUED, verts=18, parent=P)
-    for i in range(7):
-        y = 0.18 + i * 0.026
-        for a in (-60, 0, 60, 180):
-            ang = math.radians(a + 90)
-            L.box(f"Slot{i}_{a}", (0.010, 0.012, 0.004), (math.cos(ang) * -0.026, y, 0.05 + math.sin(ang) * 0.026),
-                  (0, 90 - a, 0), material=EMBER if a == 180 or i % 2 else STEEL_DARK, parent=P)
-    for i, y in enumerate((0.165, 0.38)):
-        L.cyl(f"Shroud_Ring{i}", 0.029, 0.014, (0, y, 0.05), (90, 0, 0), material=STEEL, verts=18, parent=P)
-    L.cyl("Barrel", 0.011, 0.07, (0, 0.41, 0.05), (90, 0, 0), material=STEEL_DARK, parent=P)
-    L.cyl("Flash_Hider", 0.016, 0.04, (0, 0.445, 0.05), (90, 0, 0), material=STEEL, verts=6, parent=P)
-    L.cyl("Bore", 0.009, 0.004, (0, 0.466, 0.05), (90, 0, 0), material=RUBBER, verts=10, parent=P)
-    # carry handle and sights
-    for y in (0.0, 0.11):
-        L.box(f"Handle_Post{y}", (0.010, 0.010, 0.022), (0.018, y, 0.098), material=STEEL, parent=P)
-    L.box("Handle", (0.014, 0.13, 0.010), (0.018, 0.055, 0.112), material=LEATHER, bevel=0.003, parent=P)
-    L.box("Front_Post", (0.006, 0.008, 0.028), (0, 0.39, 0.085), material=STEEL_DARK, parent=P)
-    L.box("Front_Dot", (0.003, 0.002, 0.003), (0, 0.386, 0.097), material=EMBER, parent=P)
-    # ammo box on the left with a brass belt feeding the receiver
-    L.box("Ammo_Box", (0.06, 0.09, 0.075), (-0.06, 0.03, 0.005), material=L.mat("W_Olive", L.hex_rgb("#3c4130"), metal=0.4, rough=0.6),
-          bevel=0.005, parent=P)
-    L.box("Ammo_Lid", (0.062, 0.092, 0.008), (-0.06, 0.03, 0.045), material=STEEL, bevel=0.002, parent=P)
-    L.box("Ammo_Stencil", (0.002, 0.05, 0.02), (-0.0905, 0.03, 0.005), material=BONE, parent=P)
-    for i in range(9):
-        t = i / 8.0
-        x = -0.055 + t * 0.03
-        z = 0.05 + math.sin(t * math.pi) * 0.03
-        y = 0.03 + t * 0.02
-        L.cyl(f"Belt_Round{i}", 0.0055, 0.028, (x, y, z), (0, 90, -10), material=BRASS, verts=8, parent=P)
-        L.cyl(f"Belt_Tip{i}", 0.0055, 0.008, (x + 0.018, y, z), (0, 90, -10), material=COPPER, verts=8, radius2=0.002, parent=P)
-        L.box(f"Belt_Link{i}", (0.010, 0.006, 0.014), (x - 0.006, y, z), material=STEEL_DARK, parent=P)
-    # pistol grip, trigger, folded bipod
-    grip = L.empty("Grip", (0, -0.01, 0.015), (-15, 0, 0), parent=P)
-    L.box("Grip_Core", (0.032, 0.042, 0.11), (0, 0, -0.055), material=RUBBER, bevel=0.006, parent=grip)
-    for i in range(4):
-        L.box(f"Grip_Ridge{i}", (0.034, 0.004, 0.010), (0, 0.021, -0.03 - i * 0.02), material=STEEL_DARK, parent=grip)
-    L.box("Guard", (0.010, 0.05, 0.005), (0, 0.025, -0.012), material=STEEL, parent=P)
-    L.box("Trigger", (0.006, 0.006, 0.02), (0, 0.03, 0.0), (15, 0, 0), material=STEEL_LIGHT, parent=P)
+    st, dk, lt, ol = "#66728a", "#2a303c", "#a4b0c2", "#5a6244"
+    S = Sculpt(dk, k=0.002)
+    S.slab((0, 0.06, 0.044), (0.05, 0.215, 0.056), r=0.005).slab((0, -0.045, 0.05), (0.042, 0.02, 0.046), st, r=0.006)
+    S.rod((0, -0.066, 0.05), (0, -0.045, 0.05), 0.0165, "#3c4454", edge=0.003).cut_rod((0, -0.07, 0.05), (0, -0.06, 0.05), 0.0095, "#0a0b10")
     for s in (-1, 1):
-        L.cyl(f"Bipod{s}", 0.004, 0.16, (s * 0.012, 0.25, 0.017), (90, 0, s * 4), material=STEEL, verts=8, parent=P)
-    return {"muzzle": Vector((0, 0.47, 0.05)), "eject": Vector((0.04, 0.07, 0.07)), "flash": 0.10}
+        S.cut_slab((s * 0.026, 0.055, 0.047), (0.005, 0.12, 0.02), "#171b24", k=0.0008, r=0.0015)
+        S.slab((s * 0.0255, 0.055, 0.02), (0.004, 0.17, 0.006), st, r=0.0015, k=0.0006)
+        for y in (-0.03, 0.03, 0.09, 0.15):
+            screw(S, (s * 0.026, y, 0.031), (1, 0, 0), 0.003, lt)
+            screw(S, (s * 0.026, y, 0.064), (1, 0, 0), 0.0022, lt)
+    S.limb([(0.025, 0.08, 0.047), (0.043, 0.08, 0.047)], 0.0036, lt, k=0.0008).ball((0.046, 0.08, 0.047), 0.0066, "#1c1e26", k=0.0006)
+    guard(S, -0.004, 0.052, 0.018, -0.016, 0.0034, st)
+    S.build("Receiver", W("steel"), P, voxel=VOX)
+    S = Sculpt(st, k=0.0015).slab((0, 0.045, 0.08), (0.047, 0.165, 0.02), r=0.006)          # top cover with ribs, latch, rear sight
+    for i in range(7):
+        S.cut_slab((0, -0.018 + i * 0.0185, 0.091), (0.034, 0.0075, 0.005), dk, k=0.0008, r=0.0015)
+    S.slab((0, -0.036, 0.082), (0.03, 0.012, 0.022), lt, r=0.003).slab((0, -0.022, 0.0965), (0.022, 0.01, 0.014), dk, r=0.0016).cut_slab((0, -0.022, 0.103), (0.005, 0.02, 0.009), "#0a0b10", k=0.0003, r=0.0005)
+    S.slab((-0.018, 0.115, 0.09), (0.008, 0.02, 0.008), lt, r=0.002)
+    S.build("Cover", W("steel"), P, voxel=VOX)
+    S = Sculpt("#4a5a80", k=0.0012).rod((0, 0.165, 0.05), (0, 0.39, 0.05), 0.0265, bore=0.022, edge=0.0012)     # perforated shroud
+    for i in range(9):
+        for j in range(8):
+            a = math.radians(j * 45 + (22.5 if i % 2 else 0))
+            c = (math.cos(a), math.sin(a))
+            y = 0.186 + i * 0.0225
+            S.cut_limb([(c[0] * 0.018, y - 0.0045, 0.05 + c[1] * 0.018), (c[0] * 0.018, y + 0.0045, 0.05 + c[1] * 0.018), (c[0] * 0.03, y + 0.0045, 0.05 + c[1] * 0.03),
+                        (c[0] * 0.03, y - 0.0045, 0.05 + c[1] * 0.03), (c[0] * 0.018, y - 0.0045, 0.05 + c[1] * 0.018)], 0.0052, "#ffa040", k=0.0008)
+    for y in (0.163, 0.386):
+        S.rod((0, y, 0.05), (0, y + 0.012, 0.05), 0.0295, lt, edge=0.002, bore=0.012)
+    S.build("Shroud", W("steel"), P, voxel=VOX)
+    L.cyl("HotBarrel", 0.0145, 0.225, (0, 0.28, 0.05), (90, 0, 0), material=EMBER, verts=20, parent=P)
+    S = Sculpt(dk, k=0.001).rod((0, 0.39, 0.05), (0, 0.435, 0.05), 0.0115).rod((0, 0.43, 0.05), (0, 0.475, 0.05), 0.0135, st, r1=0.0185, edge=0.0015)
+    for j in range(6):
+        a = math.radians(j * 60 + 30)
+        S.cut_slab((math.cos(a) * 0.017, 0.458, 0.05 + math.sin(a) * 0.017), (0.012, 0.028, 0.0045), "#0a0b10", rot=(0, -math.degrees(a), 0), k=0.0005, r=0.001)
+    S.cut_rod((0, 0.44, 0.05), (0, 0.48, 0.05), 0.0098, "#060709")
+    S.slab((0, 0.39, 0.088), (0.006, 0.01, 0.024), st, r=0.0012).limb(ring_pts((0, 0.39, 0.103), 0.0085, 18), 0.0016, st, k=0.0006)
+    S.build("Muzzle", W("steel"), P, voxel=VOX)
+    L.box("Front_Dot", (0.003, 0.002, 0.003), (0, 0.386, 0.102), material=EMBER, parent=P)
+    S = Sculpt(st, k=0.002).limb([(0.017, 0.005, 0.09), (0.019, 0.005, 0.114), (0.019, 0.02, 0.12)], 0.0042).limb([(0.019, 0.095, 0.12), (0.019, 0.112, 0.112), (0.017, 0.112, 0.09)], 0.0042)
+    S.limb([(0.019, 0.018, 0.12), (0.019, 0.1, 0.12)], 0.0062, "#3a2618", k=0.0006)
+    for i in range(9):
+        S.cut_limb(ring_pts((0.019, 0.026 + i * 0.0085, 0.12), 0.0062, 14), 0.0008, "#1a100a", k=0.0004)
+    S.build("Handle", W("skin"), P, voxel=0.001)
+    S = Sculpt(ol, k=0.002)                              # ammo box: pressed ribs, latch, stencil, chipped paint
+    S.slab((-0.064, 0.035, 0.002), (0.062, 0.1, 0.076), r=0.006).slab((-0.064, 0.035, 0.042), (0.066, 0.104, 0.012), "#6c7650", r=0.003, k=0.0008)
+    for z in (-0.02, 0.022):
+        S.slab((-0.0955, 0.035, z), (0.004, 0.09, 0.006), "#6c7650", r=0.0018)
+    S.slab((-0.064, -0.0165, 0.036), (0.018, 0.006, 0.022), lt, r=0.002, k=0.0006)
+    for c, r in (((-0.095, -0.012, 0.045), 0.008), ((-0.035, -0.016, 0.03), 0.007), ((-0.095, 0.08, -0.02), 0.01)):
+        S.paint(c, r, "#a8a090", 0.003)
+    for i in range(4):
+        S.slab((-0.0955, 0.012 + i * 0.0145, 0.001), (0.0024, 0.0075, 0.014), "#e8d8a0", r=0.0008, k=0.0003, rot=(12, 0, 0))
+    S.build("Ammo_Box", W("skin"), P, voxel=VOX)
+    S = Sculpt("#dca84c", k=0.0004)                      # belt of cartridges curling into the feed tray
+    for i in range(11):
+        t = i / 10.0
+        x, z, a = -0.072 + t * 0.05, 0.05 + math.sin(t * math.pi * 0.85) * 0.032 + t * 0.012, 0
+        S.rod((x, 0.012, z), (x, 0.043, z), 0.0046, edge=0.0008).rod((x, 0.0105, z), (x, 0.0125, z), 0.005, "#a87830")
+        S.rod((x, 0.043, z), (x, 0.049, z), 0.0044, r1=0.0028).limb([(x, 0.049, z), (x, 0.059, z)], [0.0028, 0.0008], "#d07848")
+        S.cut_ball((x, 0.0095, z), 0.0016, "#5a3c14", k=0.0003)
+        if i % 1 == 0 and i < 10:
+            S.slab((x + 0.0026, 0.031, z + 0.0005), (0.0066, 0.008, 0.0105), "#4a5262", r=0.0012)
+    S.build("Belt", W("gold"), P, voxel=0.0009)
+    grip = L.empty("Grip", (0, -0.018, 0.018), (-16, 0, 0), parent=P)
+    S = Sculpt("#33353e", k=0.003).slab((0, 0, -0.056), (0.031, 0.044, 0.118), r=0.011)
+    for s in (-1, 1):
+        for i in range(7):
+            for j in range(3):
+                S.ball((s * 0.0152, -0.011 + j * 0.011, -0.025 - i * 0.012), (0.0022, 0.0035, 0.0035), "#4c505c", k=0.0008)
+    for i in range(3):
+        S.cut_ball((0, 0.026, -0.032 - i * 0.022), (0.02, 0.0085, 0.01), k=0.003)
+    S.build("Grip_Core", W("skin"), grip, voxel=VOX)
+    S = Sculpt(st, k=0.001)                              # folded bipod with spiked feet
+    for s in (-1, 1):
+        S.limb([(s * 0.012, 0.37, 0.018), (s * 0.021, 0.2, 0.013)], 0.0042).limb([(s * 0.021, 0.21, 0.013), (s * 0.022, 0.185, 0.011)], [0.006, 0.004], dk)
+    S.slab((0, 0.372, 0.021), (0.034, 0.014, 0.012), dk, r=0.003)
+    S.build("Bipod", W("steel"), P, voxel=VOX)
+    return {"muzzle": Vector((0, 0.48, 0.05)), "eject": Vector((0.04, 0.07, 0.07)), "flash": 0.10}
 
 
-# ------------------------------------------------------------------ 4. Plazma Topu (plasma cannon)
+# ------------------------------------------------------------------ 4. Plazma Topu: caged star in a brass and copper reactor
 def build_plasma(root):
     P = root
-    L.lathe("Body", [(0.0, -0.02), (0.034, -0.02), (0.04, 0.02), (0.04, 0.11), (0.03, 0.15), (0.0, 0.15)],
-            (0, 0.0, 0.05), (-90, 0, 22.5), material=STEEL_DARK, segs=8, parent=P, smooth=False)
-    # glass chamber with the glowing plasma core inside
-    L.cyl("Chamber_Glass", 0.03, 0.11, (0, 0.21, 0.05), (90, 0, 0), material=GLASS, verts=20, parent=P)
-    L.cyl("Chamber_Core", 0.018, 0.11, (0, 0.21, 0.05), (90, 0, 0), material=FLASH_CYAN, verts=12, parent=P)
-    for i in range(4):
-        a = math.radians(45 + i * 90)
-        L.box(f"Cage{i}", (0.006, 0.11, 0.006), (math.cos(a) * 0.036, 0.21, 0.05 + math.sin(a) * 0.036), material=BRASS, parent=P)
-    for i, y in enumerate((0.155, 0.265)):
-        L.cyl(f"Cap{i}", 0.044, 0.016, (0, y, 0.05), (90, 0, 0), material=BRASS, verts=20, parent=P)
-    # emitter with copper coils and three prongs
-    L.cyl("Emitter", 0.030, 0.08, (0, 0.31, 0.05), (90, 0, 0), material=STEEL, verts=16, parent=P)
-    for i in range(5):
-        L.tube(f"Coil{i}", 0.038, 0.031, 0.008, (0, 0.285 + i * 0.013, 0.05), (90, 0, 0), material=COPPER, verts=18, parent=P)
-    for i in range(3):
+    st, dk, br, cu, lt = "#66789c", "#283048", "#dca64a", "#cc7444", "#b4c4dc"
+    S = Sculpt(dk, k=0.004)                              # armoured rear housing with vents and a dial
+    S.rod((0, -0.035, 0.05), (0, 0.12, 0.05), 0.0405, edge=0.007).slab((0, 0.045, 0.05), (0.09, 0.11, 0.05), st, r=0.01).slab((0, 0.05, 0.088), (0.046, 0.12, 0.018), st, r=0.006)
+    S.rod((0, 0.118, 0.05), (0, 0.15, 0.05), 0.0405, st, r1=0.033, edge=0.003)
+    for s in (-1, 1):
+        for i in range(5):
+            S.cut_slab((s * 0.046, 0.012 + i * 0.0155, 0.05), (0.008, 0.0065, 0.034), "#0c1220", rot=(18, 0, 0), k=0.001, r=0.0015)
+        for y, z in ((-0.001, 0.069), (0.09, 0.069), (0.09, 0.031)):
+            screw(S, (s * 0.0445, y, z), (1, 0, 0), 0.0034, br)
+    S.rod((0, -0.041, 0.052), (0, -0.033, 0.052), 0.027, br, k=0.0008, edge=0.002).cut_rod((0, -0.045, 0.052), (0, -0.0385, 0.052), 0.0215, "#10283a", k=0.0006)
+    for i in range(9):
+        a = math.radians(-210 + i * 30 + 180)
+        S.slab((math.cos(a) * 0.017, -0.0385, 0.052 + math.sin(a) * 0.017), (0.0055, 0.002, 0.0014), "#e8f4ff", rot=(0, -math.degrees(a), 0), r=0.0005, k=0.0002)
+    S.build("Body", W("steel"), P, voxel=VOX)
+    L.box("Needle", (0.0022, 0.0015, 0.02), (0.005, -0.0405, 0.058), (0, 35, 0), material=EMBER, parent=P)
+    L.sphere("Hub", 0.0038, (0, -0.0405, 0.052), material=EMBER, segs=10, parent=P)
+    L.cyl("Chamber_Core", 0.0195, 0.125, (0, 0.212, 0.05), (90, 0, 0), material=GLASS, verts=24, parent=P)
+    rng = random.Random(3)
+    S = Sculpt("#e8ffff", k=0.002)                       # lightning crawling over the core
+    for k in range(5):
+        a, pts = k * 1.257, []
+        for i in range(8):
+            a += rng.uniform(-0.55, 0.55)
+            pts.append((math.cos(a) * 0.0215, 0.155 + i * 0.0165, 0.05 + math.sin(a) * 0.0215))
+        S.limb(pts, 0.0013)
+    S.build("Arcs", FLASH_ICE, P, voxel=0.0009)
+    S = Sculpt(br, k=0.0015)                             # brass cage
+    for y in (0.152, 0.272):
+        S.rod((0, y - 0.009, 0.05), (0, y + 0.009, 0.05), 0.0425, edge=0.003, bore=0.02)
+        for i in range(12):
+            a = i * math.pi / 6
+            S.ball((math.cos(a) * 0.0425, y, 0.05 + math.sin(a) * 0.0425), 0.0032, "#ffd888", k=0.0004)
+    S.rod((0, 0.209, 0.05), (0, 0.215, 0.05), 0.0385, edge=0.002, bore=0.0315)
+    for i in range(6):
+        a = i * math.pi / 3 + 0.52
+        S.limb([(math.cos(a) * 0.0355, 0.155, 0.05 + math.sin(a) * 0.0355), (math.cos(a) * 0.0385, 0.212, 0.05 + math.sin(a) * 0.0385), (math.cos(a) * 0.0355, 0.27, 0.05 + math.sin(a) * 0.0355)], 0.0034)
+    S.build("Cage", W("gold"), P, voxel=VOX)
+    S = Sculpt(st, k=0.001).rod((0, 0.275, 0.05), (0, 0.365, 0.05), 0.0285, r1=0.024, edge=0.002).cut_rod((0, 0.345, 0.05), (0, 0.38, 0.05), 0.0165, "#0a1a2a")
+    for i in range(3):                                   # claw prongs
         a = math.radians(90 + i * 120)
-        L.box(f"Prong{i}", (0.008, 0.07, 0.008), (math.cos(a) * 0.03, 0.375, 0.05 + math.sin(a) * 0.03), material=STEEL_LIGHT,
-              bevel=0.002, parent=P)
-        L.sphere(f"Prong_Tip{i}", 0.007, (math.cos(a) * 0.03, 0.41, 0.05 + math.sin(a) * 0.03), material=ICE_GLOW, segs=8, parent=P)
-    # energy cells and cables on the left
-    for i, y in enumerate((0.02, 0.08)):
-        L.cyl(f"Cell{i}", 0.017, 0.05, (-0.055, y, 0.03), (90, 0, 0), material=STEEL, verts=12, parent=P)
-        L.cyl(f"Cell_Glow{i}", 0.0175, 0.012, (-0.055, y, 0.03), (90, 0, 0), material=ICE_GLOW, verts=12, parent=P)
-    for i in range(3):
-        L.cyl(f"Cable{i}", 0.005, 0.15, (-0.03 + i * 0.006, 0.16, 0.088 - i * 0.004), (90, 0, 0), material=RUBBER, verts=8, parent=P)
-    L.box("Top_Fin", (0.008, 0.12, 0.03), (0, 0.06, 0.105), material=STEEL, bevel=0.002, parent=P)
-    L.box("Top_Glow", (0.009, 0.08, 0.006), (0, 0.07, 0.115), material=ICE_GLOW, parent=P)
-    grip = L.empty("Grip", (0, 0.03, 0.01), (-12, 0, 0), parent=P)
-    L.box("Grip_Core", (0.034, 0.045, 0.11), (0, 0, -0.055), material=RUBBER, bevel=0.006, parent=grip)
-    L.box("Grip_Light", (0.036, 0.006, 0.07), (0, 0.022, -0.05), material=ICE_GLOW, parent=grip)
-    return {"muzzle": Vector((0, 0.42, 0.05)), "eject": None, "flash": 0.11}
+        c = (math.cos(a), math.sin(a))
+        S.limb([(c[0] * 0.027, 0.33, 0.05 + c[1] * 0.027), (c[0] * 0.04, 0.37, 0.05 + c[1] * 0.04), (c[0] * 0.036, 0.41, 0.05 + c[1] * 0.036), (c[0] * 0.018, 0.435, 0.05 + c[1] * 0.018)],
+               [0.0085, 0.0075, 0.006, 0.002], lt, k=0.002)
+    S.build("Emitter", W("steel"), P, voxel=VOX)
+    S = Sculpt(cu, k=0.0006)                             # copper winding
+    for i in range(7):
+        S.limb(ring_pts((0, 0.289 + i * 0.0085, 0.05), 0.0305, 30), 0.0041, cu if i % 2 else "#e89058")
+    S.build("Coils", W("gold"), P, voxel=VOX)
+    L.sphere("Star", 0.0135, (0, 0.392, 0.05), material=FLASH_CYAN, segs=14, parent=P)
+    for i, y in enumerate((0.0, 0.066)):                 # power cells in clips on the left
+        S = Sculpt(lt, k=0.0008).rod((-0.063, y - 0.004, 0.022), (-0.063, y + 0.054, 0.022), 0.0165, edge=0.003)
+        S.cut_rod((-0.063, y + 0.012, 0.022), (-0.063, y + 0.038, 0.022), 0.0172, dk).rod((-0.063, y + 0.012, 0.022), (-0.063, y + 0.038, 0.022), 0.011)
+        S.rod((-0.063, y - 0.009, 0.022), (-0.063, y - 0.003, 0.022), 0.0085, br).slab((-0.047, y + 0.005, 0.03), (0.018, 0.008, 0.026), dk, r=0.002).slab((-0.047, y + 0.045, 0.03), (0.018, 0.008, 0.026), dk, r=0.002)
+        S.build(f"Cell{i}", W("steel"), P, voxel=VOX)
+        L.cyl(f"Cell_Glow{i}", 0.0148, 0.025, (-0.063, y + 0.025, 0.022), (90, 0, 0), material=ICE_GLOW, verts=20, parent=P)
+    S = Sculpt("#20232c", k=0.0008)                      # ribbed cables and brass couplings
+    for i, (x, z, col) in enumerate(((-0.022, 0.098, "#20232c"), (0.0, 0.103, "#7a2c22"), (0.022, 0.098, "#20232c"))):
+        pts = [(x, 0.095, z - 0.006), (x, 0.13, z + 0.008), (x * 1.05, 0.19, z + 0.006), (x * 0.95, 0.25, z - 0.002), (x * 0.8, 0.285, z - 0.018)]
+        S.limb(pts, 0.0046, col)
+        for q in (pts[0], pts[-1]):
+            S.ball(q, 0.0072, br, k=0.0006)
+    S.build("Cables", W("skin"), P, voxel=VOX)
+    S = Sculpt(st, k=0.002).slab((0, 0.045, 0.105), (0.01, 0.1, 0.024), r=0.003).cut_slab((0, 0.045, 0.107), (0.03, 0.07, 0.0085), dk, r=0.003, k=0.0008)
+    S.slab((0, 0.002, 0.121), (0.004, 0.006, 0.01), br, r=0.001)
+    S.build("Top_Fin", W("steel"), P, voxel=VOX)
+    L.box("Top_Glow", (0.005, 0.066, 0.006), (0, 0.045, 0.107), material=ICE_GLOW, parent=P)
+    grip = L.empty("Grip", (0, 0.01, 0.014), (-13, 0, 0), parent=P)
+    S = Sculpt("#2c303c", k=0.003).slab((0, 0, -0.056), (0.034, 0.046, 0.118), r=0.011)
+    for i in range(8):
+        S.cut_limb([(-0.018, -0.0245, -0.022 - i * 0.011), (0.018, -0.0245, -0.022 - i * 0.011)], 0.0018, "#12141a", k=0.001)
+    S.build("Grip_Core", W("skin"), grip, voxel=VOX)
+    return {"muzzle": Vector((0, 0.44, 0.05)), "eject": None, "flash": 0.11}
 
 
-# ------------------------------------------------------------------ 5. Kriyo Topu (cryo launcher)
+# ------------------------------------------------------------------ 5. Kriyo Topu: dragon-jawed glacier cannon
 def build_cryo(root):
     P = root
-    L.box("Body", (0.07, 0.24, 0.07), (0, 0.09, 0.05), material=BLUED, bevel=0.012, parent=P)
-    L.box("Body_Top", (0.05, 0.20, 0.02), (0, 0.09, 0.093), material=STEEL, bevel=0.005, parent=P)
-    for i in range(5):
-        L.box(f"Vent{i}", (0.072, 0.008, 0.010), (0, 0.0 + i * 0.04, 0.072), material=STEEL_DARK, parent=P)
-        L.box(f"Vent_Band{i}", (0.074, 0.006, 0.004), (0, 0.02 + i * 0.04, 0.03), material=VIOLET, parent=P)
-    # frost tanks on both sides
+    st, dk, br, lt, ic = "#4a64a4", "#242c48", "#d8a448", "#b8c8e0", "#7cd4ff"
+    S = Sculpt(st, k=0.004)
+    S.slab((0, 0.085, 0.048), (0.07, 0.235, 0.066), r=0.014).slab((0, 0.08, 0.084), (0.046, 0.2, 0.02), "#6a84c0", r=0.006)
+    S.slab((0, -0.036, 0.05), (0.056, 0.02, 0.052), dk, r=0.008)
     for s in (-1, 1):
-        L.cyl(f"Tank{s}", 0.024, 0.15, (s * 0.05, 0.09, 0.015), (90, 0, 0), material=STEEL_LIGHT, verts=16, parent=P)
-        for k, y in enumerate((0.04, 0.14)):
-            L.cyl(f"Tank_Band{s}{k}", 0.026, 0.01, (s * 0.05, y, 0.015), (90, 0, 0), material=BRASS, verts=16, parent=P)
-        L.cyl(f"Tank_Window{s}", 0.025, 0.04, (s * 0.05, 0.09, 0.015), (90, 0, 0), material=ICE_GLOW, verts=16, parent=P)
-        # side crystal pods
-        L.sphere(f"Pod{s}", 0.022, (s * 0.06, 0.17, 0.085), (0.8, 1.5, 1.0), material=ICE, segs=8, parent=P, smooth=False)
-        L.box(f"Pod_Clamp{s}", (0.02, 0.012, 0.03), (s * 0.05, 0.17, 0.08), material=STEEL_DARK, parent=P)
-    # muzzle crown and the big ice spike
-    L.cyl("Crown", 0.042, 0.05, (0, 0.235, 0.05), (90, 0, 0), material=STEEL_DARK, verts=8, parent=P)
+        S.limb([(s * 0.03, -0.025, 0.078), (s * 0.036, 0.09, 0.076), (s * 0.034, 0.2, 0.072)], [0.005, 0.0055, 0.0045], br, k=0.0012)
+        for i in range(5):
+            S.cut_slab((s * 0.036, 0.0 + i * 0.022, 0.054), (0.008, 0.01, 0.024), "#0c1430", rot=(22, 0, 0), k=0.001, r=0.002)
+        for y in (-0.018, 0.115, 0.185):
+            screw(S, (s * 0.0355, y, 0.035), (1, 0, 0), 0.0036, br)
+    S.rod((0, -0.052, 0.05), (0, -0.044, 0.05), 0.021, br, edge=0.002, k=0.0006).cut_rod((0, -0.056, 0.05), (0, -0.0485, 0.05), 0.016, "#0a1a30", k=0.0004)
+    for i in range(6):
+        S.cut_slab((0, 0.0 + i * 0.03, 0.0945), (0.03, 0.01, 0.005), dk, k=0.0008, r=0.0015)
+    S.build("Body", W("steel"), P, voxel=VOX)
+    for i in range(6):                                   # snowflake sight glass on the back
+        L.box(f"Flake{i}", (0.026, 0.0015, 0.0022), (0, -0.0498, 0.05), (0, i * 30, 0), material=ICE_GLOW, parent=P)
+        if i < 5:
+            L.box(f"TopGlow{i}", (0.024, 0.006, 0.002), (0, 0.0 + i * 0.03, 0.0935), material=VIOLET, parent=P)
+    for s in (-1, 1):                                    # pressure tanks: gauge glass, valves, hoses
+        S = Sculpt(lt, k=0.001).limb([(s * 0.056, 0.012, 0.012), (s * 0.056, 0.158, 0.012)], 0.0225)
+        S.cut_rod((s * 0.056, 0.066, 0.012), (s * 0.056, 0.106, 0.012), 0.0235, dk).rod((s * 0.056, 0.06, 0.012), (s * 0.056, 0.11, 0.012), 0.014)
+        for y in (0.022, 0.06, 0.112, 0.15):
+            S.rod((s * 0.056, y - 0.004, 0.012), (s * 0.056, y + 0.004, 0.012), 0.0248, br, edge=0.0015, k=0.0005)
+        S.rod((s * 0.056, -0.018, 0.012), (s * 0.056, -0.008, 0.012), 0.008, br).slab((s * 0.056, -0.022, 0.012), (0.026, 0.005, 0.007), "#c04030", r=0.002)
+        S.limb([(s * 0.056, 0.178, 0.012), (s * 0.058, 0.205, 0.02), (s * 0.04, 0.222, 0.036)], 0.0055, "#20232c")
+        S.paint((s * 0.06, 0.02, 0.03), 0.012, "#f4fcff", 0.01).paint((s * 0.056, 0.14, 0.034), 0.014, "#f4fcff", 0.01)
+        S.build(f"Tank{s}", W("steel"), P, voxel=VOX)
+        L.cyl(f"Tank_Glow{s}", 0.0198, 0.04, (s * 0.056, 0.086, 0.012), (90, 0, 0), material=ICE_GLOW, verts=20, parent=P)
+    S = Sculpt(dk, k=0.002).rod((0, 0.19, 0.05), (0, 0.262, 0.05), 0.043, r1=0.047, edge=0.004)                   # muzzle: iron jaws
+    S.cut_rod((0, 0.235, 0.05), (0, 0.28, 0.05), 0.034, "#0a1830")
+    S.rod((0, 0.192, 0.05), (0, 0.202, 0.05), 0.0475, br, edge=0.002, bore=0.03)
     for i in range(8):
         a = math.radians(i * 45 + 22.5)
-        L.cyl(f"Crown_Tooth{i}", 0.008, 0.03, (math.cos(a) * 0.038, 0.27, 0.05 + math.sin(a) * 0.038), (90, 0, 0), material=STEEL_LIGHT,
-              verts=4, radius2=0.0, parent=P)
-    L.cyl("Spike", 0.036, 0.22, (0, 0.37, 0.05), (-90, 0, 0), material=ICE, verts=6, radius2=0.0, parent=P, smooth=False)
-    L.cyl("Spike_Core", 0.016, 0.16, (0, 0.34, 0.05), (-90, 0, 0), material=ICE_GLOW, verts=6, radius2=0.0, parent=P, smooth=False)
+        c = (math.cos(a), math.sin(a))
+        S.limb([(c[0] * 0.043, 0.245, 0.05 + c[1] * 0.043), (c[0] * 0.052, 0.275, 0.05 + c[1] * 0.052), (c[0] * 0.044, 0.31, 0.05 + c[1] * 0.044)], [0.009, 0.0075, 0.0012], lt, k=0.002)
+    for s in (-1, 1):                                    # horns sweeping back and ember eyes: a dragon's head
+        S.limb([(s * 0.026, 0.225, 0.088), (s * 0.036, 0.195, 0.104), (s * 0.046, 0.155, 0.113)], [0.0095, 0.007, 0.001], "#dccfae", k=0.002)
+    S.build("Jaws", W("steel"), P, voxel=VOX)
+    ice_items = [((0, 0.24, 0.05), (0, 0.42, 0.05), 0.032, ic)]
     rng = random.Random(4)
-    for i in range(7):  # frost crystals growing on the body
-        L.cyl(f"Frost{i}", 0.006, rng.uniform(0.015, 0.03), (rng.uniform(-0.03, 0.03), rng.uniform(0.0, 0.2), 0.1),
-              (rng.uniform(-30, 30), rng.uniform(-30, 30), 0), material=ICE, verts=4, radius2=0.0, parent=P, smooth=False)
-    grip = L.empty("Grip", (0, 0.0, 0.02), (-15, 0, 0), parent=P)
-    L.box("Grip_Core", (0.036, 0.05, 0.12), (0, 0, -0.06), material=LEATHER, bevel=0.006, parent=grip)
-    L.box("Grip_Cap", (0.04, 0.054, 0.012), (0, 0, -0.12), material=BRASS, parent=grip)
+    for i in range(7):
+        a = i * 0.9
+        ice_items.append(((math.cos(a) * 0.02, 0.24, 0.05 + math.sin(a) * 0.02), (math.cos(a) * 0.045, 0.33 + rng.uniform(-0.02, 0.03), 0.05 + math.sin(a) * 0.045), 0.012, "#a8e8ff"))
+    for i in range(16):                                  # frost growing over the housing
+        s = rng.choice((-1, 1))
+        b = (s * rng.uniform(0.015, 0.033), rng.uniform(0.09, 0.2), 0.084)
+        ice_items.append((b, (b[0] + s * rng.uniform(0.0, 0.016), b[1] + rng.uniform(-0.015, 0.015), 0.084 + rng.uniform(0.014, 0.036)), rng.uniform(0.004, 0.0075), "#b8f0ff"))
+    ci_cast.spikes("Ice", ice_items, W("ice"), P, sides=6, tip=1.2, base=0.75)
+    L.cyl("Spike_Core", 0.015, 0.14, (0, 0.31, 0.05), (-90, 0, 0), material=ICE_GLOW, verts=6, radius2=0.0, parent=P, smooth=False)
+    grip = L.empty("Grip", (0, -0.008, 0.02), (-15, 0, 0), parent=P)
+    S = Sculpt("#4a2c1c", k=0.0015).slab((0, 0, -0.058), (0.034, 0.046, 0.118), r=0.013)
+    for i in range(8):
+        S.limb([(-0.0165, -0.018, -0.018 - i * 0.0115), (0, -0.0245, -0.022 - i * 0.0115), (0.0165, -0.018, -0.026 - i * 0.0115)], 0.0036, "#5e3a26" if i % 2 else "#452818", k=0.0008)
+    S.build("Grip_Core", W("skin"), grip, voxel=VOX)
+    S = Sculpt(br, k=0.002).slab((0, 0, -0.121), (0.041, 0.054, 0.014), r=0.004)
+    S.build("Grip_Cap", W("gold"), grip, voxel=VOX)
     return {"muzzle": Vector((0, 0.42, 0.05)), "eject": None, "flash": 0.12}
 
 
 # ------------------------------------------------------------------ frames
 WEAPONS = {
     # name: builder, hold position (camera space), hold rotation, scale, fire frames, flash palette, flash size scale
-    # v0.10.1: the guns face forward (barrel toward the crosshair, slight inward yaw, a little pitch up), seen from
-    # behind and above like a classic viewmodel - no more side-on, barrel-down poses
-    "Pistol": (build_pistol, (0.05, 0.21, -0.09), (8, 0, 5), 1.0, 3, "fire"),
-    "Shotgun": (build_shotgun, (0.055, 0.2, -0.095), (8, 0, 5), 1.0, 3, "fire"),
-    "MachineGun": (build_machinegun, (0.06, 0.26, -0.105), (9, 0, 6), 1.0, 2, "fire"),
-    "Plasma": (build_plasma, (0.065, 0.28, -0.125), (17, 0, 10), 1.0, 3, "cyan"),
-    "Cryo": (build_cryo, (0.06, 0.26, -0.108), (9, 0, 5), 1.0, 3, "ice"),
+    # v0.11: still aimed at the crosshair, but held further out and turned a little more, so the flank, the top and the
+    # barrel are all visible instead of the back plate
+    "Pistol": (build_pistol, (0.10, 0.27, -0.125), (13, 0, 17), 1.0, 3, "fire"),
+    "Shotgun": (build_shotgun, (0.115, 0.27, -0.14), (13, 0, 17), 1.0, 3, "fire"),
+    "MachineGun": (build_machinegun, (0.13, 0.35, -0.16), (14, 0, 17), 1.0, 2, "fire"),
+    "Plasma": (build_plasma, (0.13, 0.34, -0.165), (15, 0, 18), 1.0, 3, "cyan"),
+    "Cryo": (build_cryo, (0.13, 0.34, -0.165), (15, 0, 17), 1.0, 3, "ice"),
 }
 PALETTES = {"fire": (FLASH_HOT, FLASH_FIRE, FLASH_RED, (1.0, 0.6, 0.25)),
             "cyan": (FLASH_HOT, FLASH_CYAN, FLASH_ICE, (0.4, 0.9, 1.0)),
@@ -319,16 +522,15 @@ def setup_rig():
     cam = L.camera("Eye", (0, 0, 0), (90, 0, 0), lens=24.0)
     cam.data.sensor_fit = "HORIZONTAL"
     # light: cold moon key from the upper left, warm fire rim from the right, soft fill
-    L.sun("Key", (-50, -30, -35), (0.75, 0.85, 1.0), 5.0)
-    L.area("Rim", (0.5, 0.6, 0.2), (0, -70, 0), (1.0, 0.6, 0.3), 120.0, 0.6)
-    L.area("Fill", (-0.3, -0.2, 0.3), (60, 0, -60), (0.6, 0.7, 1.0), 40.0, 1.0)
+    L.sun("Key", (-48, -28, -35), (0.82, 0.9, 1.0), 4.0)
+    L.sun("Top", (20, 25, 0), (0.7, 0.85, 1.0), 1.6)
+    L.area("Rim", (0.55, 0.5, 0.15), (0, 70, 0), (1.0, 0.6, 0.3), 9.0, 0.5)
+    L.area("Fill", (-0.5, -0.1, 0.1), (75, 0, -70), (0.6, 0.72, 1.0), 7.0, 0.8)
     bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs[0].default_value = (0.35, 0.42, 0.55, 1.0)  # cold sky for the metals to reflect
-    bg.inputs[1].default_value = 0.45
-    try:
-        sc.eevee.taa_render_samples = 32
-    except AttributeError:
-        pass
+    bg.inputs[1].default_value = 0.6
+    L.use_cycles(sc, 48)
+    L.tame_glow()
     return sc
 
 
@@ -354,7 +556,7 @@ def render_weapon(name):
             for j, at in enumerate(spots):
                 extra += muzzle_flash(f"Flash{i}_{j}", kick, at + Vector((0, 0.01, 0)), info["flash"] * flash, hot, fire, outer,
                                       seed=i * 7 + j)
-            lamp = L.point_light(f"Flash_Light{i}", (0, 0, 0), light_col, 40.0 * flash, 0.05)
+            lamp = L.point_light(f"Flash_Light{i}", (0, 0, 0), light_col, 1.6 * flash, 0.03)
             lamp.parent = kick
             lamp.location = m + Vector((0, 0.02, 0.02))
             extra.append(lamp)
@@ -403,4 +605,5 @@ def main(only=None, keep=False):
 
 
 if __name__ == "__main__" and not globals().get("CI_NO_MAIN"):
-    main()
+    # blender -b --factory-startup -P ci_weapons.py -- Pistol Cryo     (no names: all)
+    main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)

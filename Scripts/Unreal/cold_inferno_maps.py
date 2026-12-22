@@ -247,7 +247,7 @@ BOSSES = {
 }
 
 
-ART_X = 4  # v0.10: Blender-rendered sheets at 4x the design size (cells ART x bigger, body_scale ART x smaller)
+ART_X = 6  # v0.11: Blender-rendered sheets at 6x the design size (cells ART x bigger, body_scale ART x smaller)
 
 
 def build_enemies():

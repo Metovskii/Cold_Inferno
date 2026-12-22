@@ -1,10 +1,10 @@
 {
  "sheet": "T_Golge_Sheet",
  "cell": [
-  128,
-  192
+  192,
+  288
  ],
  "cols": 4,
  "rows": 4,
- "colors": 64
+ "colors": 128
 }

@@ -4,11 +4,12 @@ Run after cold_inferno_arena.py and cold_inferno_maps.py have built the game onc
 
   UnrealEditor-Cmd.exe Doomlike.uproject -run=pythonscript -script="<project>/Scripts/Unreal/cold_inferno_v10.py"
   py "<project>/Scripts/Unreal/cold_inferno_v10.py" 6        (from the editor console: assets + only map 6)
+  ... cold_inferno_v10.py sprites                           (textures, flipbooks and enemy stats; the maps are not touched)
   ... cold_inferno_v10.py maps                              (maps only, no texture/enemy re-import)
 
 What it does:
   1. Re-imports the sprites rendered in Blender (Tools/Blender/ci_weapons.py, ci_enemies.py -> ci_pixelize.py) and rebuilds
-     every enemy flipbook from the 4x sheets (ART_X = 4: cells 4x the design size, body_scale 4x smaller -> same world size)
+     every enemy flipbook from the 6x sheets (ART_X = 6: cells 6x the design size, body_scale 6x smaller -> same world size)
   2. Imports the modular level kit from SourceArt/ColdInferno/Meshes (Tools/Blender/ci_kit.py): column, arch, buttress,
      truss, catwalk, railing, crenel, corbel, pipes, spire, window. Collision = the mesh itself (complex as simple), so
      catwalks are walkable and railings block. Material slots get the MI_Env_* triplanar materials (no UVs needed).
@@ -41,7 +42,7 @@ PROJECT = M.PROJECT
 MESH_SRC = os.path.join(PROJECT, "SourceArt", "ColdInferno", "Meshes")
 KIT_DIR = f"{ROOT}/Meshes/Kit"
 LOG_PATH = os.path.join(PROJECT, "Saved", "ci_v10_log.txt")
-ART_X = 4
+ART_X = 6
 
 
 # ================================================================== logging to a file
@@ -818,10 +819,14 @@ def main(argv):
     steps = [("Sprite + dusmanlar", rebuild_sprites)] if not maps_only else []
     if maps_only:
         steps.append(("UI dokulari", lambda: flog(f"  {M.import_folder('UI')} UI dokusu")))   # v0.10.2 achievement icons
-    steps += [("Kit", import_kit), ("Dusman BP", patch_enemy_bps)]
-    if only is None:
+    if "sprites" in argv:
+        steps.append(("Dusman BP", patch_enemy_bps))
+    else:
+        steps += [("Kit", import_kit), ("Dusman BP", patch_enemy_bps)]
+    if only is None and "sprites" not in argv:
         steps.append(("Arena", patch_arena))
-    steps.append(("Haritalar", lambda: build_maps(only)))
+    if "sprites" not in argv:
+        steps.append(("Haritalar", lambda: build_maps(only)))
     for title, fn in steps:
         flog(f"== {title}")
         try:

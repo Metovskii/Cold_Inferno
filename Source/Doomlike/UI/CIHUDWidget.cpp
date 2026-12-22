@@ -365,11 +365,12 @@ void UCIHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			const FVector2D TS = CIAssets::TexSize(Tex);
 			const float Scale = FMath::Max(1.0f, FMath::FloorToFloat(ViewHeight * 0.45f / TS.Y));
 			const FVector2D Size(TS.X * Scale, TS.Y * Scale);
+			const float Unit = Size.Y / 160.0f;   // the bob does not depend on the resolution of the art
 
 			const float Speed = FMath::Min(Pawn->GetVelocity().Size2D() / 450.0f, 1.0f);
 			BobTime += InDeltaTime * (2.0f + 7.0f * Speed);
-			const float BobX = FMath::Sin(BobTime) * 5.0f * Scale * Speed;
-			const float BobY = FMath::Abs(FMath::Cos(BobTime)) * 3.0f * Scale * Speed;
+			const float BobX = FMath::Sin(BobTime) * 5.0f * Unit * Speed;
+			const float BobY = FMath::Abs(FMath::Cos(BobTime)) * 3.0f * Unit * Speed;
 			const float Lower = Weapons->GetLowerAmount() * Size.Y * 0.9f;
 
 			WeaponSlot->SetSize(Size);

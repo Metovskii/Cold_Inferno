@@ -150,12 +150,11 @@ void ACIEnemy::BeginPlay()
 		Move->GravityScale = 0.0f;
 	}
 
-	if (bGhostly)
+	// Sprite materials that undo most of the auto exposure, so the paint is not washed out in dark maps (cold_inferno_look.py).
+	if (UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, bGhostly ? TEXT("/Game/ColdInferno/Materials/M_CI_EnemyGhost.M_CI_EnemyGhost")
+		: TEXT("/Game/ColdInferno/Materials/M_CI_Enemy.M_CI_Enemy")))
 	{
-		if (UMaterialInterface* Translucent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Paper2D/TranslucentUnlitSpriteMaterial.TranslucentUnlitSpriteMaterial")))
-		{
-			Sprite->SetMaterial(0, Translucent);
-		}
+		Sprite->SetMaterial(0, Look);
 	}
 	NextTeleport = GetWorld()->GetTimeSeconds() + FMath::FRandRange(2.0f, TeleportInterval + 2.0f);
 

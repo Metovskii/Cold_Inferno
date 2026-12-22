@@ -295,3 +295,33 @@ def set_visible(obs, visible):
     for ob in obs:
         ob.hide_render = not visible
         ob.hide_viewport = not visible
+
+
+def use_cycles(sc, samples=40):
+    """Cycles on the GPU (the painted materials of ci_sculpt.py need its AO and edge nodes)."""
+    sc.render.engine = "CYCLES"
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = kind
+            break
+        except TypeError:
+            continue
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = d.type != "CPU"
+    sc.cycles.device = "GPU"
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 3
+    sc.render.use_persistent_data = True
+
+
+def tame_glow():
+    """Cycles: glowing parts keep their own colour instead of burning out to white."""
+    for mt in bpy.data.materials:
+        for n in (mt.node_tree.nodes if mt.node_tree else ()):
+            if n.type == "BSDF_PRINCIPLED" and n.inputs["Emission Strength"].default_value > 1.15:
+                n.inputs["Emission Strength"].default_value = 1.15
+                c = n.inputs["Base Color"].default_value
+                n.inputs["Base Color"].default_value = (c[0] * 0.15, c[1] * 0.15, c[2] * 0.15, 1.0)
