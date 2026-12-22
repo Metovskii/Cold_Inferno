@@ -321,11 +321,18 @@ Bölümler arası silah/cephane/can/zırh/yetenek taşınır; ölünce bölüm b
 
 ### Yalnız demoyu içeren paket
 
-`powershell -File Tools/ci_package_demo.ps1` içinde yalnız `MAP_MainMenu` ve `MAP_Demo` olan Shipping paketini üretir,
-`.pdb` ve manifest dosyalarını siler ve `PackagedDemo/ColdInferno_Demo.zip` yazar. Oyun kampanya haritalarının
-yokluğundan demo olduğunu anlar (`FCIRun::IsDemoBuild`); menüde yalnız OYNA, zorluk, dil, ayarlar, yapımcılar ve çıkış
-kalır. Editörde denemek için: `-CIDemoBuild`. Siteye koymak için site klasöründe: `python tools/demo.py <oyun projesi>`.
-Kampanya görselleri ve sesleri pakette durur, haritaları durmaz.
+`powershell -File Tools/ci_package_demo.ps1` içinde yalnız `MAP_MainMenu` ve `MAP_Demo` olan Shipping paketini üretir ve
+tek dosyalık kurulum programına koyar: `PackagedDemo/ColdInferno_Demo_Setup.exe`. `-SetupOnly` son paketi yeniden sarar.
+
+- Kurulum programı `Tools/Setup/Setup.cs`; Windows'un kendi C# derleyicisiyle derlenir, ek araç istemez. Yalnız kullanıcı
+  için kurar (`%LOCALAPPDATA%\Programs\Cold Inferno Demo`), yönetici izni istemez, başlat menüsü ve masaüstü kısayolu
+  koyar, Windows ayarlarındaki uygulama listesinden kaldırılır. Kaldırma yalnız kurduğu dosyaları siler; kayıtlar kalır.
+- Oyunun istediği VC++ ve XInput dosyaları oyunun yanındadır, oyuncu başka bir şey kurmaz.
+- Sessiz kurulum: `/S /D=<klasör> /NOSHORTCUTS`. Sessiz kaldırma: `Uninstall.exe /S`.
+- Oyun kampanya haritalarının yokluğundan demo olduğunu anlar (`FCIRun::IsDemoBuild`); menüde yalnız OYNA, zorluk, dil,
+  ayarlar, yapımcılar ve çıkış kalır. Editörde denemek için: `-CIDemoBuild`.
+- Siteye koymak için site klasöründe: `python tools/demo.py <oyun projesi>`.
+- Kampanya görselleri ve sesleri pakette durur, haritaları durmaz. Kurulum programı imzasızdır.
 
 ### Paket düzeltmesi
 
