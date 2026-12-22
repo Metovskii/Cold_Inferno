@@ -1,0 +1,37 @@
+=== SHORT DESCRIPTION (230 karakter) ===
+A fast, brutal retro shooter in a kingdom frozen solid. Storm 10 gothic chapters with five weapons, freeze the horde and shatter it, tear new powers from fallen bosses, then break the Winter King's shield with everything you took.
+
+=== ABOUT THIS GAME ===
+[h2]The kingdom fell silent. Then the ice awoke.[/h2]
+Snow lies in the market square and nobody is left to buy anything. The dead walk the ramparts. On the throne sits the Winter King, and the cold comes from him. One hunter is still warm. That's you.
+
+Cold Inferno is a single-player boomer shooter: fast feet, loud guns, pixel-art demons and arenas that lock behind you. Stand still and you freeze.
+<<< about/arena.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Five guns, no filler[/h2]
+[list]
+[*][b]Pistol[/b]: never jams, true at any range.
+[*][b]Sawed-off[/b]: eight pellets. Get close, pull the trigger, turn to the next one.
+[*][b]Machine gun[/b]: twelve rounds a second for when the whole wave is at the door.
+[*][b]Plasma cannon[/b]: one orb, one burning crowd.
+[*][b]Cryo cannon[/b]: freeze them first. Frozen enemies take half again as much damage, and they shatter.
+[/list]
+<<< about/weapons.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Kill a boss, keep its power[/h2]
+[list]
+[*]Fell the [b]Cold Cardinal[/b] and Frost Nova freezes everything around you.
+[*]Fell the [b]Snow Colossus[/b] and Avalanche Charge takes you straight through the crowd.
+[*]Fell the [b]Shadow Priestess[/b] and Ice Meteor drops from the sky wherever you aim.
+[/list]
+You will need all three. Bullets do not get through the Winter King's shield.
+<<< about/powers.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Ten chapters, from the pit to the throne[/h2]
+Fight through a frozen castle town, icy ramparts, bone catacombs, a black water cistern and a cathedral of shadows. Shades teleport behind you. Bombers run at you and burst. Rust Priests fill the room with homing orbs and call for help.
+<<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Finishing is only the start[/h2]
+[list]
+[*]30 star goals: beat the clock, take no deaths, find every secret
+[*]20 in-game achievements
+[*]Hidden areas in the walls of the castle
+[*]Three difficulties, from Easy to Nightmare, where enemies are faster and hit harder
+[*]Rebindable keys, mouse and keyboard or gamepad
+[/list]

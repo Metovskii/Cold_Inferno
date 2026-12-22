@@ -8,6 +8,8 @@ Editing rules:
   * the drop is grouped by weapon (shotgun, machine gun, plasma, cryo), so neighbouring cuts share the gun in hand
   * slow motion blends neighbouring frames, so it glides instead of stuttering
 
+Steam cut: set LOGO=<end card png>; it also drops "COMING SOON".
+
     python trailer_edit.py <Saved/Demo> <out.mp4>      (run in this folder, after trailer_music.py)
 """
 import math
@@ -44,7 +46,7 @@ cursor = {k: 0 for k in scenes}
 _cache = {}
 def load(i):
     if i not in _cache:
-        if len(_cache) > 96:
+        if len(_cache) > 16:
             _cache.clear()
         im = cv2.imread(os.path.join(DEMO, "f%05d.jpg" % i))
         _cache[i] = cv2.resize(im, (W, H), interpolation=cv2.INTER_CUBIC).astype(np.float32)
@@ -131,13 +133,13 @@ titles = [
     (build + 0.15, build + 1.5, "10 FROZEN CHAPTERS", 120, "ice"),
     (build + B * 2 + 0.05, build + B * 2 + 1.3, "5 BRUTAL WEAPONS", 120, "fire"),
     (drop + 0.03, drop + 1.0, "FREEZE.", 230, "ice"),
-    (drop + B * 4, drop + B * 4 + 1.0, "SHATTER.", 230, "ice"),
-    (drop + B * 8, drop + B * 8 + 1.0, "BURN.", 230, "fire"),
-    (drop + B * 12, drop + B * 12 + 1.0, "SURVIVE.", 230, "fire"),
+    (drop + B * 2, drop + B * 2 + 1.0, "SHATTER.", 230, "ice"),
+    (drop + B * 4, drop + B * 4 + 1.0, "BURN.", 230, "fire"),
+    (drop + B * 6, drop + B * 6 + 1.0, "SURVIVE.", 230, "fire"),
     (climax + B + 0.3, gap - 0.1, "NO MERCY. NO WARMTH.", 120, "ice"),
 ]
 # flash and shake only on the big moments, not on every cut
-hits = [0.0, B * 2, drop, drop + B * 4, drop + B * 8, drop + B * 12, climax, final]
+hits = [0.0, B * 2, drop, drop + B * 2, drop + B * 4, drop + B * 6, climax, final]
 
 _tcache = {}
 def text_layer(text, size, style):
@@ -191,7 +193,7 @@ def composite(frame, layer, scale, alpha_mul, dx=0, dy=0, cy=0.5):
     region = frame[fy0:fy1, fx0:fx1]
     region[:] = region * (1 - aa) + rgb[sub] * aa
 
-logo = cv2.resize(cv2.imread(ROOT + "/Marketing/ColdInferno_Cover_1920x1080.png"), (W, H)).astype(np.float32)
+logo = cv2.resize(cv2.imread(os.environ.get("LOGO", ROOT + "/Marketing/ColdInferno_Cover_1920x1080.png")), (W, H)).astype(np.float32)
 yy, xx = np.mgrid[0:H, 0:W]
 vign = (1 - 0.45 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)).clip(0.35, 1)[..., None].astype(np.float32)
 rng = np.random.default_rng(3)
@@ -242,7 +244,7 @@ for n in (ONLY or range(nframes)):
         M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, z)
         frame = cv2.warpAffine(logo, M, (W, H))
         frame *= min(1.0, lt * 3)
-        if lt > 1.4:
+        if lt > 1.4 and "LOGO" not in os.environ:   # the Steam cut (own end card) must stay true after release
             composite(frame, text_layer("COMING SOON", 70, "fire"), 1.0, min(1.0, (lt - 1.4) * 2), cy=0.14)
     near = [t - h for h in hits if 0 <= t - h < 0.5]
     if near:

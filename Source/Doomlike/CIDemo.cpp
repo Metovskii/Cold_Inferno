@@ -1,5 +1,6 @@
 // Trailer recorder: run the game with  -CIDemo -benchmark -fps=30  and it plays a scripted fight in every map,
 // writing each frame (HUD included) to Saved/Demo/f00000.jpg ... and the scene cuts to Saved/Demo/scenes.txt.
+// Add  -CINoHUD -CIDemoDir=DemoClean  for footage without the HUD (weapon only), written to Saved/DemoClean.
 // Fixed time step (-benchmark -fps=30) makes every frame exactly 1/30 s of game time however slow the capture is.
 #include "CIPlayerController.h"
 #include "CIWeaponComponent.h"
@@ -57,6 +58,14 @@ namespace
 	constexpr float MatchLength = 2.4f;
 	constexpr float MatchShot = 1.7f;
 
+	/** Saved/Demo, or Saved/<name> with -CIDemoDir=<name>. */
+	FString DemoDir()
+	{
+		FString Name = TEXT("Demo");
+		FParse::Value(FCommandLine::Get(), TEXT("CIDemoDir="), Name);
+		return FPaths::ProjectSavedDir() / Name;
+	}
+
 	int32 DemoScene = -1;      // survives level loads
 	TWeakObjectPtr<ACIArenaDirector> DemoDirector;
 	bool bDemoCombat = false;
@@ -99,6 +108,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 	if (!bDemoSetup && DemoTime > 0.3f)
 	{
 		bDemoSetup = true;
+		ConsoleCommand(TEXT("DisableAllScreenMessages"));   // no "Preparing Textures" text in the footage
 		for (int32 i = 0; i < FCIRun::NumAbilities; ++i)
 		{
 			FCIRun::UnlockAbility(i);
@@ -270,7 +280,7 @@ void ACIPlayerController::TickDemo(float DeltaTime)
 		bDemoCombat = false;
 		DemoTime = 0.0f;
 		++DemoScene;
-		const FString Dir = FPaths::ProjectSavedDir() / TEXT("Demo");
+		const FString Dir = DemoDir();
 		FFileHelper::SaveStringToFile(DemoLog + FString::Printf(TEXT("%d END\n"), DemoFrame), *(Dir / TEXT("scenes.txt")));
 		if (DemoScene >= NumScenes)
 		{
@@ -308,7 +318,7 @@ void ACIPlayerController::CaptureDemoFrame()
 	if (Jpeg.IsValid() && Jpeg->SetRaw(Pixels.GetData(), Pixels.Num() * sizeof(FColor), Size.X, Size.Y, ERGBFormat::BGRA, 8))
 	{
 		const TArray64<uint8>& Data = Jpeg->GetCompressed(92);
-		const FString Path = FPaths::ProjectSavedDir() / TEXT("Demo") / FString::Printf(TEXT("f%05d.jpg"), DemoFrame);
+		const FString Path = DemoDir() / FString::Printf(TEXT("f%05d.jpg"), DemoFrame);
 		FFileHelper::SaveArrayToFile(Data, *Path);
 		++DemoFrame;
 	}

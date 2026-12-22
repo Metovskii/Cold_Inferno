@@ -3,6 +3,8 @@
 #include "CIPlayerController.h"
 #include "CIGameSettings.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "CIAssets.h"
 #include "CIHealthComponent.h"
 #include "CIWeaponComponent.h"
@@ -185,6 +187,19 @@ void UCIHUDWidget::BuildWidget(UCanvasPanel* Root)
 	DeathText->SetJustification(ETextJustify::Center);
 	DeathText->SetVisibility(ESlateVisibility::Collapsed);
 	Place(Root, DeathText, FVector2D(0.5f, 0.4f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+
+	// Clean footage for the website and store art (-CIDemo -CINoHUD): everything but the weapon in hand is moved off
+	// screen. Moved, not hidden, because the tick keeps setting visibility and opacity.
+	if (ACIPlayerController::IsDemoMode() && FParse::Param(FCommandLine::Get(), TEXT("CINoHUD")))
+	{
+		for (UWidget* Child : Root->GetAllChildren())
+		{
+			if (Child != WeaponImage)
+			{
+				Child->SetRenderTranslation(FVector2D(-100000.0f, 0.0f));
+			}
+		}
+	}
 }
 
 void UCIHUDWidget::ShowMessage(const FText& Message)

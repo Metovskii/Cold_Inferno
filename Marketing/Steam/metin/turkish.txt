@@ -1,0 +1,37 @@
+=== SHORT DESCRIPTION (203 karakter) ===
+Buz tutmuş bir krallıkta geçen hızlı ve sert bir retro FPS. Beş silahla 10 gotik bölümü aş, sürüyü dondurup paramparça et, devirdiğin bosslardan yeni güçler kopar ve hepsiyle Kış Kralı'nın kalkanını kır.
+
+=== ABOUT THIS GAME ===
+[h2]Krallık sustu. Sonra buz uyandı.[/h2]
+Pazar yerinde kar var, alıcı yok. Surlarda ölüler yürüyor. Tahtta Kış Kralı oturuyor ve soğuk ondan geliyor. Geriye tek bir avcı kaldı: sen.
+
+Cold Inferno tek kişilik bir boomer shooter. Hızlı ayaklar, gürültülü silahlar, piksel iblisler ve arkandan kilitlenen arenalar. Durursan donarsın.
+<<< about/arena.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Beş silah, hiçbiri fazlalık değil[/h2]
+[list]
+[*][b]Tabanca[/b]: Hiç tutukluk yapmaz, uzakta bile isabetlidir.
+[*][b]Kesik Namlu[/b]: Sekiz saçma. Dibine gir, tetiği çek, bir sonrakine dön.
+[*][b]Makineli[/b]: Dalga kapıya yığıldığında saniyede on iki mermi.
+[*][b]Plazma Topu[/b]: Bir küre at, bütün kalabalık yansın.
+[*][b]Kriyo Topu[/b]: Önce dondur. Donan düşman yarı yarıya fazla hasar alır ve paramparça olur.
+[/list]
+<<< about/weapons.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Bossu devir, gücünü al[/h2]
+[list]
+[*][b]Soğuk Kardinal[/b] düşerse Buz Novası senin: çevrendeki her şeyi dondurur.
+[*][b]Kar Kolosu[/b] düşerse Çığ Hücumu senin: kalabalığın içinden geçersin.
+[*][b]Gölge Rahibe[/b] düşerse Buz Meteoru senin: nişan aldığın yere gökten iner.
+[/list]
+Üçüne de ihtiyacın olacak. Kış Kralı'nın kalkanını kurşun delmez.
+<<< about/powers.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Çukurdan tahta on bölüm[/h2]
+Donmuş kale şehrini, buzlu surları, kemik mahzenlerini, kara su sarnıcını ve gölge katedralini aş. Gölgeler arkana ışınlanır. Bombacılar üstüne koşup patlar. Pas Rahipleri odayı güdümlü kürelerle doldurur ve yardım çağırır.
+<<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Bitirmek yetmez[/h2]
+[list]
+[*]30 yıldız görevi: süreyi yen, hiç ölme, her sırrı bul
+[*]20 oyun içi başarım
+[*]Kalenin duvarlarında gizli alanlar
+[*]Kolay'dan Kabus'a üç zorluk. Kabus'ta düşmanlar daha hızlı ve daha sert
+[*]Değiştirilebilir tuşlar, klavye ve fare ya da gamepad
+[/list]

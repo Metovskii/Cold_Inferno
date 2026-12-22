@@ -1,0 +1,37 @@
+=== SHORT DESCRIPTION (237 karakter) ===
+Ein schneller, brutaler Retro-Shooter in einem zu Eis erstarrten Königreich. Stürme 10 gotische Kapitel mit fünf Waffen, friere die Horde ein und zerschmettere sie, entreiße Bossen ihre Kräfte und brich damit den Schild des Winterkönigs.
+
+=== ABOUT THIS GAME ===
+[h2]Das Königreich verstummte. Dann erwachte das Eis.[/h2]
+Auf dem Marktplatz liegt Schnee, und niemand ist mehr da, der etwas kauft. Tote ziehen über die Wälle. Auf dem Thron sitzt der Winterkönig, und von ihm kommt die Kälte. Nur einer jagt noch: du.
+
+Cold Inferno ist ein Boomer Shooter für einen Spieler: schnelle Füße, laute Waffen, Pixel-Art-Dämonen und Arenen, die sich hinter dir schließen. Wer stehen bleibt, erfriert.
+<<< about/arena.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Fünf Waffen, keine zu viel[/h2]
+[list]
+[*][b]Pistole[/b]: klemmt nie und trifft auf jede Entfernung.
+[*][b]Abgesägte[/b]: acht Schrotkugeln. Nah ran, abdrücken, weiter zum Nächsten.
+[*][b]Maschinengewehr[/b]: zwölf Schuss pro Sekunde, wenn die ganze Welle vor der Tür steht.
+[*][b]Plasmakanone[/b]: eine Kugel, und die ganze Menge brennt.
+[*][b]Kryokanone[/b]: erst einfrieren. Gefrorene Gegner nehmen 50 % mehr Schaden und zerspringen.
+[/list]
+<<< about/weapons.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Töte den Boss, behalte seine Kraft[/h2]
+[list]
+[*]Fällt der [b]Kalte Kardinal[/b], friert deine Frostnova alles um dich herum ein.
+[*]Fällt der [b]Schneekoloss[/b], trägt dich der Lawinenansturm mitten durch die Menge.
+[*]Fällt die [b]Schattenpriesterin[/b], stürzt der Eismeteor dorthin, wohin du zielst.
+[/list]
+Du brauchst alle drei. Kugeln durchdringen den Schild des Winterkönigs nicht.
+<<< about/powers.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Zehn Kapitel, von der Grube bis zum Thron[/h2]
+Kämpfe dich durch eine gefrorene Burgstadt, vereiste Wälle, Knochenkatakomben, eine Schwarzwasserzisterne und eine Schattenkathedrale. Schatten teleportieren sich hinter dich. Bomber rennen auf dich zu und platzen. Rostpriester füllen den Raum mit zielsuchenden Kugeln und rufen Verstärkung.
+<<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Durchspielen ist erst der Anfang[/h2]
+[list]
+[*]30 Sternziele: schlag die Uhr, stirb kein einziges Mal, finde jedes Geheimnis
+[*]20 Erfolge im Spiel
+[*]Verborgene Bereiche in den Mauern der Burg
+[*]Drei Schwierigkeitsgrade von Leicht bis Albtraum, wo Gegner schneller sind und härter zuschlagen
+[*]Frei belegbare Tasten, Maus und Tastatur oder Gamepad
+[/list]

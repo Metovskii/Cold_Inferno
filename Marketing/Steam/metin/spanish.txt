@@ -1,0 +1,37 @@
+=== SHORT DESCRIPTION (227 karakter) ===
+Un shooter retro rápido y brutal en un reino congelado. Asalta 10 capítulos góticos con cinco armas, congela a la horda y hazla añicos, arranca nuevos poderes a los jefes caídos y rompe con ellos el escudo del Rey del Invierno.
+
+=== ABOUT THIS GAME ===
+[h2]El reino enmudeció. Luego despertó el hielo.[/h2]
+Hay nieve en la plaza del mercado y nadie que compre nada. Los muertos recorren las murallas. En el trono se sienta el Rey del Invierno, y el frío nace de él. Solo queda alguien con sangre caliente a la caza: tú.
+
+Cold Inferno es un boomer shooter para un jugador: pies rápidos, armas ruidosas, demonios en pixel art y arenas que se cierran a tu espalda. Si te paras, te congelas.
+<<< about/arena.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Cinco armas, ninguna de relleno[/h2]
+[list]
+[*][b]Pistola[/b]: nunca se encasquilla y es certera a cualquier distancia.
+[*][b]Recortada[/b]: ocho perdigones. Acércate, aprieta el gatillo y ve a por el siguiente.
+[*][b]Ametralladora[/b]: doce balas por segundo para cuando toda la oleada está en la puerta.
+[*][b]Cañón de plasma[/b]: una esfera, una multitud en llamas.
+[*][b]Cañón criogénico[/b]: primero congela. Los enemigos congelados reciben un 50 % más de daño y se hacen añicos.
+[/list]
+<<< about/weapons.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Mata al jefe, quédate su poder[/h2]
+[list]
+[*]Derriba al [b]Cardenal Gélido[/b] y la Nova de Hielo congelará todo a tu alrededor.
+[*]Derriba al [b]Coloso de Nieve[/b] y la Carga de Alud te llevará a través de la multitud.
+[*]Derriba a la [b]Sacerdotisa Sombría[/b] y el Meteoro de Hielo caerá donde apuntes.
+[/list]
+Necesitarás los tres. Las balas no atraviesan el escudo del Rey del Invierno.
+<<< about/powers.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Diez capítulos, del foso al trono[/h2]
+Ábrete paso por una ciudad helada, murallas de hielo, catacumbas de hueso, una cisterna de agua negra y una catedral de sombras. Las Sombras se teletransportan a tu espalda. Los bombarderos corren hacia ti y estallan. Los Sacerdotes Óxido llenan la sala de esferas teledirigidas y piden refuerzos.
+<<< about/bosses.mp4 dosyasını buraya ekle, bu satırı sil >>>
+[h2]Terminarlo es solo el principio[/h2]
+[list]
+[*]30 objetivos con estrella: gana al reloj, no mueras, encuentra cada secreto
+[*]20 logros dentro del juego
+[*]Zonas ocultas en los muros del castillo
+[*]Tres dificultades, de Fácil a Pesadilla, donde los enemigos son más rápidos y pegan más fuerte
+[*]Teclas configurables, ratón y teclado o mando
+[/list]
