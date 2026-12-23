@@ -9,14 +9,31 @@ $out = "$p\PackagedDemo"
 $ue = "C:\Program Files\Epic Games\UE_5.3\Engine"
 if (-not $SetupOnly) {
     $log = "$p\Saved\Logs\PackageDemo.log"
+    # The three bosses that only the campaign has stay out of the demo. The rule file exists only during this run,
+    # because the full game's package reads the same file name.
+    $bosses = "Boss", "Kolos", "Rahibe"
+    $rules = "$p\Config\DefaultPakFileRules.ini"
+    if (Test-Path $rules) { "$rules already exists, remove it or merge it first"; exit 1 }
+    $lines = @("[ColdInfernoDemo]", "bExcludeFromPaks=true", "bOverrideChunkManifest=true")
+    foreach ($b in $bosses) {
+        $lines += "+Files=`".../ColdInferno/Enemies/BP_Enemy_$b.*`"", "+Files=`".../ColdInferno/Enemies/$b/...`"", "+Files=`".../ColdInferno/Textures/Enemies/T_${b}_Sheet.*`""
+    }
+    $lines | Out-File $rules -Encoding ascii
     $ErrorActionPreference = "Continue"
+    try {
     & "$ue\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$p\Doomlike.uproject" -noP4 -platform=Win64 -clientconfig=Shipping `
         -build -cook -map=/Game/ColdInferno/Maps/MAP_MainMenu+/Game/ColdInferno/Maps/MAP_Demo -stage "-stagingdirectory=$p\Saved\StagedDemo" -pak -archive "-archivedirectory=$out" -nodebuginfo -utf8output -unattended *> $log
-    if ($LASTEXITCODE -ne 0) { "package failed, see $log"; exit 1 }
+    $code = $LASTEXITCODE
+    } finally { Remove-Item $rules }
+    if ($code -ne 0) { "package failed, see $log"; exit 1 }
     $ErrorActionPreference = "Stop"
     $maps = (Get-ChildItem "$p\Saved\Cooked\Windows\Doomlike\Content" -Recurse -Filter "*.umap").Name
     "maps: $($maps -join ', ')"
     if (Compare-Object $maps @("MAP_Demo.umap", "MAP_MainMenu.umap")) { "unexpected maps in the demo"; exit 1 }
+    $index = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$out\Windows\Doomlike\Content\Paks\Doomlike-Windows.utoc"))
+    if (-not $index.Contains("BP_Enemy_KisKrali")) { "cannot read the file list of the package"; exit 1 }
+    foreach ($b in $bosses) { if ($index.Contains("BP_Enemy_$b.") -or $index.Contains("T_${b}_Sheet")) { "$b is still in the demo"; exit 1 } }
+    "campaign bosses left out: $($bosses -join ', ')"
 }
 
 # What the player gets: the game and the few system files it needs, so nothing else has to be installed.
